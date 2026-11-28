@@ -5,6 +5,7 @@
     INITIATIVE_TOOL_SUBTITLE,
     INITIATIVE_TOOL_TITLE,
   } from '~initiative/model';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
     title: INITIATIVE_TOOL_SEO.title,
@@ -18,6 +19,10 @@
     :title="INITIATIVE_TOOL_TITLE"
     :subtitle="INITIATIVE_TOOL_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <ClientOnly>
       <InitiativeTrackerList />
 

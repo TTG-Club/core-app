@@ -5,6 +5,7 @@
     ABILITY_CALCULATOR_SUBTITLE,
     ABILITY_CALCULATOR_TITLE,
   } from '~calculator/abilities/model';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
     title: ABILITY_CALCULATOR_TITLE,
@@ -18,6 +19,10 @@
     :title="ABILITY_CALCULATOR_TITLE"
     :subtitle="ABILITY_CALCULATOR_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <ClientOnly>
       <CalculatorAbilities />
 

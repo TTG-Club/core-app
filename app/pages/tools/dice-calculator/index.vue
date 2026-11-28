@@ -6,11 +6,11 @@
   } from '~calculator/dice/model';
   import {
     DiceAnalysisCard,
-    DiceCalculatorClose,
     DiceFormulaCard,
     DiceHelpCard,
     DiceResultCard,
   } from '~calculator/dice/ui';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
     title: DICE_CALCULATOR_SEO.title,
@@ -25,7 +25,7 @@
     :subtitle="DICE_HEADER_LABELS.subtitle"
   >
     <template #actions>
-      <DiceCalculatorClose />
+      <ToolCloseButton />
     </template>
 
     <ClientOnly>
