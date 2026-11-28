@@ -1,5 +1,5 @@
 export { default as DiceAnalysisCard } from './DiceAnalysisCard.vue';
-export { default as DiceCalculatorHeader } from './DiceCalculatorHeader.vue';
+export { default as DiceCalculatorClose } from './DiceCalculatorClose.vue';
 export { default as DiceDistributionChart } from './DiceDistributionChart.vue';
 export { default as DiceFormulaCard } from './DiceFormulaCard.vue';
 export { default as DiceHelpCard } from './DiceHelpCard.vue';

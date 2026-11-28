@@ -2,6 +2,7 @@
   import { CalculatorEncounter } from '~calculator/encounter';
   import {
     ENCOUNTER_CALCULATOR_DESCRIPTION,
+    ENCOUNTER_CALCULATOR_SUBTITLE,
     ENCOUNTER_CALCULATOR_TITLE,
   } from '~calculator/encounter/model';
 
@@ -15,6 +16,7 @@
   <NuxtLayout
     name="detail"
     :title="ENCOUNTER_CALCULATOR_TITLE"
+    :subtitle="ENCOUNTER_CALCULATOR_SUBTITLE"
   >
     <ClientOnly>
       <CalculatorEncounter />

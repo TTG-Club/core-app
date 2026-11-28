@@ -1,9 +1,6 @@
 <script setup lang="ts">
-  import { HomeEyebrow } from '~home/ui-kit';
-
   import {
     DICE_CALCULATOR_CLOSE_ROUTE,
-    DICE_CALCULATOR_TITLE,
     DICE_HEADER_LABELS,
     DICE_ICONS,
   } from '../model';
@@ -34,29 +31,14 @@
 </script>
 
 <template>
-  <header class="flex items-start gap-3">
-    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-      <HomeEyebrow :label="DICE_HEADER_LABELS.eyebrow" />
-
-      <h1
-        class="font-display text-3xl leading-none font-bold text-highlighted lg:text-4xl"
-      >
-        {{ DICE_CALCULATOR_TITLE }}
-      </h1>
-
-      <p class="max-w-2xl text-sm text-pretty text-muted">
-        {{ DICE_HEADER_LABELS.lead }}
-      </p>
-    </div>
-
-    <UTooltip :text="DICE_HEADER_LABELS.close">
-      <UButton
-        variant="ghost"
-        color="neutral"
-        :icon="DICE_ICONS.close"
-        :aria-label="DICE_HEADER_LABELS.close"
-        @click.left.exact.prevent="close"
-      />
-    </UTooltip>
-  </header>
+  <UTooltip :text="DICE_HEADER_LABELS.close">
+    <UButton
+      variant="outline"
+      color="neutral"
+      square
+      :icon="DICE_ICONS.close"
+      :aria-label="DICE_HEADER_LABELS.close"
+      @click.left.exact.prevent="close"
+    />
+  </UTooltip>
 </template>

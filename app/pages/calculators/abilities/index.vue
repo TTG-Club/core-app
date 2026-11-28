@@ -1,17 +1,22 @@
 <script setup lang="ts">
   import { CalculatorAbilities } from '~calculator/abilities';
+  import {
+    ABILITY_CALCULATOR_DESCRIPTION,
+    ABILITY_CALCULATOR_SUBTITLE,
+    ABILITY_CALCULATOR_TITLE,
+  } from '~calculator/abilities/model';
 
   useSeoMeta({
-    title: 'Калькулятор характеристик',
-    description:
-      'Калькулятор характеристик — инструмент для распределения характеристик персонажа D&D 5 (редакция 2024 года).',
+    title: ABILITY_CALCULATOR_TITLE,
+    description: ABILITY_CALCULATOR_DESCRIPTION,
   });
 </script>
 
 <template>
   <NuxtLayout
     name="detail"
-    title="Калькулятор характеристик"
+    :title="ABILITY_CALCULATOR_TITLE"
+    :subtitle="ABILITY_CALCULATOR_SUBTITLE"
   >
     <ClientOnly>
       <CalculatorAbilities />
