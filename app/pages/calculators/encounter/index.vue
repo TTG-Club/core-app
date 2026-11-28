@@ -2,8 +2,10 @@
   import { CalculatorEncounter } from '~calculator/encounter';
   import {
     ENCOUNTER_CALCULATOR_DESCRIPTION,
+    ENCOUNTER_CALCULATOR_SUBTITLE,
     ENCOUNTER_CALCULATOR_TITLE,
   } from '~calculator/encounter/model';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
     title: ENCOUNTER_CALCULATOR_TITLE,
@@ -15,7 +17,12 @@
   <NuxtLayout
     name="detail"
     :title="ENCOUNTER_CALCULATOR_TITLE"
+    :subtitle="ENCOUNTER_CALCULATOR_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <ClientOnly>
       <CalculatorEncounter />
 

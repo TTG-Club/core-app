@@ -14,6 +14,10 @@ export const ENCOUNTER_CALCULATOR_TITLE = 'Калькулятор столкно
 /** Иконка калькулятора в меню и на главной. */
 export const ENCOUNTER_CALCULATOR_ICON = 'tabler:scale';
 
+/** Подзаголовок страницы калькулятора под названием. */
+export const ENCOUNTER_CALCULATOR_SUBTITLE =
+  'Оценка сложности боя для группы персонажей по правилам редакции 2024 года.';
+
 /** Описание страницы для поисковиков. */
 export const ENCOUNTER_CALCULATOR_DESCRIPTION =
   'Калькулятор столкновений — оценка сложности боя для группы персонажей D&D 5 по правилам редакции 2024 года.';

@@ -137,9 +137,11 @@
             v-if="subtitle || formattedDateTime || source"
             class="flex items-center gap-1"
           >
+            <!-- Переносится, а не обрезается: у инструментов здесь описание
+              в предложение, на телефоне оно не влезает в строку -->
             <span
               v-if="subtitle"
-              class="truncate text-secondary"
+              class="min-w-0 text-pretty text-secondary"
               :class="{ 'cursor-pointer': copyText }"
               @click.left.exact.prevent="copy(subtitle)"
             >

@@ -4,6 +4,7 @@
   import type { ScreenPoint, ScreenView } from '../model';
 
   import { ConfirmDialog } from '~initiative/ui-kit';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   import {
     useDmScreen,
@@ -377,6 +378,8 @@
           variant="outline"
           @click.left.exact.prevent="openClear"
         />
+
+        <ToolCloseButton />
       </div>
     </header>
 

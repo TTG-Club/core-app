@@ -1,7 +1,13 @@
 <script setup lang="ts">
   import { TokenatorCanvas } from '~tokenator/canvas';
   import { TokenatorControls } from '~tokenator/controls';
+  import {
+    TOKENATOR_SEO,
+    TOKENATOR_SUBTITLE,
+    TOKENATOR_TITLE,
+  } from '~tokenator/model';
   import { TokenatorPreview } from '~tokenator/preview';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   definePageMeta({
     layout: 'default',
@@ -9,17 +15,21 @@
   });
 
   useSeoMeta({
-    title: 'Токенатор [Tokenator]',
-    description:
-      'Создавайте красивые токены для D&D, Pathfinder и других VTT (Roll20, Foundry) онлайн. Загрузите картинку, выберите рамку и скачайте токен.',
+    title: TOKENATOR_SEO.title,
+    description: TOKENATOR_SEO.description,
   });
 </script>
 
 <template>
   <NuxtLayout
     name="detail"
-    title="Токенатор"
+    :title="TOKENATOR_TITLE"
+    :subtitle="TOKENATOR_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <div class="flex min-h-full flex-col gap-6 lg:flex-row lg:gap-8">
       <ClientOnly>
         <div class="flex shrink-0 flex-col gap-4 lg:w-80">
@@ -44,7 +54,7 @@
           <div class="flex h-96 w-full items-center justify-center">
             <UIcon
               name="tabler:loader-2"
-              class="animate-spin text-gray-500"
+              class="animate-spin text-muted"
               size="2.5rem"
             />
           </div>

@@ -146,3 +146,17 @@ export enum TokenatorTool {
   ThreeD = '3d',
   Text = 'text',
 }
+
+/** Название инструмента: заголовок страницы. */
+export const TOKENATOR_TITLE = 'Токенатор';
+
+/** Подзаголовок страницы инструмента под названием. */
+export const TOKENATOR_SUBTITLE =
+  'Токены для виртуальных столов: загрузите картинку, выберите рамку и скачайте готовый токен.';
+
+/** Заголовок и описание страницы для поисковиков. */
+export const TOKENATOR_SEO = {
+  title: 'Токенатор [Tokenator]',
+  description:
+    'Создавайте красивые токены для D&D, Pathfinder и других VTT (Roll20, Foundry) онлайн. Загрузите картинку, выберите рамку и скачайте токен.',
+} as const;

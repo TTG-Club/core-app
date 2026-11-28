@@ -1,11 +1,15 @@
 <script setup lang="ts">
   import { InitiativeTrackerList } from '~initiative/list';
-  import { INITIATIVE_TOOL_TITLE } from '~initiative/model';
+  import {
+    INITIATIVE_TOOL_SEO,
+    INITIATIVE_TOOL_SUBTITLE,
+    INITIATIVE_TOOL_TITLE,
+  } from '~initiative/model';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
-    title: 'Трекер инициативы [Initiative Tracker] — D&D 5',
-    description:
-      'Трекер инициативы для D&D 5: соберите энкаунтер из игроков и существ бестиария, одной кнопкой прокиньте инициативу всем и ведите бой по ходам.',
+    title: INITIATIVE_TOOL_SEO.title,
+    description: INITIATIVE_TOOL_SEO.description,
   });
 </script>
 
@@ -13,7 +17,12 @@
   <NuxtLayout
     name="detail"
     :title="INITIATIVE_TOOL_TITLE"
+    :subtitle="INITIATIVE_TOOL_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <ClientOnly>
       <InitiativeTrackerList />
 

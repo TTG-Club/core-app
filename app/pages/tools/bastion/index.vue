@@ -22,6 +22,7 @@
   import { fillTemplate } from '~bastions/model';
   import { UiModalActions } from '~ui/modal-actions';
   import { UiResult } from '~ui/result';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   /**
    * «Мои бастионы»: свои бастионы, как листы персонажа. Здесь бастион
@@ -216,6 +217,8 @@
       >
         {{ MY_BASTIONS_LABELS.create }}
       </UButton>
+
+      <ToolCloseButton />
     </template>
 
     <div class="flex flex-col gap-4">
