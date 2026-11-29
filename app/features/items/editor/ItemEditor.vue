@@ -30,6 +30,7 @@
     GearForm,
     ItemCategorySwitch,
     ItemType,
+    KitContents,
     LegacyWeaponDamage,
     ToolForm,
     WeaponForm,
@@ -204,6 +205,11 @@
               </UFormField>
             </div>
           </UCard>
+
+          <KitContents
+            v-model:contents="state.contents"
+            v-model:uses="state.uses"
+          />
 
           <UCard variant="subtle">
             <template #header>

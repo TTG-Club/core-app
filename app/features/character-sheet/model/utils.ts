@@ -112,10 +112,12 @@ import type {
   InventoryBonusTargetOption,
   InventoryCharges,
   InventoryChargesEvent,
+  InventoryChargesKind,
   InventoryChargesRecovery,
   InventoryExtraDamage,
   InventoryItemBonus,
   InventoryItemOrigin,
+  InventoryKitEntry,
   InventoryWeapon,
   InventoryWeaponDamage,
   ItemCatalogItem,
@@ -388,6 +390,7 @@ import {
   INVENTORY_BONUS_TARGET_SEPARATOR,
   INVENTORY_CATEGORY_ORDER,
   INVENTORY_CATEGORY_TITLES,
+  INVENTORY_CHARGES_KIND_LABELS,
   INVENTORY_CHARGES_RECOVERY_LABEL,
   INVENTORY_EQUIP_ICONS,
   INVENTORY_GRIP_MENU_LABELS,
@@ -395,11 +398,11 @@ import {
   INVENTORY_QUANTITY_MIN,
   INVENTORY_QUANTITY_UNIT_LABEL,
   INVENTORY_REMOVE_MENU_LABEL,
-  INVENTORY_RESTORE_CHARGES_MENU_LABEL,
   INVENTORY_SALE_PRICE_RATIO,
   INVENTORY_SALE_QUANTITY_MIN,
   INVENTORY_SELL_MENU_LABEL,
   INVENTORY_SELL_PHRASES,
+  INVENTORY_UNPACK_MENU_LABEL,
   ITEM_BONUS_MAX,
   ITEM_BONUS_MIN,
   ITEM_BONUS_VALUE_MAX,
@@ -2479,9 +2482,69 @@ export function buildInventoryItem(
     bonuses: toInventoryBonusesFromEffects(summary.activeEffects),
     // Эффекты остаются и целиком: флаги режима броска в бонус не превращаются.
     activeEffects: summary.activeEffects,
-    // Настройка и заряды бывают только у магии — раздел «Предметы» их не знает.
+    // Настройка бывает только у магии — раздел «Предметы» её не знает.
     ...DEFAULT_INVENTORY_MAGIC_STATE,
+    // Использования («Набор целителя») идут тем же счётчиком, что заряды
+    // магии; свежий предмет приходит с полным запасом, а вернуть его можно
+    // только из меню предмета.
+    charges: getInventoryCharges(summary.uses ?? 0, null, 'uses'),
+    // Ключ только у наборов: у остальных записей снимок не меняется
+    ...(summary.contents?.length
+      ? { kitContents: summary.contents.map((entry) => ({ ...entry })) }
+      : {}),
   };
+}
+
+/**
+ * Позиции набора в виде позиций стартового снаряжения: распаковка собирает
+ * предметы тем же путём — каталожные догружаются деталью, остальные становятся
+ * своими предметами по названию.
+ *
+ * @param kitContents содержимое набора.
+ * @returns позиции для сборки предметов инвентаря.
+ */
+export function toKitEquipmentItems(
+  kitContents: InventoryKitEntry[],
+): StartingEquipmentItem[] {
+  return kitContents.map((entry) => ({
+    url: entry.url ?? '',
+    name: entry.name,
+    hint: entry.description,
+    quantity: entry.quantity,
+  }));
+}
+
+/**
+ * Распаковка одного набора: его позиции ложатся в инвентарь (совпавшие с уже
+ * лежащими складываются по количеству), а сам набор уходит — строка целиком
+ * или одна штука, если наборов несколько.
+ *
+ * @param inventory текущий инвентарь персонажа.
+ * @param kitId идентификатор записи набора.
+ * @param unpackedItems предметы из содержимого набора.
+ * @returns новый инвентарь; прежний — набора в инвентаре нет.
+ */
+export function unpackInventoryKitItems(
+  inventory: CharacterInventoryItem[],
+  kitId: string,
+  unpackedItems: CharacterInventoryItem[],
+): CharacterInventoryItem[] {
+  const kit = inventory.find((inventoryItem) => inventoryItem.id === kitId);
+
+  if (!kit) {
+    return inventory;
+  }
+
+  const withoutKit =
+    kit.quantity > 1
+      ? inventory.map((inventoryItem) =>
+          inventoryItem.id === kitId
+            ? { ...inventoryItem, quantity: inventoryItem.quantity - 1 }
+            : inventoryItem,
+        )
+      : inventory.filter((inventoryItem) => inventoryItem.id !== kitId);
+
+  return mergeInventoryItems(withoutKit, unpackedItems);
 }
 
 /**
@@ -2881,10 +2944,18 @@ function getMagicItemWeapon(
 function getInventoryCharges(
   maxCharges: number,
   recovery: InventoryChargesRecovery | null = null,
+  kind: InventoryChargesKind = 'charges',
 ): InventoryCharges | null {
   const max = Math.max(0, Math.trunc(maxCharges));
 
-  return max > 0 ? { current: max, max, recovery } : null;
+  if (max <= 0) {
+    return null;
+  }
+
+  // Заряды записываются без вида — так они лежат в листах и до использований
+  return kind === 'uses'
+    ? { current: max, max, recovery, kind }
+    : { current: max, max, recovery };
 }
 
 /**
@@ -18567,6 +18638,12 @@ export interface InventoryItemMenuOptions extends SheetEntryMenuOptions {
   /** Восстановление зарядов; не передан — зарядов у предмета нет. */
   onRestoreCharges?: () => void;
 
+  /** Вид счётчика — по нему подпись пункта; не передан — заряды. */
+  chargesKind?: InventoryChargesKind;
+
+  /** Распаковка набора; не передан — предмет не набор или его нет в наличии. */
+  onUnpack?: () => void;
+
   /**
    * Продажа предмета; не передан — пункта нет (у предмета нет распознанной
    * цены или его нет в наличии).
@@ -18587,15 +18664,23 @@ export interface InventoryItemMenuOptions extends SheetEntryMenuOptions {
 export function getInventoryItemMenuItems(
   options: InventoryItemMenuOptions,
 ): DropdownMenuItem[] {
-  const sellItems: DropdownMenuItem[] = options.onSell
-    ? [
-        {
-          label: INVENTORY_SELL_MENU_LABEL,
-          icon: 'tabler:coins',
-          onSelect: options.onSell,
-        },
-      ]
-    : [];
+  const sellItems: DropdownMenuItem[] = [];
+
+  if (options.onUnpack) {
+    sellItems.push({
+      label: INVENTORY_UNPACK_MENU_LABEL,
+      icon: 'tabler:package-export',
+      onSelect: options.onUnpack,
+    });
+  }
+
+  if (options.onSell) {
+    sellItems.push({
+      label: INVENTORY_SELL_MENU_LABEL,
+      icon: 'tabler:coins',
+      onSelect: options.onSell,
+    });
+  }
 
   const items = getSheetEntryMenuItems(
     options,
@@ -18663,7 +18748,8 @@ export function getInventoryItemMenuItems(
 
   if (options.onRestoreCharges) {
     gameItems.push({
-      label: INVENTORY_RESTORE_CHARGES_MENU_LABEL,
+      label:
+        INVENTORY_CHARGES_KIND_LABELS[options.chargesKind ?? 'charges'].restore,
       icon: 'tabler:battery-charging',
       onSelect: options.onRestoreCharges,
     });

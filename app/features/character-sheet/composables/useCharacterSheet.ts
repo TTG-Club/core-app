@@ -72,6 +72,7 @@ import {
   ARMOR_DEX_LIMIT_MAX,
   ARMOR_DEX_LIMIT_MIN,
   ATTUNEMENT_LABELS,
+  buildEquipmentItems,
   CARRYING_CAPACITY_BONUS_MAX,
   CARRYING_CAPACITY_BONUS_MIN,
   CARRYING_CAPACITY_MAX,
@@ -185,6 +186,7 @@ import {
   toCopiedSpell,
   toCustomInventoryItem,
   toCustomSpell,
+  toKitEquipmentItems,
   toStoredCustomBonuses,
   toStoredSavingThrows,
   toStoredSettings,
@@ -192,6 +194,7 @@ import {
   toStoredSpellcastingSettings,
   toTrimmedPersonality,
   toUpdatedCustomInventoryItem,
+  unpackInventoryKitItems,
   VISION_DISTANCE_MAX,
   VISION_DISTANCE_MIN,
   withFeatModifiers,
@@ -3305,6 +3308,43 @@ export function useCharacterSheet(sheetKey: string) {
   }
 
   /**
+   * Распаковка набора: его позиции догружаются из раздела «Предметы» и ложатся
+   * в инвентарь, а сам набор уходит (одна штука из стопки). Позиции, детали
+   * которых не загрузились, попадают одним названием — как у стартового
+   * снаряжения.
+   *
+   * @param inventoryItemId идентификатор набора в инвентаре.
+   */
+  async function unpackInventoryKit(inventoryItemId: string): Promise<void> {
+    if (!ensureEditable()) {
+      return;
+    }
+
+    const kitContents = character.value.inventory.find(
+      (inventoryItem) => inventoryItem.id === inventoryItemId,
+    )?.kitContents;
+
+    if (!kitContents?.length) {
+      return;
+    }
+
+    const unpackedItems = await buildEquipmentItems(
+      toKitEquipmentItems(kitContents),
+    );
+
+    // Пока шли запросы, набор могли убрать — тогда распаковывать уже нечего,
+    // и `unpackInventoryKitItems` вернёт инвентарь как есть.
+    character.value = {
+      ...character.value,
+      inventory: unpackInventoryKitItems(
+        character.value.inventory,
+        inventoryItemId,
+        unpackedItems,
+      ),
+    };
+  }
+
+  /**
    * Удаление предмета из инвентаря.
    *
    * @param inventoryItemId идентификатор предмета инвентаря.
@@ -4112,6 +4152,7 @@ export function useCharacterSheet(sheetKey: string) {
     removeFeature,
     removeInnateSpell,
     removeInventoryItem,
+    unpackInventoryKit,
     sellInventoryItem,
     removeNote,
     removeSpell,
