@@ -1,7 +1,29 @@
 <script setup lang="ts">
-  import type { ItemDetailResponse } from '~items/model';
+  import type {
+    ItemDetailResponse,
+    ItemKitContentResponse,
+  } from '~items/model';
 
-  defineProps<Pick<ItemDetailResponse, 'cost' | 'weight'>>();
+  import { ULink } from '#components';
+  import { formatItemKitNote } from '~items/model';
+
+  defineProps<
+    Pick<ItemDetailResponse, 'cost' | 'weight' | 'uses' | 'contents'>
+  >();
+
+  const { openPreview } = useCatalogPreview();
+
+  /**
+   * Позиция набора открывается дровером, как ссылки разметки: уход на
+   * страницу ради одной строки терял бы место в карточке набора.
+   *
+   * @param entry позиция набора со ссылкой.
+   */
+  function handleOpen(entry: ItemKitContentResponse): void {
+    if (entry.url) {
+      openPreview('items', entry.url);
+    }
+  }
 </script>
 
 <template>
@@ -16,6 +38,44 @@
       <span :class="$style.name">Вес:</span>
 
       <span>{{ weight }}</span>
+    </div>
+
+    <div
+      v-if="uses"
+      :class="$style.item"
+    >
+      <span :class="$style.name">Использований:</span>
+
+      <span>{{ uses }}</span>
+    </div>
+
+    <div
+      v-if="contents?.length"
+      :class="[$style.item, $style.block]"
+    >
+      <span :class="$style.name">Содержимое набора:</span>
+
+      <ul :class="$style.contents">
+        <li
+          v-for="(entry, index) in contents"
+          :key="index"
+        >
+          <ULink
+            v-if="entry.url"
+            :to="`/items/${entry.url}`"
+            target="_self"
+            @click.left.exact.prevent.stop="handleOpen(entry)"
+          >
+            {{ entry.name }}
+          </ULink>
+
+          <span v-else>{{ entry.name }}</span>
+
+          <span v-if="formatItemKitNote(entry)">
+            ({{ formatItemKitNote(entry) }})
+          </span>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
@@ -63,6 +123,11 @@
         font-weight: 600;
         color: var(--ui-text-bold);
       }
+    }
+
+    .contents {
+      padding-left: 20px;
+      list-style: disc;
     }
   }
 </style>

@@ -2164,6 +2164,19 @@ const itemDetailSchema = z.object({
   // необязателен: без эффектов справочник его не отдаёт вовсе, а `unknown`
   // в объекте Zod 4 обязателен — запись без эффектов не проходила бы разбор
   activeEffects: z.unknown().optional(),
+  // Счётчик и содержимое набора: у большинства предметов ключей нет вовсе
+  uses: z.coerce.number().int().min(0).nullable().optional().catch(null),
+  contents: z
+    .array(
+      z.object({
+        url: z.string().nullable().optional().catch(null),
+        name: z.string().nullable().optional().catch(null),
+        quantity: z.coerce.number().int().nullable().optional().catch(null),
+        description: z.string().nullable().optional().catch(null),
+      }),
+    )
+    .optional()
+    .catch([]),
 });
 
 /**
@@ -2190,6 +2203,22 @@ export function parseItemDetail(input: unknown): ItemSummary | null {
     armor: null,
     weapon: null,
     activeEffects: normalizeLoadedActiveEffects(result.data.activeEffects),
+    uses: result.data.uses ?? 0,
+    contents: (result.data.contents ?? []).flatMap((entry) => {
+      const name = entry.name?.trim() ?? '';
+
+      // Позиции без ссылки и названия класть в инвентарь нечего
+      return entry.url || name
+        ? [
+            {
+              url: entry.url || null,
+              name,
+              quantity: Math.max(1, entry.quantity ?? 1),
+              description: entry.description?.trim() ?? '',
+            },
+          ]
+        : [];
+    }),
   };
 }
 

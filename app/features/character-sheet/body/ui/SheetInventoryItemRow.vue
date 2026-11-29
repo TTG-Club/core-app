@@ -36,8 +36,7 @@
     INVENTORY_ATTUNEMENT_BADGE_LABEL,
     INVENTORY_BONUS_LABELS,
     INVENTORY_CATEGORY_ICONS,
-    INVENTORY_CHARGES_HINT_LABELS,
-    INVENTORY_CHARGES_SPEND_LABEL,
+    INVENTORY_CHARGES_KIND_LABELS,
     INVENTORY_CUSTOM_BADGE_LABEL,
     INVENTORY_EMPTY_DESCRIPTION_LABEL,
     INVENTORY_EQUIP_ACTION_LABELS,
@@ -191,6 +190,7 @@
     editControlClass,
     gameControlClass,
     setInventoryItemAttackAbility,
+    unpackInventoryKit,
   } = useCharacterSheet(props.sheetKey);
 
   const categoryIcon = computed(
@@ -353,6 +353,13 @@
         charges.value && !isMissing.value
           ? () => emit('restore-charges')
           : undefined,
+      chargesKind: charges.value?.kind,
+      // Распаковка меняет состав снаряжения — как правка, а не игровое
+      // действие; отсутствующий набор распаковывать нечего.
+      onUnpack:
+        props.inventoryItem.kitContents?.length && !isMissing.value
+          ? () => void unpackInventoryKit(props.inventoryItem.id)
+          : undefined,
       onEdit: isCustom.value ? () => emit('edit') : undefined,
       onCopy: isCustom.value ? undefined : () => emit('copy'),
       onRemove: () => emit('remove'),
@@ -468,17 +475,18 @@
    */
   function getChargesStat(itemCharges: InventoryCharges): ItemStat {
     const isEmpty = itemCharges.current <= 0;
+    const labels = INVENTORY_CHARGES_KIND_LABELS[itemCharges.kind ?? 'charges'];
 
     return {
-      label: INVENTORY_STAT_LABELS.charges,
+      label: labels.stat,
       value: `${itemCharges.current}/${itemCharges.max}`,
-      tooltip: isEmpty ? INVENTORY_CHARGES_HINT_LABELS.empty : '',
+      tooltip: isEmpty ? labels.emptyHint : '',
       accent: !isEmpty,
       action: isEmpty
         ? undefined
         : {
-            ariaLabel: `${INVENTORY_CHARGES_SPEND_LABEL}: ${props.inventoryItem.name}`,
-            hint: INVENTORY_CHARGES_HINT_LABELS.spend,
+            ariaLabel: `${labels.spend}: ${props.inventoryItem.name}`,
+            hint: labels.spendHint,
             run: () => emit('spend-charge'),
           },
     };
