@@ -76,6 +76,11 @@ import {
   VTTG_MODULES_ICON,
   VTTG_MODULES_MODERATION_ROUTE,
 } from '~vttg-modules/model';
+import {
+  VTTG_SYSTEMS_ADMIN_ROUTE,
+  VTTG_SYSTEMS_ICON,
+  VTTG_SYSTEMS_TITLE,
+} from '~vttg-systems/model';
 
 /** Маршрут главной страницы админ-панели (дашборд со статистикой) */
 export const ADMIN_DASHBOARD_ROUTE = '/admin';
@@ -172,6 +177,12 @@ const ADMIN_VTTG_DOCS_ITEM: NavigationItem = {
   to: VTTG_DOCS_ADMIN_ROUTE,
 };
 
+const ADMIN_VTTG_SYSTEMS_ITEM: NavigationItem = {
+  label: VTTG_SYSTEMS_TITLE,
+  icon: VTTG_SYSTEMS_ICON,
+  to: VTTG_SYSTEMS_ADMIN_ROUTE,
+};
+
 const ADMIN_MODERATION_BUGS_ITEM: NavigationItem = {
   label: MODERATION_DASHBOARD_BUGS_TITLE,
   icon: MODERATION_BUGS_ICON,
@@ -215,6 +226,7 @@ export const ADMIN_NAVIGATION_ITEMS: NavigationItem[] = [
   ADMIN_MAILING_ITEM,
   ADMIN_VTTG_COMPENDIUM_ITEM,
   ADMIN_VTTG_DOCS_ITEM,
+  ADMIN_VTTG_SYSTEMS_ITEM,
   ADMIN_MODERATION_BUGS_ITEM,
   ADMIN_MODERATION_COMMENTS_ITEM,
   ADMIN_MODERATION_GAME_REPORTS_ITEM,
@@ -261,7 +273,11 @@ export const ADMIN_CONTENT_SECTION_GROUP: NavigationGroup = {
 export const ADMIN_VTTG_SECTION_GROUP: NavigationGroup = {
   title: 'VTTG',
   icon: 'tabler:device-desktop',
-  items: [ADMIN_VTTG_COMPENDIUM_ITEM, ADMIN_VTTG_DOCS_ITEM],
+  items: [
+    ADMIN_VTTG_COMPENDIUM_ITEM,
+    ADMIN_VTTG_DOCS_ITEM,
+    ADMIN_VTTG_SYSTEMS_ITEM,
+  ],
 };
 
 export const ADMIN_TOOLS_SECTION_GROUP: NavigationGroup = {
