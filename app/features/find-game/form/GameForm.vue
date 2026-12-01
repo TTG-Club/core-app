@@ -19,6 +19,8 @@
   } from '../composables';
   import {
     CANCEL_LABEL,
+    CONTACT_MESSENGER_LABELS,
+    CONTACT_MESSENGERS,
     createGame,
     createGameRequestSchema,
     GAME_AGE_MAX,
@@ -42,6 +44,8 @@
     GAME_FIELD_CITY_PLACEHOLDER,
     GAME_FIELD_COMPLETE_PLAYER_PROFILE_HINT,
     GAME_FIELD_COMPLETE_PLAYER_PROFILE_LABEL,
+    GAME_FIELD_CONTACT_MESSENGERS_HINT,
+    GAME_FIELD_CONTACT_MESSENGERS_LABEL,
     GAME_FIELD_COST_HINT,
     GAME_FIELD_COST_LABEL,
     GAME_FIELD_CROSSPLAY_LABEL,
@@ -194,6 +198,7 @@
       startingLevel: GAME_STARTING_LEVEL_MIN,
       crossplayAllowed: false,
       requiresCompletePlayerProfile: false,
+      contactMessengers: [],
       durationType: 'CAMPAIGN',
       costType: 'FREE',
       visibility: 'PUBLIC',
@@ -241,6 +246,9 @@
       startingLevel: source.startingLevel,
       crossplayAllowed: source.crossplayAllowed,
       requiresCompletePlayerProfile: source.requiresCompletePlayerProfile,
+      // У игры, заведённой до выбора мессенджеров, список пуст: контакты в
+      // заявке не нужны, пока мастер сам их не выберет.
+      contactMessengers: [...source.contactMessengers],
       durationType: source.durationType,
       costType: source.costType,
       visibility: source.visibility,
@@ -446,6 +454,11 @@
 
   const costItems = toSelectItems(GAME_COST_TYPES, GAME_COST_TYPE_LABELS);
 
+  const contactMessengerItems = toSelectItems(
+    CONTACT_MESSENGERS,
+    CONTACT_MESSENGER_LABELS,
+  );
+
   const paymentTypeItems = toSelectItems(
     SESSION_PAYMENT_TYPES,
     SESSION_PAYMENT_TYPE_LABELS,
@@ -518,6 +531,9 @@
       startingLevel: state.startingLevel,
       crossplayAllowed: state.crossplayAllowed,
       requiresCompletePlayerProfile: state.requiresCompletePlayerProfile,
+      // Отправляется всегда: пустой список снимает требование, а без поля
+      // сервис оставил бы прежний выбор.
+      contactMessengers: [...state.contactMessengers],
       durationType: state.durationType,
       costType: state.costType,
       visibility: state.visibility,
@@ -1038,6 +1054,20 @@
               :label="GAME_FIELD_COMPLETE_PLAYER_PROFILE_LABEL"
               :description="GAME_FIELD_COMPLETE_PLAYER_PROFILE_HINT"
             />
+
+            <UFormField
+              name="contactMessengers"
+              data-game-field="contactMessengers"
+              :label="GAME_FIELD_CONTACT_MESSENGERS_LABEL"
+              :help="GAME_FIELD_CONTACT_MESSENGERS_HINT"
+            >
+              <UCheckboxGroup
+                v-model="form.contactMessengers"
+                :items="contactMessengerItems"
+                orientation="horizontal"
+                value-key="value"
+              />
+            </UFormField>
           </section>
         </div>
 

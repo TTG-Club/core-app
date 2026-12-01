@@ -23,6 +23,7 @@ import type {
 import { z } from '~/utils/zod';
 
 import {
+  CONTACT_MESSENGERS,
   GAME_AGE_MAX,
   GAME_AGE_MIN,
   GAME_ALLOWED_SOURCE_MAX_LENGTH,
@@ -535,6 +536,9 @@ const gameResponseSchema = z.object({
   startingLevel: z.coerce.number().int().catch(GAME_STARTING_LEVEL_MIN),
   crossplayAllowed: z.boolean().catch(false),
   requiresCompletePlayerProfile: z.boolean().catch(false),
+  // У игр, заведённых до выбора мессенджеров, и на старой сборке сервиса
+  // списка нет — контакты в заявке тогда не нужны.
+  contactMessengers: z.array(z.enum(CONTACT_MESSENGERS)).nullish().catch(null),
   recruitmentClosed: z.boolean().catch(false),
   status: z.enum(GAME_STATUSES).catch('OPEN'),
   durationType: z.enum(GAME_DURATION_TYPES).catch('CAMPAIGN'),
@@ -594,6 +598,7 @@ function toGame(parsed: z.infer<typeof gameResponseSchema>): Game {
     startingLevel: parsed.startingLevel,
     crossplayAllowed: parsed.crossplayAllowed,
     requiresCompletePlayerProfile: parsed.requiresCompletePlayerProfile,
+    contactMessengers: parsed.contactMessengers ?? [],
     recruitmentClosed: parsed.recruitmentClosed,
     status: parsed.status,
     durationType: parsed.durationType,
@@ -873,6 +878,10 @@ const gameRegistrationResponseSchema = z.object({
   characterName: z.string().nullish().catch(null),
   status: z.enum(SESSION_REGISTRATION_STATUSES).catch('PENDING'),
   rejectionReason: z.string().nullish().catch(null),
+  contacts: z
+    .partialRecord(z.enum(CONTACT_MESSENGERS), z.string())
+    .nullish()
+    .catch(null),
   createdAt: instantSchema,
   updatedAt: instantSchema,
 });
@@ -892,6 +901,7 @@ function toGameRegistration(
     characterName: parsed.characterName ?? null,
     status: parsed.status,
     rejectionReason: parsed.rejectionReason ?? null,
+    contacts: parsed.contacts ?? {},
     createdAt: parsed.createdAt,
     updatedAt: parsed.updatedAt,
   };
@@ -1175,6 +1185,10 @@ export const createGameRequestSchema = z
       .max(GAME_STARTING_LEVEL_MAX),
     crossplayAllowed: z.boolean(),
     requiresCompletePlayerProfile: z.boolean(),
+    contactMessengers: z
+      .array(z.enum(CONTACT_MESSENGERS))
+      .max(CONTACT_MESSENGERS.length)
+      .optional(),
     durationType: z.enum(GAME_DURATION_TYPES),
     costType: z.enum(GAME_COST_TYPES),
     visibility: z.enum(GAME_VISIBILITIES),
