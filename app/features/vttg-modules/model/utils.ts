@@ -1,4 +1,5 @@
 import type {
+  CatalogFilter,
   CatalogModule,
   ModuleSubmission,
   SubmissionLink,
@@ -163,29 +164,78 @@ export function getCatalogCountLabel(
 }
 
 /**
- * Отбирает модули каталога по строке поиска — в названии, описании, авторе
- * и идентификаторе — и сортирует по названию.
+ * Подходит ли модуль под строку поиска: ищем в названии, описании, авторе и
+ * идентификаторе без учёта регистра.
+ * @param module Модуль каталога.
+ * @param needle Строка поиска в нижнем регистре; пустая — подходит любой.
+ */
+function matchesCatalogQuery(module: CatalogModule, needle: string): boolean {
+  if (!needle) {
+    return true;
+  }
+
+  return [module.name, module.description, module.author ?? '', module.id].some(
+    (text) => text.toLocaleLowerCase(CATALOG_SORT_LOCALE).includes(needle),
+  );
+}
+
+/**
+ * Подходит ли модуль выбранным системам. Универсальный модуль (без систем)
+ * подходит любой — так же отбирает и сам реестр.
+ * @param module Модуль каталога.
+ * @param systemIds Выбранные системы; пустой список — любые.
+ */
+function matchesCatalogSystems(
+  module: CatalogModule,
+  systemIds: ReadonlyArray<string>,
+): boolean {
+  return (
+    systemIds.length === 0
+    || module.systemIds.length === 0
+    || module.systemIds.some((systemId) => systemIds.includes(systemId))
+  );
+}
+
+/**
+ * Сравнивает модули для выбранного порядка: по названию или сначала
+ * недавно обновлённые (даты ISO сравниваются как строки).
+ * @param first Первый модуль.
+ * @param second Второй модуль.
+ * @param sortOrder Порядок каталога.
+ */
+function compareCatalogModules(
+  first: CatalogModule,
+  second: CatalogModule,
+  sortOrder: CatalogFilter['sortOrder'],
+): number {
+  if (sortOrder === 'updated') {
+    return second.updatedAt.localeCompare(first.updatedAt);
+  }
+
+  return first.name.localeCompare(second.name, CATALOG_SORT_LOCALE);
+}
+
+/**
+ * Отбирает модули каталога по поиску и системам и раскладывает в выбранном
+ * порядке. Исходный список не меняется.
  * @param modules Модули каталога.
- * @param query Строка поиска; пустая — все модули.
+ * @param filter Поиск, системы и порядок.
  */
 export function filterCatalogModules(
   modules: ReadonlyArray<CatalogModule>,
-  query: string,
+  filter: CatalogFilter,
 ): Array<CatalogModule> {
-  const needle = query.trim().toLocaleLowerCase(CATALOG_SORT_LOCALE);
+  const needle = filter.query.trim().toLocaleLowerCase(CATALOG_SORT_LOCALE);
 
-  const matched = needle
-    ? modules.filter((module) =>
-        [module.name, module.description, module.author ?? '', module.id].some(
-          (text) =>
-            text.toLocaleLowerCase(CATALOG_SORT_LOCALE).includes(needle),
-        ),
-      )
-    : [...modules];
-
-  return matched.sort((first, second) =>
-    first.name.localeCompare(second.name, CATALOG_SORT_LOCALE),
-  );
+  return modules
+    .filter(
+      (module) =>
+        matchesCatalogQuery(module, needle)
+        && matchesCatalogSystems(module, filter.systemIds),
+    )
+    .sort((first, second) =>
+      compareCatalogModules(first, second, filter.sortOrder),
+    );
 }
 
 /**

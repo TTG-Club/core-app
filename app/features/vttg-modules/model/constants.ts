@@ -176,8 +176,7 @@ export const CATALOG_DESCRIPTION =
 export const CATALOG_SEO_DESCRIPTION =
   'Каталог одобренных модулей для виртуального стола Virtual TTG Club: описание, игровые системы, репозиторий и архив каждого модуля.';
 
-export const CATALOG_SEARCH_PLACEHOLDER =
-  'Поиск по названию, описанию или автору';
+export const CATALOG_SEARCH_PLACEHOLDER = 'Поиск по названию или автору';
 
 export const CATALOG_SEARCH_ICON = 'tabler:search';
 
@@ -207,12 +206,24 @@ export const CATALOG_LOAD_ERROR_TITLE = 'Не удалось загрузить 
 /** Сколько заглушек показывать, пока грузится каталог. */
 export const CATALOG_SKELETON_COUNT = 4;
 
-export const CATALOG_SUBMIT_TITLE = 'Сделали свой модуль?';
-
-export const CATALOG_SUBMIT_DESCRIPTION =
-  'Подайте заявку — после проверки модуль появится в этом списке.';
-
 export const CATALOG_SUBMIT_LABEL = 'Подать заявку';
+
+/** Подсказка фильтра по системам, когда ни одна не выбрана. */
+export const CATALOG_SYSTEMS_PLACEHOLDER = 'Все системы';
+
+/** Порядки модулей в каталоге. */
+export const CATALOG_SORT_ORDERS = ['name', 'updated'] as const;
+
+/** Порядок по умолчанию — по названию. */
+export const CATALOG_DEFAULT_SORT_ORDER = CATALOG_SORT_ORDERS[0];
+
+/** Варианты сортировки каталога. */
+export const CATALOG_SORT_ITEMS = [
+  { value: CATALOG_SORT_ORDERS[0], label: 'По названию' },
+  { value: CATALOG_SORT_ORDERS[1], label: 'Сначала обновлённые' },
+];
+
+export const CATALOG_SORT_ICON = 'tabler:arrows-sort';
 
 export const CATALOG_UPDATED_PREFIX = 'Обновлён';
 

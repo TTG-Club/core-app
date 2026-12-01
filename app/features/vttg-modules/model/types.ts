@@ -1,4 +1,4 @@
-import type { SUBMISSION_STATUSES } from './constants';
+import type { CATALOG_SORT_ORDERS, SUBMISSION_STATUSES } from './constants';
 
 /** Статус заявки на модуль. */
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
@@ -70,6 +70,18 @@ export interface SubmissionLink {
 export interface SubmissionsPage {
   content: Array<ModuleSubmission>;
   totalElements: number;
+}
+
+/** Порядок модулей в каталоге. */
+export type CatalogSortOrder = (typeof CATALOG_SORT_ORDERS)[number];
+
+/** Что выбрал посетитель над списком каталога. */
+export interface CatalogFilter {
+  /** Строка поиска; пустая — без отбора по тексту. */
+  query: string;
+  /** Игровые системы; пустой список — любые. */
+  systemIds: ReadonlyArray<string>;
+  sortOrder: CatalogSortOrder;
 }
 
 /** Одобренный модуль в каталоге VTTG — его видят все посетители. */

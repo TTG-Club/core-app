@@ -1,4 +1,4 @@
-import type { CatalogModule } from '~vttg-modules/model';
+import type { CatalogFilter, CatalogModule } from '~vttg-modules/model';
 
 import { describe, expect, it } from 'vitest';
 
@@ -48,41 +48,65 @@ describe('разбор каталога', () => {
 
 describe('поиск по каталогу', () => {
   const modules = [
-    createCatalogModule({ id: 'dice', name: 'Кости', author: null }),
+    createCatalogModule({
+      id: 'dice',
+      name: 'Кости',
+      author: null,
+      systemIds: ['dnd5e-2014'],
+      updatedAt: '2026-11-21T10:00:00Z',
+    }),
     createCatalogModule({ id: 'map', name: 'Импорт карт' }),
     createCatalogModule({
       id: 'tracker',
       name: 'Трекер боя',
       author: 'Мастер Подземелий',
+      systemIds: ['dnd5e-2024'],
+      updatedAt: '2026-11-30T10:00:00Z',
     }),
   ];
 
-  it('без строки поиска отдаёт всё по названию', () => {
-    expect(filterCatalogModules(modules, '  ').map(({ id }) => id)).toEqual([
+  /**
+   * Идентификаторы отобранных модулей.
+   * @param filter Поля фильтра, отличные от «всё по названию».
+   */
+  function filterIds(filter: Partial<CatalogFilter>): Array<string> {
+    return filterCatalogModules(modules, {
+      query: '',
+      systemIds: [],
+      sortOrder: 'name',
+      ...filter,
+    }).map(({ id }) => id);
+  }
+
+  it('без фильтров отдаёт всё по названию', () => {
+    expect(filterIds({ query: '  ' })).toEqual(['map', 'dice', 'tracker']);
+  });
+
+  it('ищет без учёта регистра по названию, автору и идентификатору', () => {
+    expect(filterIds({ query: 'КОСТИ' })).toEqual(['dice']);
+    expect(filterIds({ query: 'мастер' })).toEqual(['tracker']);
+    expect(filterIds({ query: 'map' })).toEqual(['map']);
+  });
+
+  it('по системе оставляет подходящие и универсальные модули', () => {
+    expect(filterIds({ systemIds: ['dnd5e-2024'] })).toEqual([
       'map',
-      'dice',
       'tracker',
     ]);
   });
 
-  it('ищет без учёта регистра по названию, автору и идентификатору', () => {
-    expect(filterCatalogModules(modules, 'КОСТИ').map(({ id }) => id)).toEqual([
-      'dice',
-    ]);
-
-    expect(filterCatalogModules(modules, 'мастер').map(({ id }) => id)).toEqual(
-      ['tracker'],
-    );
-
-    expect(filterCatalogModules(modules, 'map').map(({ id }) => id)).toEqual([
+  it('сортирует сначала обновлённые', () => {
+    expect(filterIds({ sortOrder: 'updated' })).toEqual([
+      'tracker',
       'map',
+      'dice',
     ]);
   });
 
   it('не меняет исходный список', () => {
     const before = modules.map(({ id }) => id);
 
-    filterCatalogModules(modules, '');
+    filterIds({ sortOrder: 'updated' });
 
     expect(modules.map(({ id }) => id)).toEqual(before);
   });

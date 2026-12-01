@@ -1,9 +1,11 @@
 <script setup lang="ts">
-  import type { CatalogModule } from '~vttg-modules/model';
+  import type { CatalogModule, CatalogSortOrder } from '~vttg-modules/model';
 
   import { UiResult } from '~ui/result';
   import { VttgCatalogModuleCard } from '~vttg-modules/catalog';
+  import { useVttgGameSystems } from '~vttg-modules/composables';
   import {
+    CATALOG_DEFAULT_SORT_ORDER,
     CATALOG_DESCRIPTION,
     CATALOG_EMPTY_DESCRIPTION,
     CATALOG_EMPTY_TITLE,
@@ -14,10 +16,11 @@
     CATALOG_SEARCH_PLACEHOLDER,
     CATALOG_SEO_DESCRIPTION,
     CATALOG_SKELETON_COUNT,
-    CATALOG_SUBMIT_DESCRIPTION,
+    CATALOG_SORT_ICON,
+    CATALOG_SORT_ITEMS,
     CATALOG_SUBMIT_LABEL,
-    CATALOG_SUBMIT_TITLE,
     CATALOG_SUBTITLE,
+    CATALOG_SYSTEMS_PLACEHOLDER,
     CATALOG_TITLE,
     fetchCatalogModules,
     filterCatalogModules,
@@ -48,12 +51,20 @@
     { default: (): Array<CatalogModule> => [] },
   );
 
+  const { systems } = useVttgGameSystems();
+
   const search = ref('');
+  const selectedSystemIds = ref<Array<string>>([]);
+  const sortOrder = ref<CatalogSortOrder>(CATALOG_DEFAULT_SORT_ORDER);
 
   const isLoading = computed(() => status.value === 'pending');
 
   const visibleModules = computed(() =>
-    filterCatalogModules(modules.value, search.value),
+    filterCatalogModules(modules.value, {
+      query: search.value,
+      systemIds: selectedSystemIds.value,
+      sortOrder: sortOrder.value,
+    }),
   );
 
   const isEmpty = computed(() => modules.value.length === 0);
@@ -79,100 +90,108 @@
     :subtitle="CATALOG_SUBTITLE"
     :back-to="VTTG_LANDING_PATH"
   >
-    <div class="flex min-w-0 flex-col gap-4">
-      <p class="text-sm leading-6 text-toned">
-        {{ CATALOG_DESCRIPTION }}
-      </p>
-
-      <template v-if="isLoading">
-        <div class="grid gap-3 md:grid-cols-2">
-          <USkeleton
-            v-for="index in CATALOG_SKELETON_COUNT"
-            :key="index"
-            class="h-44 w-full"
-          />
-        </div>
-      </template>
-
-      <UiResult
-        v-else-if="error"
-        status="error"
-        :title="CATALOG_LOAD_ERROR_TITLE"
-        :sub-title="errorMessage"
+    <template #actions>
+      <UButton
+        size="md"
+        :icon="SUBMIT_ICON"
+        :to="VTTG_MODULES_ROUTE"
       >
-        <template #extra>
-          <UButton @click.left.exact.prevent="retry">
-            {{ RETRY_LABEL }}
-          </UButton>
+        {{ CATALOG_SUBMIT_LABEL }}
+      </UButton>
+    </template>
+
+    <template #default>
+      <div class="flex min-w-0 flex-col gap-4">
+        <p class="text-sm leading-6 text-toned">
+          {{ CATALOG_DESCRIPTION }}
+        </p>
+
+        <template v-if="isLoading">
+          <div class="grid gap-3 md:grid-cols-2">
+            <USkeleton
+              v-for="index in CATALOG_SKELETON_COUNT"
+              :key="index"
+              class="h-44 w-full"
+            />
+          </div>
         </template>
-      </UiResult>
-
-      <UiResult
-        v-else-if="isEmpty"
-        status="info"
-        :title="CATALOG_EMPTY_TITLE"
-        :sub-title="CATALOG_EMPTY_DESCRIPTION"
-      />
-
-      <template v-else>
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <UInput
-            v-model="search"
-            :icon="CATALOG_SEARCH_ICON"
-            :placeholder="CATALOG_SEARCH_PLACEHOLDER"
-            size="md"
-            class="w-full sm:max-w-sm"
-          />
-
-          <span class="text-sm text-muted sm:ml-auto">
-            {{ countLabel }}
-          </span>
-        </div>
 
         <UiResult
-          v-if="isNothingFound"
+          v-else-if="error"
+          status="error"
+          :title="CATALOG_LOAD_ERROR_TITLE"
+          :sub-title="errorMessage"
+        >
+          <template #extra>
+            <UButton @click.left.exact.prevent="retry">
+              {{ RETRY_LABEL }}
+            </UButton>
+          </template>
+        </UiResult>
+
+        <UiResult
+          v-else-if="isEmpty"
           status="info"
-          :title="CATALOG_NOT_FOUND_TITLE"
-          :sub-title="CATALOG_NOT_FOUND_DESCRIPTION"
+          :title="CATALOG_EMPTY_TITLE"
+          :sub-title="CATALOG_EMPTY_DESCRIPTION"
         />
 
-        <div
-          v-else
-          class="grid gap-3 md:grid-cols-2"
-        >
-          <VttgCatalogModuleCard
-            v-for="module in visibleModules"
-            :key="module.id"
-            :module
-          />
-        </div>
-      </template>
+        <template v-else>
+          <div class="flex flex-col gap-2 md:flex-row md:items-center">
+            <UInput
+              v-model="search"
+              :icon="CATALOG_SEARCH_ICON"
+              :placeholder="CATALOG_SEARCH_PLACEHOLDER"
+              size="md"
+              class="w-full md:flex-1"
+            />
 
-      <!-- Авторам: подача своего модуля -->
-      <UCard variant="subtle">
-        <div
-          class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-        >
-          <div class="flex flex-col gap-1">
-            <h2 class="text-base font-semibold text-highlighted">
-              {{ CATALOG_SUBMIT_TITLE }}
-            </h2>
+            <div class="flex gap-2">
+              <USelectMenu
+                v-model="selectedSystemIds"
+                multiple
+                value-key="id"
+                label-key="name"
+                :items="systems"
+                :search-input="false"
+                :placeholder="CATALOG_SYSTEMS_PLACEHOLDER"
+                size="md"
+                class="min-w-0 flex-1 md:w-52 md:flex-none"
+              />
 
-            <p class="text-sm text-toned">
-              {{ CATALOG_SUBMIT_DESCRIPTION }}
-            </p>
+              <USelect
+                v-model="sortOrder"
+                :items="CATALOG_SORT_ITEMS"
+                :icon="CATALOG_SORT_ICON"
+                size="md"
+                class="min-w-0 flex-1 md:w-56 md:flex-none"
+              />
+            </div>
           </div>
 
-          <UButton
-            class="shrink-0 self-start sm:self-auto"
-            size="md"
-            :icon="SUBMIT_ICON"
-            :to="VTTG_MODULES_ROUTE"
+          <span class="text-sm text-muted">
+            {{ countLabel }}
+          </span>
+
+          <UiResult
+            v-if="isNothingFound"
+            status="info"
+            :title="CATALOG_NOT_FOUND_TITLE"
+            :sub-title="CATALOG_NOT_FOUND_DESCRIPTION"
+          />
+
+          <div
+            v-else
+            class="grid gap-3 md:grid-cols-2"
           >
-            {{ CATALOG_SUBMIT_LABEL }}
-          </UButton>
-        </div>
-      </UCard>
-    </div>
+            <VttgCatalogModuleCard
+              v-for="module in visibleModules"
+              :key="module.id"
+              :module
+            />
+          </div>
+        </template>
+      </div>
+    </template>
   </NuxtLayout>
 </template>
