@@ -263,6 +263,19 @@ describe('тело создания игры', () => {
     expect(parsed.visibility).toBe('PRIVATE');
   });
 
+  it('сохраняет мессенджеры для связи и пустой выбор', () => {
+    expect(
+      createGameRequestSchema.parse(
+        onlineGame({ contactMessengers: ['DISCORD', 'MAX'] }),
+      ).contactMessengers,
+    ).toEqual(['DISCORD', 'MAX']);
+
+    expect(
+      createGameRequestSchema.parse(onlineGame({ contactMessengers: [] }))
+        .contactMessengers,
+    ).toEqual([]);
+  });
+
   it('сохраняет требование заполненного профиля игрока', () => {
     const parsed = createGameRequestSchema.parse(
       onlineGame({ requiresCompletePlayerProfile: true }),

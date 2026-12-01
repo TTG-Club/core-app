@@ -93,6 +93,7 @@ export function toGameCopyRequest(game: Game): CreateGameRequest {
     startingLevel: game.startingLevel,
     crossplayAllowed: game.crossplayAllowed,
     requiresCompletePlayerProfile: game.requiresCompletePlayerProfile,
+    contactMessengers: [...game.contactMessengers],
     durationType: game.durationType,
     costType: game.costType,
     visibility: game.visibility,
