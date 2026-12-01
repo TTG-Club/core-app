@@ -62,6 +62,9 @@ import {
 } from '~vttg-docs/model/constants';
 import {
   VTTG_LANDING_PATH,
+  VTTG_MODULES_CATALOG_ICON,
+  VTTG_MODULES_CATALOG_NAVIGATION_LABEL,
+  VTTG_MODULES_CATALOG_PATH,
   VTTG_PASSWORD_RESET_PAGE,
   VTTG_PASSWORD_RESET_PATH,
   VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
@@ -254,6 +257,11 @@ export const MENU_SECTIONS: Array<MenuSection> = [
         label: VTTG_DOCS_MENU_LABEL,
         icon: VTTG_DOCS_ICON,
         access: 'vttg-docs',
+      },
+      {
+        href: VTTG_MODULES_CATALOG_PATH,
+        label: VTTG_MODULES_CATALOG_NAVIGATION_LABEL,
+        icon: VTTG_MODULES_CATALOG_ICON,
       },
       {
         href: VTTG_PASSWORD_RESET_PATH,

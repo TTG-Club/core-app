@@ -71,3 +71,22 @@ export interface SubmissionsPage {
   content: Array<ModuleSubmission>;
   totalElements: number;
 }
+
+/** Одобренный модуль в каталоге VTTG — его видят все посетители. */
+export interface CatalogModule {
+  /** Идентификатор из `module.json`. */
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  /** Автор из манифеста, а без него — имя подавшего заявку. */
+  author: string | null;
+  icon: string | null;
+  /** Пустой список — модуль подходит любому миру. */
+  systemIds: Array<string>;
+  repositoryUrl: string;
+  manifestUrl: string;
+  downloadUrl: string;
+  approvedAt: string | null;
+  updatedAt: string;
+}

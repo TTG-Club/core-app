@@ -14,6 +14,9 @@ export const VTTG_MODULES_ROUTE = '/vttg/modules';
 /** Очередь модерации заявок на модули. */
 export const VTTG_MODULES_MODERATION_ROUTE = '/moderation/vttg-modules';
 
+/** Открытый каталог одобренных модулей. */
+export const VTTG_MODULES_CATALOG_API_PATH = `${VTTG_MODULES_API_PREFIX}/modules`;
+
 /** Справочник игровых систем для формы заявки. */
 export const VTTG_MODULES_SYSTEMS_API_PATH = `${VTTG_MODULES_API_PREFIX}/systems`;
 
@@ -28,6 +31,9 @@ export const VTTG_MODULES_MODERATION_API_PATH = `${VTTG_MODULES_API_PREFIX}/mode
 
 /** Ключ `useAsyncData` справочника игровых систем: общий на всю страницу. */
 export const VTTG_MODULES_SYSTEMS_ASYNC_KEY = 'vttg-modules-game-systems';
+
+/** Ключ `useAsyncData` каталога одобренных модулей. */
+export const VTTG_MODULES_CATALOG_ASYNC_KEY = 'vttg-modules-catalog';
 
 /** Ключ `useAsyncData` списка своих заявок автора. */
 export const VTTG_MODULES_MY_SUBMISSIONS_ASYNC_KEY =
@@ -155,6 +161,62 @@ export const SUBMISSIONS_EMPTY_DESCRIPTION =
 export const SUBMISSIONS_LOAD_ERROR_TITLE = 'Не удалось загрузить заявки';
 
 export const RETRY_LABEL = 'Повторить';
+
+/* ------------------------------------------------------------------ */
+/* Каталог одобренных модулей                                          */
+/* ------------------------------------------------------------------ */
+
+export const CATALOG_TITLE = 'Модули VTTG';
+
+export const CATALOG_SUBTITLE = 'Virtual TTG Club';
+
+export const CATALOG_DESCRIPTION =
+  'Модули, которые прошли проверку модератора и доступны в каталоге внутри VTTG. Здесь тот же список — чтобы посмотреть его заранее.';
+
+export const CATALOG_SEO_DESCRIPTION =
+  'Каталог одобренных модулей для виртуального стола Virtual TTG Club: описание, игровые системы, репозиторий и архив каждого модуля.';
+
+export const CATALOG_SEARCH_PLACEHOLDER =
+  'Поиск по названию, описанию или автору';
+
+export const CATALOG_SEARCH_ICON = 'tabler:search';
+
+/** Подпись счётчика над списком. */
+export const CATALOG_COUNT_PREFIX = 'Модулей';
+
+/** Связка «найдено из всего» в счётчике при поиске. */
+export const CATALOG_COUNT_OF_LABEL = 'из';
+
+/** Локаль сравнения строк при поиске и сортировке каталога. */
+export const CATALOG_SORT_LOCALE = 'ru';
+
+export const CATALOG_AUTHOR_PREFIX = 'Автор';
+
+export const CATALOG_EMPTY_TITLE = 'В каталоге пока нет модулей';
+
+export const CATALOG_EMPTY_DESCRIPTION =
+  'Первые модули появятся здесь, как только модератор одобрит заявки авторов.';
+
+export const CATALOG_NOT_FOUND_TITLE = 'Ничего не нашлось';
+
+export const CATALOG_NOT_FOUND_DESCRIPTION =
+  'Попробуйте другое слово или очистите поиск.';
+
+export const CATALOG_LOAD_ERROR_TITLE = 'Не удалось загрузить каталог';
+
+/** Сколько заглушек показывать, пока грузится каталог. */
+export const CATALOG_SKELETON_COUNT = 4;
+
+export const CATALOG_SUBMIT_TITLE = 'Сделали свой модуль?';
+
+export const CATALOG_SUBMIT_DESCRIPTION =
+  'Подайте заявку — после проверки модуль появится в этом списке.';
+
+export const CATALOG_SUBMIT_LABEL = 'Подать заявку';
+
+export const CATALOG_UPDATED_PREFIX = 'Обновлён';
+
+export const CATALOG_DATE_FORMAT = 'DD.MM.YYYY';
 
 /* ------------------------------------------------------------------ */
 /* Форма заявки                                                        */
