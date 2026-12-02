@@ -51,6 +51,42 @@ export const screenViewSchema = z.object({
 
 export type ScreenView = z.infer<typeof screenViewSchema>;
 
+/** Сторона окна или области: к её середине крепится линия соединения. */
+export const screenSideSchema = z.enum(['top', 'right', 'bottom', 'left']);
+
+export type ScreenSide = z.infer<typeof screenSideSchema>;
+
+/** Стиль линии соединения: сплошная, штрихи или точки. */
+export const screenLinkStyleSchema = z.enum(['solid', 'dashed', 'dotted']);
+
+export type ScreenLinkStyle = z.infer<typeof screenLinkStyleSchema>;
+
+/** Цвет линии соединения: один из цветов темы сайта. */
+export const screenLinkColorSchema = z.enum([
+  'neutral',
+  'primary',
+  'secondary',
+  'success',
+  'info',
+  'warning',
+  'error',
+]);
+
+export type ScreenLinkColor = z.infer<typeof screenLinkColorSchema>;
+
+/**
+ * Части пути соединения по порядку: откуда (запись и сторона), куда (запись
+ * и сторона), стиль и цвет линии.
+ */
+export const screenLinkPartsSchema = z.tuple([
+  z.string().min(1),
+  screenSideSchema,
+  z.string().min(1),
+  screenSideSchema,
+  screenLinkStyleSchema,
+  screenLinkColorSchema,
+]);
+
 /** Из загруженной записи окну нужно только название. */
 export const screenEntryNameSchema = z.object({
   name: z.union([z.string(), z.object({ rus: z.string() })]),

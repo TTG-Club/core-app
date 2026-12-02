@@ -77,6 +77,17 @@
   /** Размер области, пока её растягивают. */
   const liveRect = shallowRef<ScreenRect>();
 
+  /**
+   * Показывает всей ширме размер области, пока её растягивают: за её
+   * стороной идут линии соединений. Отпустили — показывать больше нечего.
+   * @param resizedRect - размер области сейчас; без него жест закончился
+   */
+  function publishLiveRect(resizedRect: ScreenRect | undefined): void {
+    setPreviewRects(resizedRect ? [{ id: area.id, ...resizedRect }] : []);
+  }
+
+  watch(liveRect, publishLiveRect);
+
   // Место области на поле: под указателем, в общем предпросмотре (её двигают
   // вместе с окнами или с областью вокруг) или сохранённое
   const rect = computed<ScreenRect>(

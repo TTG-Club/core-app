@@ -11,10 +11,16 @@
     useDmScreen,
     useDmScreenAreas,
     useDmScreenLayouts,
+    useDmScreenLinks,
     useDmScreenView,
   } from '../composables';
   import {
-    DM_SCREEN_AREA_TOGGLE,
+    DmScreenLinkAnchors,
+    DmScreenLinkEditor,
+    DmScreenLinkHandles,
+    DmScreenLinks,
+  } from '../link';
+  import {
     DM_SCREEN_BACKDROP,
     DM_SCREEN_BOARD_CLASS,
     DM_SCREEN_ICON,
@@ -24,6 +30,7 @@
     DM_SCREEN_POINTER_BUTTON,
     DM_SCREEN_TEXT,
     DM_SCREEN_TITLE,
+    DM_SCREEN_TOOL_TOGGLE,
     DM_SCREEN_ZOOM,
     getScreenBackdropStep,
     getScreenFieldOffset,
@@ -56,7 +63,8 @@
    * зажатым Ctrl (без него колёсико листает запись в окне).
    *
    * Кнопка «Нарисовать область» даёт нарисовать на поле рамку с подписью: окна в ней
-   * двигаются вместе с ней.
+   * двигаются вместе с ней. Кнопка «Соединить линией» показывает точки на
+   * сторонах окон и областей: от точки к точке тянут линию.
    */
   defineSlots<{
     /** Подсказка под описанием пустой ширмы, например приглашение войти. */
@@ -79,6 +87,8 @@
 
   const { orderedAreas, isDrawing, toggleDrawing, stopDrawing } =
     useDmScreenAreas();
+
+  const { isLinking, toggleLinking, stopLinking } = useDmScreenLinks();
 
   const { view, board, toCanvasPoint, pan, zoomTo, fit } = useDmScreenView();
 
@@ -115,10 +125,32 @@
   });
 
   // На телефоне поля нет: рисовать область негде
-  whenever(isMobile, stopDrawing);
+  whenever(isMobile, stopFieldTools);
+
+  /** Выключает рисование области и режим соединения. */
+  function stopFieldTools(): void {
+    stopDrawing();
+    stopLinking();
+  }
+
+  /** Начинает рисовать область; линии в это время не тянут. */
+  function toggleAreaDrawing(): void {
+    stopLinking();
+    toggleDrawing();
+  }
+
+  /** Включает режим соединения; область в это время не рисуют. */
+  function toggleLinkMode(): void {
+    stopDrawing();
+    toggleLinking();
+  }
+
+  const linkToggle = computed(() =>
+    isLinking.value ? DM_SCREEN_TOOL_TOGGLE.active : DM_SCREEN_TOOL_TOGGLE.idle,
+  );
 
   const areaToggle = computed(() =>
-    isDrawing.value ? DM_SCREEN_AREA_TOGGLE.active : DM_SCREEN_AREA_TOGGLE.idle,
+    isDrawing.value ? DM_SCREEN_TOOL_TOGGLE.active : DM_SCREEN_TOOL_TOGGLE.idle,
   );
 
   const hasVisibleWindows = computed(() => visibleWindows.value.length > 0);
@@ -371,7 +403,21 @@
             :aria-pressed="isDrawing"
             :color="areaToggle.color"
             :variant="areaToggle.variant"
-            @click.left.exact.prevent="toggleDrawing"
+            @click.left.exact.prevent="toggleAreaDrawing"
+          />
+        </UTooltip>
+
+        <UTooltip
+          v-if="isWindowed"
+          :text="DM_SCREEN_TEXT.addLink"
+        >
+          <UButton
+            :icon="DM_SCREEN_ICONS.link"
+            :aria-label="DM_SCREEN_TEXT.addLink"
+            :aria-pressed="isLinking"
+            :color="linkToggle.color"
+            :variant="linkToggle.variant"
+            @click.left.exact.prevent="toggleLinkMode"
           />
         </UTooltip>
 
@@ -467,6 +513,14 @@
         />
       </div>
 
+      <!-- Линии соединений: над областями, но под окнами -->
+      <div
+        :style="fieldStyle"
+        class="pointer-events-none absolute top-0 left-0 origin-top-left"
+      >
+        <DmScreenLinks />
+      </div>
+
       <!--
         Слой поля. Свой слой: номера слоёв окон не спорят с остальной
         страницей. Сам слой места не занимает, поэтому не закрывает пустое
@@ -499,6 +553,14 @@
 
       <!-- Поверх всего холста: пока область рисуют, окна под ним не тянутся -->
       <DmScreenAreaDraft />
+
+      <!-- Точки на сторонах окон и областей, пока тянут линии -->
+      <DmScreenLinkAnchors />
+
+      <!-- Ручки на концах выделенной линии: за них конец переставляют -->
+      <DmScreenLinkHandles />
+
+      <DmScreenLinkEditor />
     </div>
 
     <div

@@ -6,6 +6,7 @@ import { toMarkupSource } from '~ui/markup';
 import {
   DM_SCREEN_AREA_PREFIX,
   DM_SCREEN_CONTROL_SELECTOR,
+  DM_SCREEN_EDITABLE_SELECTOR,
   DM_SCREEN_ICONS,
   DM_SCREEN_NOTE_PREFIX,
   DM_SCREEN_SEARCH_LIMIT,
@@ -153,6 +154,18 @@ export function toScreenNoteBlocks(content: string): Array<string> {
 export function isOutsideScreenControl(target: EventTarget | null): boolean {
   return !(
     target instanceof Element && target.closest(DM_SCREEN_CONTROL_SELECTOR)
+  );
+}
+
+/**
+ * Событие пришло из поля ввода или редактора: там клавиши набирают и
+ * стирают текст, а не управляют ширмой.
+ * @param target - откуда пришло событие
+ */
+export function isScreenEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element
+    && target.closest(DM_SCREEN_EDITABLE_SELECTOR) !== null
   );
 }
 

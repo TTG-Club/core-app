@@ -1,6 +1,7 @@
 import type {
   ScreenAddOutcome,
   ScreenGrid,
+  ScreenLinkEnd,
   ScreenPoint,
   ScreenRect,
   ScreenTile,
@@ -12,6 +13,7 @@ import {
   appendScreenWindow,
   arrangeScreenWindows,
   createScreenAreaPath,
+  createScreenLinkRecord,
   createScreenNotePath,
   DM_SCREEN_AREA_LAYER,
   DM_SCREEN_HIGHLIGHT_DURATION,
@@ -26,7 +28,10 @@ import {
   getScreenMovableWindows,
   getScreenTopLayer,
   isScreenArea,
+  isScreenCard,
+  isScreenLink,
   isScreenNotePath,
+  removeScreenRecord,
   saveScreen,
   screenWindowListSchema,
 } from '../model';
@@ -66,9 +71,10 @@ function fitsKeepalive(windows: ReadonlyArray<ScreenWindow>): boolean {
 
 /**
  * Ширма Мастера: записи сайта и заметки, разложенные окнами, и области —
- * рамки с подписью, которые собирают окна в группы. Области хранятся там же,
- * где окна, особым видом записи, но наружу отдаются отдельно: окнам они не
- * соседи и в раскладки не встают. Всё это лежит в
+ * рамки с подписью, которые собирают окна в группы, — и соединения, линии
+ * между окнами и областями. Области и соединения хранятся там же, где окна,
+ * особыми видами записи, но наружу отдаются отдельно: окнам они не соседи и
+ * в раскладки не встают. Всё это лежит в
  * одном из двух мест: у гостя — в браузере, у пользователя — на сервере.
  * Серверную ширму подключает страница ширмы (`connect`); её изменения
  * уходят на сервер с паузой, а при уходе со страницы — сразу.
@@ -137,7 +143,7 @@ export const useDmScreen = createSharedComposable(() => {
 
   const flushLater = useDebounceFn(() => flush(), DM_SCREEN_SAVE_DELAY);
 
-  /** Всё, что лежит на ширме: окна и области. */
+  /** Всё, что лежит на ширме: окна, области и соединения. */
   const stored = computed<Array<ScreenWindow>>({
     get: () => (isAccount.value ? accountWindows.value : localWindows.value),
     set: (nextWindows) => {
@@ -154,12 +160,13 @@ export const useDmScreen = createSharedComposable(() => {
   });
 
   /** Окна ширмы: записи сайта, заметки и листы. */
-  const windows = computed(() =>
-    stored.value.filter((screenWindow) => !isScreenArea(screenWindow)),
-  );
+  const windows = computed(() => stored.value.filter(isScreenCard));
 
   /** Области ширмы. */
   const areas = computed(() => stored.value.filter(isScreenArea));
+
+  /** Соединения ширмы: записи, в чьём пути лежат концы и вид линии. */
+  const links = computed(() => stored.value.filter(isScreenLink));
 
   /**
    * Подключает ширму с сервера: дальше окна читаются и пишутся в неё.
@@ -318,14 +325,15 @@ export const useDmScreen = createSharedComposable(() => {
 
     if (
       appended.isAdded
-      && appended.windows.length + areas.value.length > DM_SCREEN_WINDOW_LIMIT
+      && appended.windows.length + areas.value.length + links.value.length
+        > DM_SCREEN_WINDOW_LIMIT
     ) {
       notifyLimit();
 
       return 'rejected';
     }
 
-    stored.value = [...areas.value, ...appended.windows];
+    stored.value = [...areas.value, ...appended.windows, ...links.value];
 
     if (!appended.isAdded) {
       highlightedId.value = appended.windowId;
@@ -385,6 +393,26 @@ export const useDmScreen = createSharedComposable(() => {
   }
 
   /**
+   * Проводит линию между сторонами двух окон или областей.
+   * @param from - откуда идёт линия
+   * @param to - куда она приходит
+   * @returns идентификатор соединения; если на ширме нет места — ничего
+   */
+  function addLink(from: ScreenLinkEnd, to: ScreenLinkEnd): string | undefined {
+    if (stored.value.length >= DM_SCREEN_WINDOW_LIMIT) {
+      notifyLimit();
+
+      return undefined;
+    }
+
+    const id = crypto.randomUUID();
+
+    stored.value = [...stored.value, createScreenLinkRecord(id, from, to)];
+
+    return id;
+  }
+
+  /**
    * Открывает в окне другую запись, например подкласс вместо класса.
    * @param id - окно
    * @param path - адрес записи
@@ -394,16 +422,15 @@ export const useDmScreen = createSharedComposable(() => {
   }
 
   /**
-   * Убирает с ширмы окно или область; окна убранной области остаются.
-   * @param id - окно или область
+   * Убирает с ширмы окно, область или соединение. Окна убранной области
+   * остаются, а линии, которые шли к убранному, пропадают вместе с ним.
+   * @param id - окно, область или соединение
    */
   function close(id: string): void {
-    stored.value = stored.value.filter(
-      (screenWindow) => screenWindow.id !== id,
-    );
+    stored.value = removeScreenRecord(stored.value, id);
   }
 
-  /** Убирает с ширмы все окна, заметки и области. */
+  /** Убирает с ширмы все окна, заметки, области и соединения. */
   function clear(): void {
     stored.value = [];
   }
@@ -417,14 +444,15 @@ export const useDmScreen = createSharedComposable(() => {
   }
 
   /**
-   * Сворачивает или разворачивает все окна разом; области не сворачиваются.
+   * Сворачивает или разворачивает все окна разом; области и соединения не
+   * сворачиваются.
    * @param isMinimized - свернуть окна или развернуть
    */
   function setAllMinimized(isMinimized: boolean): void {
     stored.value = stored.value.map((screenWindow) =>
-      isScreenArea(screenWindow)
-        ? screenWindow
-        : { ...screenWindow, isMinimized },
+      isScreenCard(screenWindow)
+        ? { ...screenWindow, isMinimized }
+        : screenWindow,
     );
   }
 
@@ -484,7 +512,8 @@ export const useDmScreen = createSharedComposable(() => {
     // Наружу только чтение: окна меняют действия ширмы
     windows: computed<ReadonlyArray<ScreenWindow>>(() => windows.value),
     areas: computed<ReadonlyArray<ScreenWindow>>(() => areas.value),
-    /** Всё содержимое ширмы, как оно хранится: окна вместе с областями. */
+    links: computed<ReadonlyArray<ScreenWindow>>(() => links.value),
+    /** Всё содержимое ширмы, как оно хранится: окна, области, соединения. */
     storedWindows: computed<ReadonlyArray<ScreenWindow>>(() => stored.value),
     visibleWindows,
     movableVisibleWindows,
@@ -503,6 +532,7 @@ export const useDmScreen = createSharedComposable(() => {
     add,
     addNote,
     addArea,
+    addLink,
     update,
     updateRects,
     focus,
