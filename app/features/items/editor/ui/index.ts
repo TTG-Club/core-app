@@ -3,6 +3,7 @@ export { default as CoinsType } from './CoinsType.vue';
 export { default as GearForm } from './GearForm.vue';
 export { default as ItemCategorySwitch } from './ItemCategorySwitch.vue';
 export { default as ItemType } from './ItemType.vue';
+export { default as KitContents } from './KitContents.vue';
 export { default as LegacyWeaponDamage } from './LegacyWeaponDamage.vue';
 export { default as RollInput } from './RollInput.vue';
 export { default as ToolForm } from './ToolForm.vue';

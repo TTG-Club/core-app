@@ -13,6 +13,9 @@
     BOOKMARK_PLAYER_ACTIVE_LABEL,
     BOOKMARK_PLAYER_HINT,
     BOOKMARK_PLAYER_LABEL,
+    CONTACT_MESSENGER_ICONS,
+    CONTACT_MESSENGER_LABELS,
+    CONTACT_MESSENGERS,
     fetchPlayerReviews,
     getReputationLabel,
     getReviewVerdictIcon,
@@ -21,6 +24,7 @@
     PLAYER_REVIEWS_OPEN_LABEL,
     REGISTRATION_APPROVE_LABEL,
     REGISTRATION_CHARACTER_SHEET_LABEL,
+    REGISTRATION_CONTACTS_LABEL,
     REGISTRATION_EXCLUDE_HINT,
     REGISTRATION_EXCLUDE_LABEL,
     REGISTRATION_REJECT_LABEL,
@@ -56,6 +60,24 @@
   }>();
 
   const overlay = useOverlay();
+
+  /** Контакты игрока в порядке мессенджеров, а не в порядке ответа сервиса. */
+  const contactEntries = computed(() =>
+    CONTACT_MESSENGERS.flatMap((messenger) => {
+      const contact = registration.contacts[messenger];
+
+      return contact
+        ? [
+            {
+              messenger,
+              contact,
+              icon: CONTACT_MESSENGER_ICONS[messenger],
+              label: CONTACT_MESSENGER_LABELS[messenger],
+            },
+          ]
+        : [];
+    }),
+  );
 
   // Сырой UUID игрока показывать нельзя: имя приходит из core-api.
   const { getParticipantAvatarName } = useParticipantNames();
@@ -202,6 +224,26 @@
             class="wrap-break-word text-muted"
           >
             {{ registration.characterName }}
+          </span>
+
+          <span
+            v-if="contactEntries.length"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"
+            :aria-label="REGISTRATION_CONTACTS_LABEL"
+          >
+            <span
+              v-for="entry in contactEntries"
+              :key="entry.messenger"
+              class="inline-flex min-w-0 items-center gap-1"
+              :title="entry.label"
+            >
+              <UIcon
+                :name="entry.icon"
+                class="size-4 shrink-0"
+              />
+
+              <span class="break-all select-all">{{ entry.contact }}</span>
+            </span>
           </span>
         </span>
       </span>

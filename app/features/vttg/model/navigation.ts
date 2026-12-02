@@ -23,3 +23,12 @@ export const VTTG_SUBSCRIPTION_PATH = '/subscription';
 
 /** Подпись пункта меню. */
 export const VTTG_SUBSCRIPTION_NAVIGATION_LABEL = 'Подписка';
+
+/** Адрес открытого каталога одобренных модулей VTTG. */
+export const VTTG_MODULES_CATALOG_PATH = '/vttg/catalog';
+
+/** Подпись пункта меню каталога модулей. */
+export const VTTG_MODULES_CATALOG_NAVIGATION_LABEL = 'Модули';
+
+/** Значок пункта меню каталога модулей. */
+export const VTTG_MODULES_CATALOG_ICON = 'tabler:puzzle';

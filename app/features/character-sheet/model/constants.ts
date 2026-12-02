@@ -27,6 +27,7 @@ import type {
   FeatureOriginGroup,
   HitPointsGainMode,
   InventoryBonusMode,
+  InventoryChargesKind,
   InventoryItemBonus,
   InventoryItemCategory,
   InventoryMagicState,
@@ -4305,8 +4306,41 @@ export const INVENTORY_ACTIVE_MENU_LABELS: Record<
   deactivate: 'Выключить',
 };
 
-/** Подпись пункта меню о восстановлении зарядов предмета. */
-export const INVENTORY_RESTORE_CHARGES_MENU_LABEL = 'Восстановить заряды';
+/**
+ * Подписи счётчика предмета по его виду: заряды магии и использования
+ * снаряжения работают одинаково, но называются по-разному.
+ */
+export const INVENTORY_CHARGES_KIND_LABELS: Record<
+  InventoryChargesKind,
+  {
+    /** Подпись плитки в строке предмета. */
+    stat: string;
+    /** Подпись траты для скринридера. */
+    spend: string;
+    /** Подсказка плитки, пока есть что тратить. */
+    spendHint: string;
+    /** Подсказка плитки, когда счётчик пуст. */
+    emptyHint: string;
+    /** Пункт меню о восстановлении. */
+    restore: string;
+  }
+> = {
+  charges: {
+    stat: 'Заряды',
+    spend: 'Потратить заряд',
+    spendHint: 'нажмите, чтобы потратить заряд',
+    emptyHint: 'Заряды закончились — восстановите их в меню предмета',
+    restore: 'Восстановить заряды',
+  },
+  uses: {
+    stat: 'Использования',
+    spend: 'Потратить использование',
+    spendHint: 'нажмите, чтобы потратить использование',
+    emptyHint:
+      'Использования закончились — восстановите их в меню предмета или уберите предмет',
+    restore: 'Восстановить использования',
+  },
+};
 
 /** Значок предмета, на который персонаж настроен. */
 export const INVENTORY_ATTUNED_BADGE_LABEL = 'Настроен';
@@ -4331,15 +4365,6 @@ export const INVENTORY_ACTIVE_BADGE_LABEL = 'Включён';
 /** Подсказка значка «Включён»: чем он отличается от «Надет». */
 export const INVENTORY_ACTIVE_BADGE_HINT =
   'Свойство предмета включено вручную; надетым предмет при этом быть не обязан';
-
-/** Подсказка плитки зарядов: что делает нажатие и когда оно недоступно. */
-export const INVENTORY_CHARGES_HINT_LABELS = {
-  spend: 'нажмите, чтобы потратить заряд',
-  empty: 'Заряды закончились — восстановите их в меню предмета',
-};
-
-/** Подпись броска зарядов для скринридера. */
-export const INVENTORY_CHARGES_SPEND_LABEL = 'Потратить заряд';
 
 /**
  * Подписи пункта меню о смене хвата универсального оружия — по хвату, в который
@@ -5585,6 +5610,12 @@ export const INVENTORY_REMOVE_MENU_LABEL = 'Убрать из снаряжени
 
 /** Подпись пункта меню строки снаряжения о продаже предмета. */
 export const INVENTORY_SELL_MENU_LABEL = 'Продать';
+
+/**
+ * Подпись пункта меню о распаковке набора: позиции ложатся в снаряжение, а
+ * сам набор уходит.
+ */
+export const INVENTORY_UNPACK_MENU_LABEL = 'Распаковать набор';
 
 /** Единица количества в тексте подтверждения продажи («3 шт.»). */
 export const INVENTORY_QUANTITY_UNIT_LABEL = 'шт.';

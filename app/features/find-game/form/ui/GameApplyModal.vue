@@ -1,6 +1,8 @@
 <script setup lang="ts">
   import type {
     ApplySource,
+    ContactMessenger,
+    ContactMessengerMap,
     CreateGameRegistrationRequest,
     Game,
   } from '../../model';
@@ -17,6 +19,8 @@
     APPLY_CHARACTER_NAME_PLACEHOLDER,
     APPLY_CHARACTER_SHEET_LABEL,
     APPLY_CHARACTER_SHEET_PLACEHOLDER,
+    APPLY_CONTACTS_HINT,
+    APPLY_CONTACTS_LABEL,
     APPLY_LABEL,
     APPLY_OWN_SHEET_EMPTY,
     APPLY_OWN_SHEET_HINT,
@@ -29,6 +33,10 @@
     CANCEL_LABEL,
     CHARACTER_NAME_MAX_LENGTH,
     CHARACTER_SHEET_URL_MAX_LENGTH,
+    CONTACT_MAX_LENGTH,
+    CONTACT_MESSENGER_ICONS,
+    CONTACT_MESSENGER_LABELS,
+    CONTACT_MESSENGER_PLACEHOLDERS,
   } from '../../model';
   import { getSharedCharacterSheetLink } from '../../ui';
 
@@ -50,7 +58,44 @@
   const sheetId = ref<string | undefined>();
   const characterSheetUrl = ref('');
   const characterName = ref('');
+  const contacts = ref<ContactMessengerMap>({});
   const isSharing = ref(false);
+
+  /**
+   * Мессенджеры, которые выбрал мастер. Пусто — контакты не спрашиваются:
+   * так у игр, заведённых до выбора мессенджеров.
+   */
+  const contactMessengers = computed(() => game?.contactMessengers ?? []);
+
+  /** Заполненные контакты без пробелов по краям; пустые не отправляются. */
+  const filledContacts = computed(() => {
+    const filled: ContactMessengerMap = {};
+
+    for (const messenger of contactMessengers.value) {
+      const contact = contacts.value[messenger]?.trim();
+
+      if (contact) {
+        filled[messenger] = contact;
+      }
+    }
+
+    return filled;
+  });
+
+  const hasRequiredContact = computed(
+    () =>
+      contactMessengers.value.length === 0
+      || Object.keys(filledContacts.value).length > 0,
+  );
+
+  /**
+   * Обновляет контакт в одном мессенджере.
+   * @param messenger Мессенджер.
+   * @param contact Ник или ссылка.
+   */
+  function updateContact(messenger: ContactMessenger, contact: string): void {
+    contacts.value = { ...contacts.value, [messenger]: contact };
+  }
 
   const sourceItems = APPLY_SOURCES.map((value) => ({
     value,
@@ -83,6 +128,10 @@
   const hasSheets = computed(() => sheetItems.value.length > 0);
 
   const isValid = computed(() => {
+    if (!hasRequiredContact.value) {
+      return false;
+    }
+
     if (source.value === 'SHEET') {
       return !!sheetId.value;
     }
@@ -137,6 +186,10 @@
 
     const request: CreateGameRegistrationRequest = {};
 
+    if (Object.keys(filledContacts.value).length > 0) {
+      request.contacts = filledContacts.value;
+    }
+
     if (source.value === 'NAME') {
       request.characterName = characterName.value.trim();
     } else if (source.value === 'LINK') {
@@ -162,6 +215,7 @@
       sheetId.value = undefined;
       characterSheetUrl.value = '';
       characterName.value = '';
+      contacts.value = {};
     }
   });
 
@@ -229,6 +283,35 @@
             class="w-full"
           />
         </UFormField>
+
+        <fieldset
+          v-if="contactMessengers.length"
+          class="flex flex-col gap-3"
+        >
+          <legend class="text-sm font-medium text-default">
+            {{ APPLY_CONTACTS_LABEL }}
+            <span class="text-error">*</span>
+          </legend>
+
+          <p class="text-sm text-muted">
+            {{ APPLY_CONTACTS_HINT }}
+          </p>
+
+          <UFormField
+            v-for="messenger in contactMessengers"
+            :key="messenger"
+            :label="CONTACT_MESSENGER_LABELS[messenger]"
+          >
+            <UInput
+              :model-value="contacts[messenger] ?? ''"
+              :icon="CONTACT_MESSENGER_ICONS[messenger]"
+              :maxlength="CONTACT_MAX_LENGTH"
+              :placeholder="CONTACT_MESSENGER_PLACEHOLDERS[messenger]"
+              class="w-full"
+              @update:model-value="updateContact(messenger, $event)"
+            />
+          </UFormField>
+        </fieldset>
       </div>
     </template>
 

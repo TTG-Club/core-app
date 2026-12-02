@@ -1,5 +1,6 @@
 import type {
   APPLY_SOURCES,
+  CONTACT_MESSENGERS,
   GAME_COST_TYPES,
   GAME_COVER_STATUS_DOT_CLASSES,
   GAME_DURATION_TYPES,
@@ -28,6 +29,10 @@ export type GameDurationType = (typeof GAME_DURATION_TYPES)[number];
 export type GameCostType = (typeof GAME_COST_TYPES)[number];
 export type GameReportReason = (typeof GAME_REPORT_REASONS)[number];
 export type GameVisibility = (typeof GAME_VISIBILITIES)[number];
+export type ContactMessenger = (typeof CONTACT_MESSENGERS)[number];
+
+/** Контакты игрока по мессенджерам: ник или ссылка. */
+export type ContactMessengerMap = Partial<Record<ContactMessenger, string>>;
 export type GameStatus = (typeof GAME_STATUSES)[number];
 
 /** Значок состояния игры: подпись, цвет и, для закрытого набора, иконка. */
@@ -329,6 +334,13 @@ export interface Game {
   startingLevel: number;
   crossplayAllowed: boolean;
   requiresCompletePlayerProfile: boolean;
+
+  /**
+   * Мессенджеры, один из которых игрок указывает в заявке. Пусто — контакты
+   * не нужны: так у игр, заведённых до выбора мессенджеров, пока мастер их
+   * не отредактирует.
+   */
+  contactMessengers: Array<ContactMessenger>;
   status: GameStatus;
 
   /**
@@ -473,6 +485,12 @@ export interface CreateGameRequest {
   startingLevel: number;
   crossplayAllowed: boolean;
   requiresCompletePlayerProfile: boolean;
+
+  /**
+   * Мессенджеры для связи. Без поля сервис оставляет прежние, пустой массив
+   * снимает требование.
+   */
+  contactMessengers?: Array<ContactMessenger>;
   durationType: GameDurationType;
   costType: GameCostType;
   visibility: GameVisibility;
@@ -521,6 +539,7 @@ export interface GameFormState {
   startingLevel: number;
   crossplayAllowed: boolean;
   requiresCompletePlayerProfile: boolean;
+  contactMessengers: Array<ContactMessenger>;
   durationType: GameDurationType;
   costType: GameCostType;
   visibility: GameVisibility;
@@ -634,10 +653,14 @@ export interface CopyGameSessionRequest {
  */
 export type ApplySource = (typeof APPLY_SOURCES)[number];
 
-/** Тело заявки: оба поля необязательны и независимы. */
+/**
+ * Тело заявки: персонаж необязателен. Контакты нужны, если мастер выбрал
+ * мессенджеры, — тогда хотя бы в одном из них.
+ */
 export interface CreateGameRegistrationRequest {
   characterSheetUrl?: string;
   characterName?: string;
+  contacts?: ContactMessengerMap;
 }
 
 /**
@@ -659,6 +682,9 @@ export interface GameRegistration {
    * объясняет, игрок должен это увидеть — иначе отказ выглядит молчанием.
    */
   rejectionReason: string | null;
+
+  /** Как связаться с игроком. Видят только сам игрок и мастер. */
+  contacts: ContactMessengerMap;
   createdAt: string;
   updatedAt: string;
 }

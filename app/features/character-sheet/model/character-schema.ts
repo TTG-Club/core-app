@@ -1114,6 +1114,9 @@ const inventoryChargesSchema = z
   .object({
     current: z.coerce.number().int().min(0).catch(0),
     max: z.coerce.number().int().min(0).catch(0),
+    // Вид счётчика появился вместе с использованиями снаряжения: у старых
+    // листов его нет, и это заряды.
+    kind: z.enum(['charges', 'uses']).optional().catch(undefined),
     // Правило восстановления появилось позже самих зарядов: у листов без него
     // заряды возвращает только кнопка в строке предмета, как было раньше.
     recovery: z
@@ -1253,6 +1256,19 @@ const inventoryItemBaseSchema = z.object({
   // Описание есть только у своих предметов (`custom:<uuid>`): у каталожных оно
   // живёт в разделе-источнике, а не в листе.
   description: z.array(descriptionNodeSchema).optional().catch(undefined),
+  // Содержимое набора появилось позже: у старых листов его нет, и набор на них
+  // не распаковывается.
+  kitContents: z
+    .array(
+      z.object({
+        url: z.string().nullable().catch(null),
+        name: z.string().catch(''),
+        quantity: z.coerce.number().int().min(1).catch(1),
+        description: z.string().catch(''),
+      }),
+    )
+    .optional()
+    .catch(undefined),
 });
 
 // Помеху Скрытности снимок листа мог не унести, а восстанавливается она по url

@@ -13,3 +13,4 @@ export * from './vk-video';
 export * from './vttg-compendium';
 export * from './vttg-docs';
 export * from './vttg-modules';
+export * from './vttg-systems';

@@ -1,4 +1,6 @@
 import type {
+  CatalogFilter,
+  CatalogModule,
   ModuleSubmission,
   SubmissionLink,
   SubmissionRequest,
@@ -15,6 +17,10 @@ import {
   CARD_REPOSITORY_ICON,
   CARD_REPOSITORY_LABEL,
   CARD_VERSION_PREFIX,
+  CATALOG_AUTHOR_PREFIX,
+  CATALOG_COUNT_OF_LABEL,
+  CATALOG_COUNT_PREFIX,
+  CATALOG_SORT_LOCALE,
   CATALOG_STATUS,
   CLOSED_STATUSES,
   DEFAULT_MODULE_ICON,
@@ -76,29 +82,160 @@ export function createSubmissionForm(
 }
 
 /**
+ * Ссылки модуля наружу: репозиторий, манифест и архив.
+ * @param repositoryUrl Адрес репозитория.
+ * @param manifestUrl Адрес `module.json`.
+ * @param downloadUrl Адрес архива модуля.
+ */
+function createModuleLinks(
+  repositoryUrl: string,
+  manifestUrl: string,
+  downloadUrl: string,
+): Array<SubmissionLink> {
+  return [
+    {
+      label: CARD_REPOSITORY_LABEL,
+      to: repositoryUrl,
+      icon: CARD_REPOSITORY_ICON,
+    },
+    {
+      label: CARD_MANIFEST_LABEL,
+      to: manifestUrl,
+      icon: CARD_MANIFEST_ICON,
+    },
+    {
+      label: CARD_DOWNLOAD_LABEL,
+      to: downloadUrl,
+      icon: CARD_DOWNLOAD_ICON,
+    },
+  ];
+}
+
+/**
  * Ссылки заявки: репозиторий, манифест и архив модуля.
  * @param submission Заявка.
  */
 export function getSubmissionLinks(
   submission: ModuleSubmission,
 ): Array<SubmissionLink> {
-  return [
-    {
-      label: CARD_REPOSITORY_LABEL,
-      to: submission.repositoryUrl,
-      icon: CARD_REPOSITORY_ICON,
-    },
-    {
-      label: CARD_MANIFEST_LABEL,
-      to: submission.manifestUrl,
-      icon: CARD_MANIFEST_ICON,
-    },
-    {
-      label: CARD_DOWNLOAD_LABEL,
-      to: submission.module.downloadUrl,
-      icon: CARD_DOWNLOAD_ICON,
-    },
-  ];
+  return createModuleLinks(
+    submission.repositoryUrl,
+    submission.manifestUrl,
+    submission.module.downloadUrl,
+  );
+}
+
+/**
+ * Ссылки модуля каталога: репозиторий, манифест и архив.
+ * @param module Модуль каталога.
+ */
+export function getCatalogModuleLinks(
+  module: CatalogModule,
+): Array<SubmissionLink> {
+  return createModuleLinks(
+    module.repositoryUrl,
+    module.manifestUrl,
+    module.downloadUrl,
+  );
+}
+
+/**
+ * Подпись автора модуля каталога; без автора — `null`, строку не показываем.
+ * @param module Модуль каталога.
+ */
+export function getCatalogModuleAuthorLabel(
+  module: CatalogModule,
+): string | null {
+  return module.author ? `${CATALOG_AUTHOR_PREFIX}: ${module.author}` : null;
+}
+
+/**
+ * Счётчик над списком каталога: «Модулей: 3» или при поиске «Модулей: 1 из 3».
+ * @param visibleCount Сколько модулей показано.
+ * @param totalCount Сколько модулей в каталоге.
+ */
+export function getCatalogCountLabel(
+  visibleCount: number,
+  totalCount: number,
+): string {
+  return visibleCount === totalCount
+    ? `${CATALOG_COUNT_PREFIX}: ${totalCount}`
+    : `${CATALOG_COUNT_PREFIX}: ${visibleCount} ${CATALOG_COUNT_OF_LABEL} ${totalCount}`;
+}
+
+/**
+ * Подходит ли модуль под строку поиска: ищем в названии, описании, авторе и
+ * идентификаторе без учёта регистра.
+ * @param module Модуль каталога.
+ * @param needle Строка поиска в нижнем регистре; пустая — подходит любой.
+ */
+function matchesCatalogQuery(module: CatalogModule, needle: string): boolean {
+  if (!needle) {
+    return true;
+  }
+
+  return [module.name, module.description, module.author ?? '', module.id].some(
+    (text) => text.toLocaleLowerCase(CATALOG_SORT_LOCALE).includes(needle),
+  );
+}
+
+/**
+ * Подходит ли модуль выбранным системам. Универсальный модуль (без систем)
+ * подходит любой — так же отбирает и сам реестр.
+ * @param module Модуль каталога.
+ * @param systemIds Выбранные системы; пустой список — любые.
+ */
+function matchesCatalogSystems(
+  module: CatalogModule,
+  systemIds: ReadonlyArray<string>,
+): boolean {
+  return (
+    systemIds.length === 0
+    || module.systemIds.length === 0
+    || module.systemIds.some((systemId) => systemIds.includes(systemId))
+  );
+}
+
+/**
+ * Сравнивает модули для выбранного порядка: по названию или сначала
+ * недавно обновлённые (даты ISO сравниваются как строки).
+ * @param first Первый модуль.
+ * @param second Второй модуль.
+ * @param sortOrder Порядок каталога.
+ */
+function compareCatalogModules(
+  first: CatalogModule,
+  second: CatalogModule,
+  sortOrder: CatalogFilter['sortOrder'],
+): number {
+  if (sortOrder === 'updated') {
+    return second.updatedAt.localeCompare(first.updatedAt);
+  }
+
+  return first.name.localeCompare(second.name, CATALOG_SORT_LOCALE);
+}
+
+/**
+ * Отбирает модули каталога по поиску и системам и раскладывает в выбранном
+ * порядке. Исходный список не меняется.
+ * @param modules Модули каталога.
+ * @param filter Поиск, системы и порядок.
+ */
+export function filterCatalogModules(
+  modules: ReadonlyArray<CatalogModule>,
+  filter: CatalogFilter,
+): Array<CatalogModule> {
+  const needle = filter.query.trim().toLocaleLowerCase(CATALOG_SORT_LOCALE);
+
+  return modules
+    .filter(
+      (module) =>
+        matchesCatalogQuery(module, needle)
+        && matchesCatalogSystems(module, filter.systemIds),
+    )
+    .sort((first, second) =>
+      compareCatalogModules(first, second, filter.sortOrder),
+    );
 }
 
 /**

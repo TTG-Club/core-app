@@ -22,6 +22,7 @@ import type {
   SheetPresence,
   SpellCatalogItem,
   SpellCatalogMechanics,
+  StartingEquipmentItem,
   StartingEquipmentOption,
 } from './types';
 
@@ -559,16 +560,30 @@ export async function fetchItemCatalogEntries(
  * @param option выбранный вариант стартового снаряжения.
  * @returns предметы инвентаря в порядке варианта.
  */
-export async function buildStartingEquipmentItems(
+export function buildStartingEquipmentItems(
   option: StartingEquipmentOption,
 ): Promise<CharacterInventoryItem[]> {
+  return buildEquipmentItems(option.items);
+}
+
+/**
+ * Предметы инвентаря для позиций снаряжения — стартового или содержимого
+ * набора. Позиции со ссылкой догружаются деталью раздела «Предметы»; отказ
+ * запроса оставляет позицию одним названием.
+ *
+ * @param items позиции снаряжения.
+ * @returns предметы инвентаря в порядке позиций.
+ */
+export async function buildEquipmentItems(
+  items: StartingEquipmentItem[],
+): Promise<CharacterInventoryItem[]> {
   const summaries = await Promise.all(
-    option.items.map((item) =>
+    items.map((item) =>
       item.url ? fetchItemSummary(item.url).catch(() => null) : null,
     ),
   );
 
-  return option.items.map((item, index) =>
+  return items.map((item, index) =>
     buildStartingEquipmentItem(item, summaries[index] ?? null),
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  CatalogModule,
   ModuleSubmission,
   SubmissionRequest,
   SubmissionsPage,
@@ -50,6 +51,21 @@ const moduleSubmissionSchema = z.object({
   updatedAt: z.string(),
 });
 
+const catalogModuleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  description: z.string().nullable(),
+  author: z.string().nullable(),
+  icon: z.string().nullable(),
+  systemIds: z.array(z.string()),
+  repositoryUrl: z.string(),
+  manifestUrl: z.string(),
+  downloadUrl: z.string(),
+  approvedAt: z.string().nullable(),
+  updatedAt: z.string(),
+});
+
 /** Страница Spring Data в формате `VIA_DTO`: метаданные лежат в `page`. */
 const submissionsPageSchema = z.object({
   content: z.array(moduleSubmissionSchema),
@@ -96,6 +112,18 @@ export function parseSubmission(input: unknown): ModuleSubmission {
  */
 export function parseSubmissions(input: unknown): Array<ModuleSubmission> {
   return z.array(moduleSubmissionSchema).parse(input);
+}
+
+/**
+ * Разбирает каталог одобренных модулей. Пустое описание приводим к строке —
+ * карточке так проще.
+ * @param input Сырой ответ сервиса.
+ */
+export function parseCatalogModules(input: unknown): Array<CatalogModule> {
+  return z
+    .array(catalogModuleSchema)
+    .parse(input)
+    .map((module) => ({ ...module, description: module.description ?? '' }));
 }
 
 /**
