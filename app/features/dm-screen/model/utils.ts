@@ -4,6 +4,7 @@ import type { ScreenEntryLocation, ScreenSearchEntry } from './types';
 import { toMarkupSource } from '~ui/markup';
 
 import {
+  DM_SCREEN_AREA_PREFIX,
   DM_SCREEN_CONTROL_SELECTOR,
   DM_SCREEN_ICONS,
   DM_SCREEN_NOTE_PREFIX,
@@ -80,6 +81,22 @@ export function createScreenNotePath(id: string): string {
 }
 
 /**
+ * Запись ширмы — область (рамка с подписью), а не окно.
+ * @param path - путь записи ширмы
+ */
+export function isScreenAreaPath(path: string): boolean {
+  return path.startsWith(DM_SCREEN_AREA_PREFIX);
+}
+
+/**
+ * Путь новой области.
+ * @param id - идентификатор области
+ */
+export function createScreenAreaPath(id: string): string {
+  return `${DM_SCREEN_AREA_PREFIX}${id}`;
+}
+
+/**
  * Иконка окна: у заметки и листа персонажа — свои, у записи — как у её
  * раздела в меню.
  * @param path - путь окна
@@ -137,6 +154,18 @@ export function isOutsideScreenControl(target: EventTarget | null): boolean {
   return !(
     target instanceof Element && target.closest(DM_SCREEN_CONTROL_SELECTOR)
   );
+}
+
+/**
+ * Нажали мимо элемента: не на него и не на то, что в нём лежит.
+ * @param target - на что пришлось нажатие
+ * @param element - элемент, мимо которого должны были нажать
+ */
+export function isOutsideScreenElement(
+  target: EventTarget | null,
+  element: HTMLElement | null,
+): boolean {
+  return !(target instanceof Node && element?.contains(target));
 }
 
 /**

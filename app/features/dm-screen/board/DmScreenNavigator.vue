@@ -21,11 +21,11 @@
   /**
    * Обзор ширмы у правого верхнего угла холста, с теми же отступами от
    * краёв, что у кнопки кубиков снизу: миникарта и под ней кнопки масштаба
-   * и «показать все окна». Миникарта — всё поле целиком: на ней видны окна
-   * и рамка того, что сейчас на холсте; клик или протяжка по ней переносит
+   * и «показать все окна». Миникарта — всё поле целиком: на ней видны окна,
+   * области и рамка того, что сейчас на холсте; клик или протяжка по ней переносит
    * обзор в это место. Показывать ли миникарту, хранится в localStorage.
    */
-  const { visibleWindows } = useDmScreen();
+  const { visibleWindows, areas } = useDmScreen();
 
   const { view, board, zoomIn, zoomOut, resetZoom, centerOn, fit } =
     useDmScreenView();
@@ -67,9 +67,12 @@
     () => view.value.zoom <= DM_SCREEN_ZOOM.min,
   );
 
-  /** Отдаляет поле так, чтобы на холсте были видны все развёрнутые окна. */
+  /**
+   * Отдаляет поле так, чтобы на холсте были видны все развёрнутые окна и
+   * области.
+   */
   function fitWindows(): void {
-    fit(visibleWindows.value);
+    fit([...visibleWindows.value, ...areas.value]);
   }
 
   const minimapStyle = toScreenSizeStyle(DM_SCREEN_MINIMAP_SIZE);
@@ -78,6 +81,13 @@
     visibleWindows.value.map((screenWindow) => ({
       id: screenWindow.id,
       style: toScreenRectStyle(toScreenCanvasRect(screenWindow, MINIMAP_VIEW)),
+    })),
+  );
+
+  const minimapAreas = computed(() =>
+    areas.value.map((area) => ({
+      id: area.id,
+      style: toScreenRectStyle(toScreenCanvasRect(area, MINIMAP_VIEW)),
     })),
   );
 
@@ -157,6 +167,13 @@
       @pointerup="endDrag"
       @pointercancel="endDrag"
     >
+      <div
+        v-for="minimapArea in minimapAreas"
+        :key="minimapArea.id"
+        :style="minimapArea.style"
+        class="pointer-events-none absolute rounded-xs border border-accented bg-accented/30"
+      />
+
       <div
         v-for="tile in minimapTiles"
         :key="tile.id"

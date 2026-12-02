@@ -6,12 +6,15 @@
   import { ConfirmDialog } from '~initiative/ui-kit';
   import { ToolCloseButton } from '~ui/tool-close';
 
+  import { DmScreenArea, DmScreenAreaDraft } from '../area';
   import {
     useDmScreen,
+    useDmScreenAreas,
     useDmScreenLayouts,
     useDmScreenView,
   } from '../composables';
   import {
+    DM_SCREEN_AREA_TOGGLE,
     DM_SCREEN_BACKDROP,
     DM_SCREEN_BOARD_CLASS,
     DM_SCREEN_ICON,
@@ -51,6 +54,9 @@
    * Поле двигают, потянув за пустое место или средней кнопкой мыши где
    * угодно, и отдаляют колёсиком: над пустым местом — сразу, над окном — с
    * зажатым Ctrl (без него колёсико листает запись в окне).
+   *
+   * Кнопка «Нарисовать область» даёт нарисовать на поле рамку с подписью: окна в ней
+   * двигаются вместе с ней.
    */
   defineSlots<{
     /** Подсказка под описанием пустой ширмы, например приглашение войти. */
@@ -59,6 +65,7 @@
 
   const {
     windows,
+    areas,
     visibleWindows,
     setBoard,
     toBoardPoint,
@@ -69,6 +76,9 @@
   } = useDmScreen();
 
   const { pickerPlacement, setPickerPlacement } = useDmScreenLayouts();
+
+  const { orderedAreas, isDrawing, toggleDrawing, stopDrawing } =
+    useDmScreenAreas();
 
   const { view, board, toCanvasPoint, pan, zoomTo, fit } = useDmScreenView();
 
@@ -103,6 +113,13 @@
   onBeforeUnmount(() => {
     setBoard();
   });
+
+  // На телефоне поля нет: рисовать область негде
+  whenever(isMobile, stopDrawing);
+
+  const areaToggle = computed(() =>
+    isDrawing.value ? DM_SCREEN_AREA_TOGGLE.active : DM_SCREEN_AREA_TOGGLE.idle,
+  );
 
   const hasVisibleWindows = computed(() => visibleWindows.value.length > 0);
 
@@ -235,6 +252,11 @@
 
   const hasWindows = computed(() => !isEmpty.value);
 
+  // На поле, кроме окон, стоят области: с ними оно уже не пустое
+  const isFieldEmpty = computed(() => isEmpty.value && !areas.value.length);
+
+  const isClearVisible = computed(() => !isFieldEmpty.value);
+
   // Кнопки раскладки видны, пока на ширме есть записи, в том числе когда
   // все окна свёрнуты: «Выровнять» их и развернёт
   const isLayoutControlsVisible = computed(
@@ -339,6 +361,20 @@
           @click.left.exact.prevent="createNote"
         />
 
+        <UTooltip
+          v-if="isWindowed"
+          :text="DM_SCREEN_TEXT.addArea"
+        >
+          <UButton
+            :icon="DM_SCREEN_ICONS.area"
+            :aria-label="DM_SCREEN_TEXT.addArea"
+            :aria-pressed="isDrawing"
+            :color="areaToggle.color"
+            :variant="areaToggle.variant"
+            @click.left.exact.prevent="toggleDrawing"
+          />
+        </UTooltip>
+
         <DmScreenSheetPicker />
 
         <DmScreenArrangePicker v-if="isLayoutControlsVisible" />
@@ -371,7 +407,7 @@
         </UDropdownMenu>
 
         <UButton
-          v-if="hasWindows"
+          v-if="isClearVisible"
           :icon="DM_SCREEN_ICONS.clear"
           :label="DM_SCREEN_TEXT.clear"
           color="error"
@@ -402,7 +438,7 @@
       />
 
       <div
-        v-if="isEmpty"
+        v-if="isFieldEmpty"
         class="absolute inset-0 flex items-center justify-center overflow-y-auto p-4"
       >
         <div class="flex max-w-lg flex-col items-center gap-4">
@@ -414,6 +450,21 @@
 
           <slot name="emptyNote" />
         </div>
+      </div>
+
+      <!--
+        Области лежат под окнами. Середина области указатель не ловит,
+        поэтому за пустое место в ней поле по-прежнему тянут
+      -->
+      <div
+        :style="fieldStyle"
+        class="pointer-events-none absolute top-0 left-0 origin-top-left"
+      >
+        <DmScreenArea
+          v-for="area in orderedAreas"
+          :key="area.id"
+          :area
+        />
       </div>
 
       <!--
@@ -445,6 +496,9 @@
       <DmScreenDock />
 
       <DmScreenNavigator />
+
+      <!-- Поверх всего холста: пока область рисуют, окна под ним не тянутся -->
+      <DmScreenAreaDraft />
     </div>
 
     <div

@@ -117,6 +117,40 @@ export const DM_SCREEN_CLASSES_PATH = 'classes';
 /** Начало пути окна-заметки: страницы на сайте у заметки нет. */
 export const DM_SCREEN_NOTE_PREFIX = 'note:';
 
+/**
+ * Начало пути области — рамки с подписью, которая собирает окна в группу.
+ * Страницы на сайте у области нет; путь начинается с «/», потому что другие
+ * пути, кроме заметок, сервер не принимает.
+ */
+export const DM_SCREEN_AREA_PREFIX = '/dm-screen-area/';
+
+/** Размер области, если её не растянули, а просто щёлкнули по полю, px. */
+export const DM_SCREEN_AREA_SIZE = { width: 640, height: 480 } as const;
+
+/**
+ * Меньше этого по любой стороне область не рисуют, px: такой жест — щелчок,
+ * и область встаёт обычного размера.
+ */
+export const DM_SCREEN_AREA_MIN_DRAW = 24;
+
+/** Слой области: она лежит под окнами, в их порядке слоёв не участвует. */
+export const DM_SCREEN_AREA_LAYER = 0;
+
+/** Толщина рамки области на экране, px: от отдаления поля не зависит. */
+export const DM_SCREEN_AREA_BORDER = 2;
+
+/** Уже этого подпись области не сжимается, px на экране. */
+export const DM_SCREEN_AREA_LABEL_MIN_WIDTH = 140;
+
+/** Клавиша, которая отменяет рисование области. */
+export const DM_SCREEN_AREA_CANCEL_KEY = 'Escape';
+
+/** Кнопка «Нарисовать область» в шапке: нажата, пока область рисуют. */
+export const DM_SCREEN_AREA_TOGGLE = {
+  active: { color: 'primary', variant: 'soft' },
+  idle: { color: 'neutral', variant: 'outline' },
+} as const;
+
 /** Сколько символов хранимой разметки помещается в заметку. */
 export const DM_SCREEN_NOTE_MAX_LENGTH = 20000;
 
@@ -531,6 +565,7 @@ export const DM_SCREEN_ICONS = {
   zoomOut: 'tabler:minus',
   fit: 'tabler:focus-centered',
   minimap: 'tabler:map-2',
+  area: 'tabler:browser',
 } as const;
 
 /** Подписи ширмы. */
@@ -602,4 +637,11 @@ export const DM_SCREEN_TEXT = {
   minimapHide: 'Скрыть миникарту',
   minimap: 'Миникарта ширмы',
   navigator: 'Обзор ширмы',
+  addArea: 'Нарисовать область',
+  areaTitle: 'Область',
+  areaDrawHint: 'Растяните область на поле. Esc — отмена',
+  areaLabelHint:
+    'Потяните, чтобы передвинуть область с окнами. Двойной клик — переименовать',
+  areaNamePlaceholder: 'Название области',
+  areaRemove: 'Убрать область (окна останутся)',
 } as const;

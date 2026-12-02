@@ -17,7 +17,8 @@ type ScreenSessionStatus = 'loading' | 'failed' | 'account' | 'local';
  * страницы; перенос окон из localStorage в аккаунт.
  */
 export function useDmScreenSession() {
-  const { windows, connect, disconnect, flush, clearLocal } = useDmScreen();
+  const { storedWindows, connect, disconnect, flush, clearLocal } =
+    useDmScreen();
 
   const token = useCookie<string | null>(USER_TOKEN_COOKIE);
 
@@ -33,7 +34,7 @@ export function useDmScreenSession() {
 
     try {
       const remote = await fetchScreen();
-      const local = [...windows.value];
+      const local = [...storedWindows.value];
 
       if (!remote.windows.length && local.length) {
         await saveScreen(local);

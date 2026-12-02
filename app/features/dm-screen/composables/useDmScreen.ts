@@ -11,7 +11,9 @@ import type {
 import {
   appendScreenWindow,
   arrangeScreenWindows,
+  createScreenAreaPath,
   createScreenNotePath,
+  DM_SCREEN_AREA_LAYER,
   DM_SCREEN_HIGHLIGHT_DURATION,
   DM_SCREEN_ICONS,
   DM_SCREEN_KEEPALIVE_MAX_BYTES,
@@ -23,6 +25,7 @@ import {
   getScreenErrorMessage,
   getScreenMovableWindows,
   getScreenTopLayer,
+  isScreenArea,
   isScreenNotePath,
   saveScreen,
   screenWindowListSchema,
@@ -62,7 +65,10 @@ function fitsKeepalive(windows: ReadonlyArray<ScreenWindow>): boolean {
 }
 
 /**
- * Ширма Мастера: записи сайта и заметки, разложенные окнами. Окна лежат в
+ * Ширма Мастера: записи сайта и заметки, разложенные окнами, и области —
+ * рамки с подписью, которые собирают окна в группы. Области хранятся там же,
+ * где окна, особым видом записи, но наружу отдаются отдельно: окнам они не
+ * соседи и в раскладки не встают. Всё это лежит в
  * одном из двух мест: у гостя — в браузере, у пользователя — на сервере.
  * Серверную ширму подключает страница ширмы (`connect`); её изменения
  * уходят на сервер с паузой, а при уходе со страницы — сразу.
@@ -131,7 +137,8 @@ export const useDmScreen = createSharedComposable(() => {
 
   const flushLater = useDebounceFn(() => flush(), DM_SCREEN_SAVE_DELAY);
 
-  const windows = computed<Array<ScreenWindow>>({
+  /** Всё, что лежит на ширме: окна и области. */
+  const stored = computed<Array<ScreenWindow>>({
     get: () => (isAccount.value ? accountWindows.value : localWindows.value),
     set: (nextWindows) => {
       if (!isAccount.value) {
@@ -145,6 +152,14 @@ export const useDmScreen = createSharedComposable(() => {
       void flushLater();
     },
   });
+
+  /** Окна ширмы: записи сайта, заметки и листы. */
+  const windows = computed(() =>
+    stored.value.filter((screenWindow) => !isScreenArea(screenWindow)),
+  );
+
+  /** Области ширмы. */
+  const areas = computed(() => stored.value.filter(isScreenArea));
 
   /**
    * Подключает ширму с сервера: дальше окна читаются и пишутся в неё.
@@ -202,7 +217,7 @@ export const useDmScreen = createSharedComposable(() => {
    * @param patch - новые значения полей
    */
   function update(id: string, patch: ScreenWindowPatch): void {
-    windows.value = windows.value.map((screenWindow) =>
+    stored.value = stored.value.map((screenWindow) =>
       screenWindow.id === id ? { ...screenWindow, ...patch } : screenWindow,
     );
   }
@@ -218,7 +233,7 @@ export const useDmScreen = createSharedComposable(() => {
   ): void {
     const rects = new Map(tiles.map((tile) => [tile.id, tile]));
 
-    windows.value = windows.value.map((screenWindow) => {
+    stored.value = stored.value.map((screenWindow) => {
       const rect = rects.get(screenWindow.id);
 
       return rect
@@ -270,11 +285,20 @@ export const useDmScreen = createSharedComposable(() => {
    * @param id - окно
    */
   function reveal(id: string): void {
-    const target = windows.value.find((screenWindow) => screenWindow.id === id);
+    const target = stored.value.find((screenWindow) => screenWindow.id === id);
 
     if (target) {
       revealRect(target);
     }
+  }
+
+  /** Сообщает, что на ширме больше нет места. */
+  function notifyLimit(): void {
+    toast.add({
+      title: DM_SCREEN_TEXT.limitReached,
+      color: 'warning',
+      icon: DM_SCREEN_ICONS.error,
+    });
   }
 
   /**
@@ -292,17 +316,16 @@ export const useDmScreen = createSharedComposable(() => {
       crypto.randomUUID(),
     );
 
-    if (appended.isAdded && appended.windows.length > DM_SCREEN_WINDOW_LIMIT) {
-      toast.add({
-        title: DM_SCREEN_TEXT.limitReached,
-        color: 'warning',
-        icon: DM_SCREEN_ICONS.error,
-      });
+    if (
+      appended.isAdded
+      && appended.windows.length + areas.value.length > DM_SCREEN_WINDOW_LIMIT
+    ) {
+      notifyLimit();
 
       return 'rejected';
     }
 
-    windows.value = appended.windows;
+    stored.value = [...areas.value, ...appended.windows];
 
     if (!appended.isAdded) {
       highlightedId.value = appended.windowId;
@@ -332,6 +355,36 @@ export const useDmScreen = createSharedComposable(() => {
   }
 
   /**
+   * Ставит на поле новую область с обычным названием.
+   * @param rect - место и размер области на поле
+   * @returns идентификатор области; если на ширме нет места — ничего
+   */
+  function addArea(rect: ScreenRect): string | undefined {
+    if (stored.value.length >= DM_SCREEN_WINDOW_LIMIT) {
+      notifyLimit();
+
+      return undefined;
+    }
+
+    const id = crypto.randomUUID();
+
+    stored.value = [
+      ...stored.value,
+      {
+        id,
+        path: createScreenAreaPath(id),
+        title: DM_SCREEN_TEXT.areaTitle,
+        ...rect,
+        layer: DM_SCREEN_AREA_LAYER,
+        isMinimized: false,
+        isLocked: false,
+      },
+    ];
+
+    return id;
+  }
+
+  /**
    * Открывает в окне другую запись, например подкласс вместо класса.
    * @param id - окно
    * @param path - адрес записи
@@ -341,18 +394,18 @@ export const useDmScreen = createSharedComposable(() => {
   }
 
   /**
-   * Убирает окно с ширмы.
-   * @param id - окно
+   * Убирает с ширмы окно или область; окна убранной области остаются.
+   * @param id - окно или область
    */
   function close(id: string): void {
-    windows.value = windows.value.filter(
+    stored.value = stored.value.filter(
       (screenWindow) => screenWindow.id !== id,
     );
   }
 
-  /** Убирает с ширмы все окна и заметки. */
+  /** Убирает с ширмы все окна, заметки и области. */
   function clear(): void {
-    windows.value = [];
+    stored.value = [];
   }
 
   /**
@@ -363,20 +416,26 @@ export const useDmScreen = createSharedComposable(() => {
     update(id, { isMinimized: true });
   }
 
+  /**
+   * Сворачивает или разворачивает все окна разом; области не сворачиваются.
+   * @param isMinimized - свернуть окна или развернуть
+   */
+  function setAllMinimized(isMinimized: boolean): void {
+    stored.value = stored.value.map((screenWindow) =>
+      isScreenArea(screenWindow)
+        ? screenWindow
+        : { ...screenWindow, isMinimized },
+    );
+  }
+
   /** Сворачивает все окна: холст освобождается целиком. */
   function minimizeAll(): void {
-    windows.value = windows.value.map((screenWindow) => ({
-      ...screenWindow,
-      isMinimized: true,
-    }));
+    setAllMinimized(true);
   }
 
   /** Разворачивает все свёрнутые окна на их прежних местах. */
   function restoreAll(): void {
-    windows.value = windows.value.map((screenWindow) => ({
-      ...screenWindow,
-      isMinimized: false,
-    }));
+    setAllMinimized(false);
   }
 
   /**
@@ -395,7 +454,7 @@ export const useDmScreen = createSharedComposable(() => {
    * @param id - окно
    */
   function toggleLock(id: string): void {
-    const target = windows.value.find((screenWindow) => screenWindow.id === id);
+    const target = stored.value.find((screenWindow) => screenWindow.id === id);
 
     if (target) {
       update(id, { isLocked: !target.isLocked });
@@ -424,6 +483,9 @@ export const useDmScreen = createSharedComposable(() => {
   return {
     // Наружу только чтение: окна меняют действия ширмы
     windows: computed<ReadonlyArray<ScreenWindow>>(() => windows.value),
+    areas: computed<ReadonlyArray<ScreenWindow>>(() => areas.value),
+    /** Всё содержимое ширмы, как оно хранится: окна вместе с областями. */
+    storedWindows: computed<ReadonlyArray<ScreenWindow>>(() => stored.value),
     visibleWindows,
     movableVisibleWindows,
     minimizedWindows,
@@ -440,6 +502,7 @@ export const useDmScreen = createSharedComposable(() => {
     setPreviewRects,
     add,
     addNote,
+    addArea,
     update,
     updateRects,
     focus,
