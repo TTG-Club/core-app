@@ -1,8 +1,9 @@
 import * as z from 'zod';
 
 /**
- * Окно ширмы: запись сайта или заметка, её место, размер, слой и
- * свёрнутость. В таком виде окна лежат и в браузере, и на сервере.
+ * Окно ширмы: запись сайта или заметка, её место, размер, слой,
+ * свёрнутость и закреплённость. В таком виде окна лежат и в браузере, и на
+ * сервере.
  */
 export const screenWindowSchema = z.object({
   id: z.string().min(1),
@@ -16,6 +17,11 @@ export const screenWindowSchema = z.object({
   /** Чем больше, тем выше окно среди остальных. */
   layer: z.number().int(),
   isMinimized: z.boolean(),
+  /**
+   * Окно закреплено: его не двигают и не растягивают ни руками, ни сеткой,
+   * ни общими границами. Окна, сохранённые до появления замка, — открыты.
+   */
+  isLocked: z.boolean().default(false),
   /** Текст заметки в хранимой разметке; у записей сайта его нет. */
   content: z.string().nullish(),
 });
@@ -31,6 +37,55 @@ export const screenStateSchema = z.object({
 });
 
 export type ScreenState = z.infer<typeof screenStateSchema>;
+
+/**
+ * Обзор ширмы: какая точка бесконечного поля стоит в левом верхнем углу
+ * холста и во сколько раз поле уменьшено. Хранится в браузере.
+ */
+export const screenViewSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  /** Масштаб: `1` — как есть, меньше — поле отдалено. */
+  zoom: z.number().positive(),
+});
+
+export type ScreenView = z.infer<typeof screenViewSchema>;
+
+/** Сторона окна или области: к её середине крепится линия соединения. */
+export const screenSideSchema = z.enum(['top', 'right', 'bottom', 'left']);
+
+export type ScreenSide = z.infer<typeof screenSideSchema>;
+
+/** Стиль линии соединения: сплошная, штрихи или точки. */
+export const screenLinkStyleSchema = z.enum(['solid', 'dashed', 'dotted']);
+
+export type ScreenLinkStyle = z.infer<typeof screenLinkStyleSchema>;
+
+/** Цвет линии соединения: один из цветов темы сайта. */
+export const screenLinkColorSchema = z.enum([
+  'neutral',
+  'primary',
+  'secondary',
+  'success',
+  'info',
+  'warning',
+  'error',
+]);
+
+export type ScreenLinkColor = z.infer<typeof screenLinkColorSchema>;
+
+/**
+ * Части пути соединения по порядку: откуда (запись и сторона), куда (запись
+ * и сторона), стиль и цвет линии.
+ */
+export const screenLinkPartsSchema = z.tuple([
+  z.string().min(1),
+  screenSideSchema,
+  z.string().min(1),
+  screenSideSchema,
+  screenLinkStyleSchema,
+  screenLinkColorSchema,
+]);
 
 /** Из загруженной записи окну нужно только название. */
 export const screenEntryNameSchema = z.object({

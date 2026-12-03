@@ -1,3 +1,5 @@
+import type { RenderNode } from '~ui/markup';
+
 import type {
   AnonTrackerSlot,
   CreatureOption,
@@ -7,6 +9,7 @@ import type {
 } from './types';
 
 import { z } from '~/utils/zod';
+import { renderNodeSchema } from '~ui/markup';
 
 import { DEFAULT_CONDITION_EXPIRY, DEFAULT_TRACKER_NAME } from './constants';
 import { isConditionKey, isParticipantColor } from './utils';
@@ -156,7 +159,9 @@ const creatureLinkSchema = z.object({
  * значение (так бэкенд помечает неизвестный опыт) даёт `undefined`.
  * @param value Сырое значение опыта.
  */
-function toExperience(value: number | null | undefined): number | undefined {
+export function toCreatureExperience(
+  value: number | null | undefined,
+): number | undefined {
   return typeof value === 'number' && value >= 0 ? value : undefined;
 }
 
@@ -182,8 +187,8 @@ export function parseCreatureOptions(input: unknown): Array<CreatureOption> {
     url: creature.url,
     label: creature.name.rus,
     challengeRating: creature.challengeRailing,
-    experience: toExperience(creature.experience),
-    experienceInLair: toExperience(creature.experienceInLair),
+    experience: toCreatureExperience(creature.experience),
+    experienceInLair: toCreatureExperience(creature.experienceInLair),
   }));
 }
 
@@ -222,4 +227,17 @@ export function parseCreatureSummary(input: unknown): CreatureSummary {
     maxHitPoints: parsed.hit.hit,
     hitFormula: parsed.hit.formula,
   };
+}
+
+/** Описание из статьи глоссария `GET /api/v2/glossary/{url}`. */
+const conditionDescriptionSchema = z.object({
+  description: z.array(renderNodeSchema),
+});
+
+/**
+ * Валидирует статью глоссария и возвращает описание состояния разметкой.
+ * @param input Сырой ответ глоссария.
+ */
+export function parseConditionDescription(input: unknown): Array<RenderNode> {
+  return conditionDescriptionSchema.parse(input).description;
 }

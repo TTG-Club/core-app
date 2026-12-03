@@ -4,13 +4,16 @@ import type { ScreenEntryLocation, ScreenSearchEntry } from './types';
 import { toMarkupSource } from '~ui/markup';
 
 import {
+  DM_SCREEN_AREA_PREFIX,
   DM_SCREEN_CONTROL_SELECTOR,
+  DM_SCREEN_EDITABLE_SELECTOR,
   DM_SCREEN_ICONS,
   DM_SCREEN_NOTE_PREFIX,
   DM_SCREEN_SEARCH_LIMIT,
   DM_SCREEN_SECTIONS,
 } from './constants';
 import { screenEntryNameSchema } from './schemas';
+import { resolveScreenSheet } from './sheets';
 
 /** Адрес записи: раздел и её `url` в нём. */
 const ENTRY_PATH_PATTERN = /^\/([^/?#]+)\/([^?#]+?)\/?(?:[?#].*)?$/;
@@ -79,12 +82,33 @@ export function createScreenNotePath(id: string): string {
 }
 
 /**
- * Иконка окна: у заметки — своя, у записи — как у её раздела в меню.
+ * Запись ширмы — область (рамка с подписью), а не окно.
+ * @param path - путь записи ширмы
+ */
+export function isScreenAreaPath(path: string): boolean {
+  return path.startsWith(DM_SCREEN_AREA_PREFIX);
+}
+
+/**
+ * Путь новой области.
+ * @param id - идентификатор области
+ */
+export function createScreenAreaPath(id: string): string {
+  return `${DM_SCREEN_AREA_PREFIX}${id}`;
+}
+
+/**
+ * Иконка окна: у заметки и листа персонажа — свои, у записи — как у её
+ * раздела в меню.
  * @param path - путь окна
  */
 export function getScreenWindowIcon(path: string): string {
   if (isScreenNotePath(path)) {
     return DM_SCREEN_ICONS.note;
+  }
+
+  if (resolveScreenSheet(path)) {
+    return DM_SCREEN_ICONS.sheet;
   }
 
   return resolveScreenEntry(path)?.section.icon ?? DM_SCREEN_ICONS.unknown;
@@ -131,6 +155,30 @@ export function isOutsideScreenControl(target: EventTarget | null): boolean {
   return !(
     target instanceof Element && target.closest(DM_SCREEN_CONTROL_SELECTOR)
   );
+}
+
+/**
+ * Событие пришло из поля ввода или редактора: там клавиши набирают и
+ * стирают текст, а не управляют ширмой.
+ * @param target - откуда пришло событие
+ */
+export function isScreenEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element
+    && target.closest(DM_SCREEN_EDITABLE_SELECTOR) !== null
+  );
+}
+
+/**
+ * Нажали мимо элемента: не на него и не на то, что в нём лежит.
+ * @param target - на что пришлось нажатие
+ * @param element - элемент, мимо которого должны были нажать
+ */
+export function isOutsideScreenElement(
+  target: EventTarget | null,
+  element: HTMLElement | null,
+): boolean {
+  return !(target instanceof Node && element?.contains(target));
 }
 
 /**

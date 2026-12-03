@@ -1,18 +1,28 @@
 <script setup lang="ts">
   import { CalculatorEncounter } from '~calculator/encounter';
+  import {
+    ENCOUNTER_CALCULATOR_DESCRIPTION,
+    ENCOUNTER_CALCULATOR_SUBTITLE,
+    ENCOUNTER_CALCULATOR_TITLE,
+  } from '~calculator/encounter/model';
+  import { ToolCloseButton } from '~ui/tool-close';
 
   useSeoMeta({
-    title: 'Калькулятор столкновений',
-    description:
-      'Калькулятор столкновений — оценка сложности боя для группы персонажей D&D 5 по правилам редакции 2024 года.',
+    title: ENCOUNTER_CALCULATOR_TITLE,
+    description: ENCOUNTER_CALCULATOR_DESCRIPTION,
   });
 </script>
 
 <template>
   <NuxtLayout
     name="detail"
-    title="Калькулятор столкновений"
+    :title="ENCOUNTER_CALCULATOR_TITLE"
+    :subtitle="ENCOUNTER_CALCULATOR_SUBTITLE"
   >
+    <template #actions>
+      <ToolCloseButton />
+    </template>
+
     <ClientOnly>
       <CalculatorEncounter />
 

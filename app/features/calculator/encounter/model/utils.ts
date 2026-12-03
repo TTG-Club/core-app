@@ -1,20 +1,25 @@
 import type {
+  ChallengeRatingItem,
+  CustomCreatureDraft,
   EncounterBudget,
   EncounterBudgetSegment,
   EncounterCreature,
   EncounterDifficulty,
   EncounterPartyRow,
   EncounterResult,
+  EncounterTransferBatch,
 } from './types';
 
 import {
+  CUSTOM_CREATURE_DEFAULT_NAME,
+  CUSTOM_CREATURE_LABELS,
+  EMPTY_BUDGET,
   EXPERIENCE_BUDGET_BY_LEVEL,
   EXPERIENCE_BY_CHALLENGE_RATING,
   MAX_CHARACTER_LEVEL,
   MIN_CHARACTER_LEVEL,
+  NUMBER_LOCALE,
 } from './constants';
-
-const EMPTY_BUDGET: EncounterBudget = { low: 0, moderate: 0, high: 0 };
 
 /**
  * Возвращает бюджет опыта одного персонажа по уровню (DMG 2024). Уровень вне
@@ -56,6 +61,90 @@ export function getExperienceByChallengeRating(
   challengeRating: string,
 ): number {
   return EXPERIENCE_BY_CHALLENGE_RATING[challengeRating.trim()] ?? 0;
+}
+
+/**
+ * Пункты выбора показателя опасности — все уровни таблицы опыта по порядку
+ * (0, 1/8, 1/4, 1/2, 1 … 30) с опытом в подписи.
+ */
+export function getChallengeRatingItems(): Array<ChallengeRatingItem> {
+  return Object.entries(EXPERIENCE_BY_CHALLENGE_RATING)
+    .sort(([, left], [, right]) => left - right)
+    .map(([challengeRating, experience]) => ({
+      value: challengeRating,
+      label: `${challengeRating} · ${formatExperience(experience)} ${CUSTOM_CREATURE_LABELS.experienceUnit}`,
+    }));
+}
+
+/**
+ * Свой ли это монстр мастера, а не существо из бестиария.
+ * @param creature Существо столкновения.
+ */
+export function isCustomCreature(creature: EncounterCreature): boolean {
+  return creature.url === undefined;
+}
+
+/**
+ * Название своего монстра: введённое без пробелов по краям или название по
+ * умолчанию.
+ * @param name Введённое название.
+ */
+export function getCustomCreatureName(name: string): string {
+  return name.trim() || CUSTOM_CREATURE_DEFAULT_NAME;
+}
+
+/**
+ * Находит строку своего монстра с тем же названием и показателем опасности,
+ * чтобы прибавить к ней количество вместо новой строки.
+ * @param creatures Существа столкновения.
+ * @param draft Что ввёл мастер.
+ */
+export function findCustomCreature(
+  creatures: ReadonlyArray<EncounterCreature>,
+  draft: CustomCreatureDraft,
+): EncounterCreature | undefined {
+  const name = getCustomCreatureName(draft.name);
+
+  return creatures.find(
+    (creature) =>
+      isCustomCreature(creature)
+      && creature.name === name
+      && creature.challengeRating === draft.challengeRating,
+  );
+}
+
+/**
+ * Строит строку своего монстра: опыт берётся по показателю опасности из той
+ * же таблицы, что и у существ бестиария.
+ * @param id Идентификатор строки.
+ * @param draft Что ввёл мастер.
+ */
+export function createCustomCreature(
+  id: string,
+  draft: CustomCreatureDraft,
+): EncounterCreature {
+  return {
+    id,
+    name: getCustomCreatureName(draft.name),
+    challengeRating: draft.challengeRating,
+    experience: getExperienceByChallengeRating(draft.challengeRating),
+    inLair: false,
+    count: draft.count,
+  };
+}
+
+/**
+ * Сколько своих монстров в столкновении — их в трекер не перенести.
+ * @param creatures Существа столкновения.
+ */
+export function countCustomCreatures(
+  creatures: ReadonlyArray<EncounterCreature>,
+): number {
+  return creatures.reduce(
+    (total, creature) =>
+      isCustomCreature(creature) ? total + creature.count : total,
+    0,
+  );
 }
 
 /**
@@ -134,6 +223,8 @@ export function calculateEncounter(
 /**
  * Делит шкалу бюджета на три зоны (низкая, умеренная, высокая) и считает,
  * насколько каждая заполнена опытом. Вся шкала — бюджет высокой сложности.
+ * Без группы бюджет нулевой: зоны делят шкалу поровну, чтобы подписи не
+ * слипались в одну точку.
  * @param totalExperience Суммарный опыт существ.
  * @param budget Бюджет группы.
  */
@@ -156,11 +247,58 @@ export function getBudgetSegments(
 
     return {
       difficulty,
-      width: budget.high > 0 ? size / budget.high : 0,
+      width: budget.high > 0 ? size / budget.high : 1 / zones.length,
       fill:
         size > 0
           ? Math.min(1, Math.max(0, (totalExperience - start) / size))
           : 0,
     };
   });
+}
+
+/**
+ * Пачки существ для трекера инициативы: одно существо — один запрос
+ * добавления, даже если в калькуляторе оно стоит несколькими строками (в
+ * логове и вне его). Порядок — как в калькуляторе. Свои монстры пропускаются:
+ * трекер добавляет существ только из бестиария.
+ * @param creatures Существа калькулятора.
+ */
+export function getTransferBatches(
+  creatures: ReadonlyArray<EncounterCreature>,
+): Array<EncounterTransferBatch> {
+  const counts = new Map<string, number>();
+
+  creatures.forEach(({ url, count }) => {
+    if (url === undefined) {
+      return;
+    }
+
+    counts.set(url, (counts.get(url) ?? 0) + count);
+  });
+
+  return [...counts].map(([creatureUrl, count]) => ({ creatureUrl, count }));
+}
+
+/**
+ * Число опыта для показа: с пробелами между тысячами.
+ * @param experience Опыт.
+ */
+export function formatExperience(experience: number): string {
+  return experience.toLocaleString(NUMBER_LOCALE);
+}
+
+/**
+ * Подпись шкалы для экранных читалок: какая доля бюджета высокой сложности
+ * уже потрачена.
+ * @param totalExperience Суммарный опыт существ.
+ * @param budget Бюджет группы.
+ */
+export function getBudgetSpentLabel(
+  totalExperience: number,
+  budget: EncounterBudget,
+): string {
+  const percent =
+    budget.high > 0 ? Math.round((totalExperience / budget.high) * 100) : 0;
+
+  return `Потрачено ${percent}% бюджета высокой сложности`;
 }

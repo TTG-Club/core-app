@@ -1,4 +1,5 @@
 import type {
+  CatalogModule,
   ModuleSubmission,
   SubmissionRequest,
   SubmissionsPage,
@@ -13,6 +14,7 @@ import {
   APPROVE_PATH_SUFFIX,
   REFRESH_MANIFEST_PATH_SUFFIX,
   REJECT_PATH_SUFFIX,
+  VTTG_MODULES_CATALOG_API_PATH,
   VTTG_MODULES_MODERATION_API_PATH,
   VTTG_MODULES_MY_SUBMISSIONS_API_PATH,
   VTTG_MODULES_SESSION_EXPIRED_MESSAGE,
@@ -22,6 +24,7 @@ import {
 } from './constants';
 import {
   moderationCommentSchema,
+  parseCatalogModules,
   parseGameSystems,
   parseProblemMessage,
   parseSubmission,
@@ -86,6 +89,18 @@ export async function fetchGameSystems(
   const response = await fetcher(VTTG_MODULES_SYSTEMS_API_PATH, { retry: 0 });
 
   return parseGameSystems(response);
+}
+
+/**
+ * Загружает каталог одобренных модулей. Список открытый — вход не нужен.
+ * @param fetcher Функция запроса; на сервере — с cookie текущего запроса.
+ */
+export async function fetchCatalogModules(
+  fetcher: Fetcher = $fetch,
+): Promise<Array<CatalogModule>> {
+  const response = await fetcher(VTTG_MODULES_CATALOG_API_PATH, { retry: 0 });
+
+  return parseCatalogModules(response);
 }
 
 /**

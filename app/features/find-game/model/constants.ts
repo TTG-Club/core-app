@@ -1,5 +1,7 @@
 import { FIND_GAME_API_PREFIX } from '#shared/consts';
 
+import { GAMES_MY_NAVIGATION_LABEL } from './navigation';
+
 export const GAME_LEAVE_LABEL = 'Выйти из игры';
 export const GAME_LEAVE_DESCRIPTION =
   'Вы покинете состав игры и незавершённые сессии. История сыгранных встреч сохранится.';
@@ -108,34 +110,6 @@ export const GAME_REPORT_DELETION_REASON =
 export const SESSION_START_IN_PAST_ERROR =
   'Дата и время начала сессии должны быть в будущем';
 export const SESSION_VALIDATION_CLOCK_INTERVAL = 1000;
-
-/* ------------------------------------------------------------------ */
-/* Маршруты сайта                                                      */
-/* ------------------------------------------------------------------ */
-
-/** Каталог игр. */
-export const GAMES_ROUTE = '/games';
-
-/** Создание игры мастером. */
-export const GAMES_CREATE_ROUTE = '/games/create';
-
-/** Свои игры мастера. */
-export const GAMES_MY_ROUTE = '/games/my';
-
-/** Профиль поиска игр во вкладках профиля пользователя. */
-export const FIND_GAME_PROFILE_ROUTE = '/user/profile/find-game';
-
-/** Раздел, под которым каталог живёт в навигации. */
-export const GAMES_NAVIGATION_LABEL = 'Поиск игр';
-
-/** Пункт каталога внутри раздела навигации. */
-export const GAMES_CATALOG_NAVIGATION_LABEL = 'Каталог игр';
-
-export const GAMES_CREATE_NAVIGATION_LABEL = 'Создать игру';
-
-export const GAMES_MY_NAVIGATION_LABEL = 'Мои игры';
-
-export const FIND_GAME_PROFILE_NAVIGATION_LABEL = 'Игровой профиль';
 
 /* ------------------------------------------------------------------ */
 /* Пути API                                                            */
@@ -259,6 +233,34 @@ export const GAME_DURATION_TYPES = ['ONE_SHOT', 'CAMPAIGN'] as const;
 export const GAME_COST_TYPES = ['FREE', 'PAID'] as const;
 
 export const GAME_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
+
+/** Мессенджеры, через которые мастер связывается с игроком. */
+export const CONTACT_MESSENGERS = ['VK', 'TELEGRAM', 'DISCORD', 'MAX'] as const;
+
+export const CONTACT_MESSENGER_LABELS = {
+  VK: 'ВКонтакте',
+  TELEGRAM: 'Telegram',
+  DISCORD: 'Discord',
+  MAX: 'MAX',
+} as const;
+
+/** Значки мессенджеров; у MAX своего значка нет. */
+export const CONTACT_MESSENGER_ICONS = {
+  VK: 'ttg:vk',
+  TELEGRAM: 'ttg:telegram',
+  DISCORD: 'ttg:discord',
+  MAX: 'tabler:message-circle',
+} as const;
+
+export const CONTACT_MESSENGER_PLACEHOLDERS = {
+  VK: 'vk.com/tasslehoff',
+  TELEGRAM: '@tasslehoff',
+  DISCORD: 'tasslehoff',
+  MAX: 'Ник или номер в MAX',
+} as const;
+
+/** Длина контакта в одном мессенджере — как у сервиса. */
+export const CONTACT_MAX_LENGTH = 200;
 
 // CANCELLED — отдельный исход, а не разновидность завершения: по завершённым
 // видно, что было сыграно, и несостоявшимся среди них не место.
@@ -1347,6 +1349,9 @@ export const GAME_FIELD_COMPLETE_PLAYER_PROFILE_LABEL =
   'Принимать заявки только с заполненным профилем игрока';
 export const GAME_FIELD_COMPLETE_PLAYER_PROFILE_HINT =
   'Игрок должен указать год рождения, пол, опыт в НРИ и рассказать о себе.';
+export const GAME_FIELD_CONTACT_MESSENGERS_LABEL = 'Мессенджеры для связи';
+export const GAME_FIELD_CONTACT_MESSENGERS_HINT =
+  'Игрок укажет в заявке хотя бы один из выбранных. Ничего не выбрано — контакты в заявке не нужны.';
 
 export const GAME_FORM_PLAYERS_ERROR =
   'Для старта нужно не больше игроков, чем максимум';
@@ -1697,6 +1702,9 @@ export const APPLY_OWN_SHEET_HINT =
 export const APPLY_CHARACTER_NAME_LABEL = 'Имя персонажа';
 export const APPLY_CHARACTER_NAME_PLACEHOLDER = 'Тассельхоф Непоседа';
 
+export const APPLY_CONTACTS_LABEL = 'Как с вами связаться';
+export const APPLY_CONTACTS_HINT = 'Заполните хотя бы один мессенджер';
+
 export const APPLY_SHARE_FAILED_MESSAGE =
   'Не удалось открыть доступ к листу по ссылке';
 export const APPLY_WITHDRAW_LABEL = 'Отозвать заявку';
@@ -1732,6 +1740,7 @@ export const REGISTRATION_REASON_MAX_LENGTH = 500;
 export const REGISTRATION_REJECTED_REASON_TITLE = 'Причина отказа';
 export const REGISTRATION_REVIEWED_TOAST = 'Заявка обработана';
 export const REGISTRATION_CHARACTER_SHEET_LABEL = 'Лист персонажа';
+export const REGISTRATION_CONTACTS_LABEL = 'Контакты';
 export const REGISTRATIONS_EMPTY_TITLE = 'Заявок пока нет';
 export const REGISTRATIONS_FULL_HINT =
   'Все места заняты: принять ещё одного игрока не получится.';

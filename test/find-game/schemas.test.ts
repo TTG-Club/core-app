@@ -87,6 +87,28 @@ describe('разбор игры', () => {
     expect(game.requiresCompletePlayerProfile).toBe(false);
   });
 
+  it('читает мессенджеры для связи с игроком', () => {
+    const game = parseGame(
+      gameResponse({ contactMessengers: ['TELEGRAM', 'MAX'] }),
+    );
+
+    expect(game.contactMessengers).toEqual(['TELEGRAM', 'MAX']);
+  });
+
+  it('у игры, заведённой до выбора мессенджеров, контакты не нужны', () => {
+    expect(parseGame(gameResponse()).contactMessengers).toEqual([]);
+
+    expect(
+      parseGame(gameResponse({ contactMessengers: null })).contactMessengers,
+    ).toEqual([]);
+  });
+
+  it('копия игры сохраняет мессенджеры для связи', () => {
+    const game = parseGame(gameResponse({ contactMessengers: ['VK'] }));
+
+    expect(toGameCopyRequest(game).contactMessengers).toEqual(['VK']);
+  });
+
   it('сохраняет новую систему, которой не было при сборке frontend', () => {
     const game = parseGame(gameResponse({ system: 'PATHFINDER_2E' }));
 
@@ -621,6 +643,24 @@ describe('разбор заявки в игру', () => {
     expect(registration.characterSheetUrl).toBe(
       '/tools/character-sheet/shared/9d1f1d0e',
     );
+  });
+
+  it('читает контакты игрока и пустые контакты старых заявок', () => {
+    const base = {
+      id: REGISTRATION_ID,
+      gameId: GAME_ID,
+      playerId: PLAYER_ID,
+      status: 'PENDING',
+      createdAt: '2026-08-30T10:00:00Z',
+      updatedAt: '2026-09-01T10:00:00Z',
+    };
+
+    expect(
+      parseGameRegistration({ ...base, contacts: { TELEGRAM: '@tasslehoff' } })
+        .contacts,
+    ).toEqual({ TELEGRAM: '@tasslehoff' });
+
+    expect(parseGameRegistration(base).contacts).toEqual({});
   });
 
   it('читает имя персонажа вместо листа', () => {

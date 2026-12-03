@@ -1,7 +1,11 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 
 import type { AbilityKey as ApiAbilityKey, Level } from '~/shared/types';
-import type { ActiveEffect, EffectChange } from '~active-effects/model';
+import type {
+  ActiveEffect,
+  EffectChange,
+  EffectHealKind,
+} from '~active-effects/model';
 import type { FeatureOptionEntry } from '~classes/model';
 import type { MagicItemBonuses } from '~magic-items/model';
 import type { RenderNode } from '~ui/markup';
@@ -13,6 +17,7 @@ import type {
   AbilityRow,
   ArmorClassAbilityBonus,
   ArmorClassBreakdown,
+  ArmorClassBreakdownRow,
   ArmorDexterityMod,
   AttunementBreakdown,
   BonusBreakdownPart,
@@ -44,6 +49,8 @@ import type {
   CharacterSpecies,
   CharacterSpeed,
   CharacterSpell,
+  CharacterSpellcastingSettings,
+  CharacterSpellcastingValueSettings,
   CharacterSpellGroup,
   CharacterSpellSlot,
   CharacterToolProficiency,
@@ -53,6 +60,7 @@ import type {
   ClassFeatureRow,
   ClassFeatureSummary,
   ClassOption,
+  ClassOptionReplacement,
   ClassResourceRecoveryBadge,
   ClassSpellListMode,
   ClassSpellListPickContext,
@@ -93,6 +101,7 @@ import type {
   HitDiceAmount,
   HitDicePool,
   HitDiceSelectPool,
+  HitPointsExpression,
   HitPointsGainMode,
   InventoryArmor,
   InventoryBonusMode,
@@ -103,12 +112,15 @@ import type {
   InventoryBonusTargetOption,
   InventoryCharges,
   InventoryChargesEvent,
+  InventoryChargesKind,
   InventoryChargesRecovery,
   InventoryExtraDamage,
   InventoryItemBonus,
   InventoryItemOrigin,
+  InventoryKitEntry,
   InventoryWeapon,
   InventoryWeaponDamage,
+  ItemCatalogItem,
   ItemPurchaseLine,
   ItemSummary,
   LevelUpAbilityImprovement,
@@ -149,17 +161,26 @@ import type {
   SpeedRow,
   SpeedTypeKey,
   SpeedUnit,
+  SpellAttackEffectFields,
+  SpellAttackRoll,
+  SpellCastAction,
   SpellcastingBreakdown,
   SpellcastingClassRow,
   SpellCastingKind,
+  SpellcastingValueBreakdown,
+  SpellcastingValueDraft,
+  SpellcastingValues,
   SpellCatalogItem,
   SpellCatalogPreset,
   SpellDamage,
   SpellDamageFormulas,
+  SpellDamageRoll,
+  SpellHealingOutcome,
   SpellSlotCircle,
   SpellSlotKind,
   SpellSlotRow,
   SpellTabFilter,
+  SpellUpcastBonus,
   StartingEquipmentGrant,
   StartingEquipmentItem,
   StartingEquipmentOption,
@@ -177,8 +198,10 @@ import {
   clamp,
   isEqual,
   mapValues,
+  maxBy,
   omit,
   round,
+  sumBy,
   union,
   uniq,
   uniqBy,
@@ -188,6 +211,7 @@ import {
 import { LEVELS } from '~/shared/consts';
 import {
   DEFAULT_EFFECT_CHANGE_PRIORITY,
+  detectFormulaHealKind,
   EFFECT_ACTIVATION_MODE,
   evaluateFormula,
 } from '~active-effects/model';
@@ -245,6 +269,7 @@ import {
   ARMOR_CLASS_BASE_MAX,
   ARMOR_CLASS_BASE_MIN,
   ARMOR_CLASS_LABELS,
+  ARMOR_CLASS_ROW_PREFIXES,
   ARMOR_MATCH_KEYWORDS,
   ARMOR_MEDIUM_DEX_CAP,
   ARMOR_PROFICIENCY_GROUPS,
@@ -325,6 +350,7 @@ import {
   DEFAULT_WEAPON_ATTACK_ABILITY,
   DEXTERITY_WEAPON_ABILITY,
   DICE_NOTATION_LETTER,
+  EMPTY_SPELL_UPCAST_BONUS,
   EXHAUSTION_D20_PENALTY_PER_LEVEL,
   EXHAUSTION_LABELS,
   EXHAUSTION_LEVEL_MAX,
@@ -348,7 +374,10 @@ import {
   HEAVY_WEAPON_ABILITY_MINIMUM,
   HEAVY_WEAPON_RIDER_EFFECT_IDS,
   HIT_DICE_ROLL_COUNT,
+  HIT_POINT_INPUT_PATTERN,
+  HIT_POINT_INPUT_TERM_PATTERN,
   HIT_POINTS_LEVEL_GAIN_MIN,
+  HIT_POINTS_MIN,
   INNATE_SPELL_REMOVE_MENU_LABEL,
   INVENTORY_ACTIVE_MENU_LABELS,
   INVENTORY_ATTACK_ABILITY_MENU_LABEL,
@@ -361,6 +390,7 @@ import {
   INVENTORY_BONUS_TARGET_SEPARATOR,
   INVENTORY_CATEGORY_ORDER,
   INVENTORY_CATEGORY_TITLES,
+  INVENTORY_CHARGES_KIND_LABELS,
   INVENTORY_CHARGES_RECOVERY_LABEL,
   INVENTORY_EQUIP_ICONS,
   INVENTORY_GRIP_MENU_LABELS,
@@ -368,11 +398,11 @@ import {
   INVENTORY_QUANTITY_MIN,
   INVENTORY_QUANTITY_UNIT_LABEL,
   INVENTORY_REMOVE_MENU_LABEL,
-  INVENTORY_RESTORE_CHARGES_MENU_LABEL,
   INVENTORY_SALE_PRICE_RATIO,
   INVENTORY_SALE_QUANTITY_MIN,
   INVENTORY_SELL_MENU_LABEL,
   INVENTORY_SELL_PHRASES,
+  INVENTORY_UNPACK_MENU_LABEL,
   ITEM_BONUS_MAX,
   ITEM_BONUS_MIN,
   ITEM_BONUS_VALUE_MAX,
@@ -388,15 +418,19 @@ import {
   LEVEL_UP_WIZARD_LABELS,
   LEVEL_XP_THRESHOLDS,
   MAGIC_ITEM_ARTIFACT_COST_LABEL,
+  MAGIC_ITEM_BASE_AUTO_LIMIT,
   MAGIC_ITEM_CATALOG_EMPTY_GROUP_LABELS,
   MAGIC_ITEM_RARITY_COSTS,
+  MAGIC_ITEM_VARIANT_ID_SEPARATOR,
   MAGIC_ITEMS_DETAIL_BASE_PATH,
   MAX_HIT_POINTS_LABELS,
   MULTICLASS_ABILITY_REQUIREMENT,
   MULTICLASS_REQUIREMENT_WARNING_PREFIX,
   NEW_CUSTOM_BONUS,
   NEW_CUSTOM_INVENTORY_ITEM,
+  OPTION_CHOICE_ID_SEGMENT,
   OPTION_CHOICE_REPEAT_PREFIX,
+  OPTION_REPLACEMENT_ID_SEGMENT,
   ORIGIN_FEAT_CATEGORY,
   PACT_SPELL_SLOT_LABEL,
   PACT_SPELL_SLOTS_LABEL,
@@ -438,11 +472,13 @@ import {
   SHEET_CHOICE_SKILL_PROFICIENCY_EXPERTISE_EXPLANATION,
   SHEET_CHOICE_SPELL_EXPLANATION,
   SHEET_COPY_LIMIT_HINT,
+  SHEET_DAMAGE_MODAL_LABELS,
   SHEET_DOWNLOAD_JSON_LABEL,
   SHEET_DOWNLOAD_PDF_HINT,
   SHEET_DOWNLOAD_PDF_LABEL,
   SHEET_EDIT_ACCESS_LABELS,
   SHEET_FEAT_CHOICE_LABELS,
+  SHEET_MAGIC_ITEM_BASE_LABELS,
   SHEET_PDF_MIME_TYPE,
   SHEET_PDF_VARIANT_OPTIONS,
   SHEET_PERSONALITY_LABELS,
@@ -451,6 +487,7 @@ import {
   SHEET_SHARE_ACTIVE_HINT,
   SHEET_SPEED_LABELS,
   SHEET_SPELL_ABILITY_LABELS,
+  SHEET_SPELLCASTING_MODAL_LABELS,
   SHEET_UNARMORED_LABEL,
   SIZE_LABEL_WORDS,
   SKILL_DUPLICATE_WARNING,
@@ -468,6 +505,11 @@ import {
   SPEED_UNIT_SHORT_LABELS,
   SPEED_VALUE_MAX,
   SPEED_VALUE_MIN,
+  SPELL_ATTACK_CUSTOM_MAX,
+  SPELL_ATTACK_CUSTOM_MIN,
+  SPELL_ATTACK_ROLL_DELIVERY_TYPES,
+  SPELL_ATTACK_TYPES,
+  SPELL_CAST_LABELS,
   SPELL_CASTING_BEYOND_TURN_KIND,
   SPELL_CASTING_KIND_ORDER,
   SPELL_CASTING_TEXT_PATTERNS,
@@ -477,16 +519,24 @@ import {
   SPELL_DAMAGE_TYPE_SEPARATOR,
   SPELL_DAMAGE_TYPE_TAG_LABELS,
   SPELL_DAMAGE_TYPE_TAG_PREFIX,
+  SPELL_DELIVERY_TYPES,
   SPELL_DUPLICATE_WARNING,
+  SPELL_HEAL_STAT_LABELS,
   SPELL_LEVELS,
   SPELL_NAME_SORT_LOCALE,
   SPELL_OWNED_HINTS,
   SPELL_REMOVE_MENU_LABEL,
   SPELL_SAVE_DC_BASE,
+  SPELL_SAVE_DC_CUSTOM_MAX,
+  SPELL_SAVE_DC_CUSTOM_MIN,
   SPELL_SLOT_FREE_LABEL,
+  SPELL_SLOT_LEVEL_LABELS,
   SPELL_SLOT_USED_LABEL,
+  SPELLCASTING_LABEL_SEPARATOR,
+  SPELLCASTING_STAT_LABELS,
   STARTING_EQUIPMENT_CUSTOM_ID_SEGMENT,
   STARTING_EQUIPMENT_LABELS,
+  SUBCLASS_SPELLCASTING_ABILITIES,
   THIRD_CASTER_SUBCLASSES,
   TOOL_CATALOG_GROUP_ORDER,
   TOOL_MATCH_KEYWORDS,
@@ -982,6 +1032,29 @@ export function getInventoryBonusTotal(
 }
 
 /**
+ * Сведение вкладов в строки разбора: несколько записей одного источника
+ * (предмет с двумя бонусами к одной цели) складываются в одну строку, а
+ * источники с нулевым итогом пропадают — строка с нулём сбивала бы со счёта.
+ *
+ * @param contributions вклады записей в порядке подсчёта.
+ * @returns вклады источников; пустой список — ненулевых вкладов нет.
+ */
+function mergeBonusSources(
+  contributions: InventoryBonusSource[],
+): InventoryBonusSource[] {
+  const sources = new Map<string, InventoryBonusSource>();
+
+  for (const contribution of contributions) {
+    sources.set(contribution.id, {
+      ...contribution,
+      value: (sources.get(contribution.id)?.value ?? 0) + contribution.value,
+    });
+  }
+
+  return [...sources.values()].filter((source) => source.value !== 0);
+}
+
+/**
  * Источники, меняющие значение цели, — строками разбора: без них итог не
  * сходится ни с характеристикой, ни с владением. Источником бывает предмет,
  * умение и свой эффект листа; вклад считается по шагам той же свёртки, поэтому
@@ -998,7 +1071,7 @@ export function getInventoryBonusSources(
   targets: InventoryBonusTarget[],
   base: number,
 ): InventoryBonusSource[] {
-  const sources = new Map<string, InventoryBonusSource>();
+  const contributions: InventoryBonusSource[] = [];
 
   let value = base;
 
@@ -1007,18 +1080,17 @@ export function getInventoryBonusSources(
     targets,
   )) {
     const next = applyInventoryBonus(value, bonus);
-    const stored = sources.get(source.id);
 
-    sources.set(source.id, {
+    contributions.push({
       id: source.id,
       name: source.name,
-      value: (stored?.value ?? 0) + next - value,
+      value: next - value,
     });
 
     value = next;
   }
 
-  return [...sources.values()].filter((source) => source.value !== 0);
+  return mergeBonusSources(contributions);
 }
 
 /**
@@ -1034,6 +1106,37 @@ function getSavingThrowBonusTargets(
   return [
     { kind: 'saving-throw', key: ability },
     { kind: 'all-saving-throws' },
+  ];
+}
+
+/**
+ * Цели проверки характеристики: адресные бонусы и общие «ко всем проверкам».
+ * Проверка навыка — тоже проверка своей характеристики, поэтому навык берёт
+ * эти цели вслед за своей.
+ *
+ * @param ability характеристика проверки.
+ * @returns цели подсчёта проверки.
+ */
+function getAbilityCheckBonusTargets(
+  ability: AbilityKey,
+): InventoryBonusTarget[] {
+  return [
+    { kind: 'ability-check', key: ability },
+    { kind: 'all-ability-checks' },
+  ];
+}
+
+/**
+ * Цели проверки навыка: бонусы самого навыка и всё, что усиливает проверки его
+ * характеристики (камень удачи прибавляет и к Скрытности).
+ *
+ * @param skill навык персонажа.
+ * @returns цели подсчёта навыка.
+ */
+function getSkillBonusTargets(skill: CharacterSkill): InventoryBonusTarget[] {
+  return [
+    { kind: 'skill', key: skill.name },
+    ...getAbilityCheckBonusTargets(skill.ability),
   ];
 }
 
@@ -1360,10 +1463,10 @@ export function getSkillValue(
   skill: CharacterSkill,
 ): number {
   return (
-    // Перчатки вора и подобные предметы прибавляют к проверкам своего навыка.
+    // Перчатки вора прибавляют к своему навыку, камень удачи — ко всем проверкам.
     getInventoryBonusTotal(
       character,
-      [{ kind: 'skill', key: skill.name }],
+      getSkillBonusTargets(skill),
       getBaseSkillValue(character, skill),
     )
     // Проверка навыка — бросок к20; пассивное значение считается от неё же,
@@ -1501,16 +1604,20 @@ export function toStoredCustomBonuses(
  * бонусов, а `null` (счёт по правилам) остаётся собой.
  *
  * @param base своё значение основы из черновика формы.
+ * @param min наименьшее значение; по умолчанию — общий предел листа.
+ * @param max наибольшее значение; по умолчанию — общий предел листа.
  * @returns своё значение основы для записи в лист.
  */
-export function toStoredCustomBase(base: number | null): number | null {
+export function toStoredCustomBase(
+  base: number | null,
+  min: number = CUSTOM_BONUS_MIN,
+  max: number = CUSTOM_BONUS_MAX,
+): number | null {
   if (base === null) {
     return null;
   }
 
-  return Number.isFinite(base)
-    ? clamp(Math.trunc(base), CUSTOM_BONUS_MIN, CUSTOM_BONUS_MAX)
-    : 0;
+  return Number.isFinite(base) ? clamp(Math.trunc(base), min, max) : 0;
 }
 
 /**
@@ -1672,6 +1779,12 @@ export function getCustomBonusValue(
   character: Character,
   bonus: CharacterCustomBonus,
 ): number {
+  // Выключенный игроком бонус хранится ради быстрого возврата (щит за спиной),
+  // но ничего не прибавляет.
+  if (bonus.disabled) {
+    return 0;
+  }
+
   if (bonus.kind === 'ability') {
     return getAbilityModifier(character, bonus.ability);
   }
@@ -1817,7 +1930,7 @@ export function getSkillBreakdown(
     })),
     ...getInventoryBonusSources(
       character,
-      [{ kind: 'skill', key: skill.name }],
+      getSkillBonusTargets(skill),
       getBaseSkillValue(character, skill),
     ).map((source) => ({
       id: source.id,
@@ -2369,9 +2482,69 @@ export function buildInventoryItem(
     bonuses: toInventoryBonusesFromEffects(summary.activeEffects),
     // Эффекты остаются и целиком: флаги режима броска в бонус не превращаются.
     activeEffects: summary.activeEffects,
-    // Настройка и заряды бывают только у магии — раздел «Предметы» их не знает.
+    // Настройка бывает только у магии — раздел «Предметы» её не знает.
     ...DEFAULT_INVENTORY_MAGIC_STATE,
+    // Использования («Набор целителя») идут тем же счётчиком, что заряды
+    // магии; свежий предмет приходит с полным запасом, а вернуть его можно
+    // только из меню предмета.
+    charges: getInventoryCharges(summary.uses ?? 0, null, 'uses'),
+    // Ключ только у наборов: у остальных записей снимок не меняется
+    ...(summary.contents?.length
+      ? { kitContents: summary.contents.map((entry) => ({ ...entry })) }
+      : {}),
   };
+}
+
+/**
+ * Позиции набора в виде позиций стартового снаряжения: распаковка собирает
+ * предметы тем же путём — каталожные догружаются деталью, остальные становятся
+ * своими предметами по названию.
+ *
+ * @param kitContents содержимое набора.
+ * @returns позиции для сборки предметов инвентаря.
+ */
+export function toKitEquipmentItems(
+  kitContents: InventoryKitEntry[],
+): StartingEquipmentItem[] {
+  return kitContents.map((entry) => ({
+    url: entry.url ?? '',
+    name: entry.name,
+    hint: entry.description,
+    quantity: entry.quantity,
+  }));
+}
+
+/**
+ * Распаковка одного набора: его позиции ложатся в инвентарь (совпавшие с уже
+ * лежащими складываются по количеству), а сам набор уходит — строка целиком
+ * или одна штука, если наборов несколько.
+ *
+ * @param inventory текущий инвентарь персонажа.
+ * @param kitId идентификатор записи набора.
+ * @param unpackedItems предметы из содержимого набора.
+ * @returns новый инвентарь; прежний — набора в инвентаре нет.
+ */
+export function unpackInventoryKitItems(
+  inventory: CharacterInventoryItem[],
+  kitId: string,
+  unpackedItems: CharacterInventoryItem[],
+): CharacterInventoryItem[] {
+  const kit = inventory.find((inventoryItem) => inventoryItem.id === kitId);
+
+  if (!kit) {
+    return inventory;
+  }
+
+  const withoutKit =
+    kit.quantity > 1
+      ? inventory.map((inventoryItem) =>
+          inventoryItem.id === kitId
+            ? { ...inventoryItem, quantity: inventoryItem.quantity - 1 }
+            : inventoryItem,
+        )
+      : inventory.filter((inventoryItem) => inventoryItem.id !== kitId);
+
+  return mergeInventoryItems(withoutKit, unpackedItems);
 }
 
 /**
@@ -2771,10 +2944,18 @@ function getMagicItemWeapon(
 function getInventoryCharges(
   maxCharges: number,
   recovery: InventoryChargesRecovery | null = null,
+  kind: InventoryChargesKind = 'charges',
 ): InventoryCharges | null {
   const max = Math.max(0, Math.trunc(maxCharges));
 
-  return max > 0 ? { current: max, max, recovery } : null;
+  if (max <= 0) {
+    return null;
+  }
+
+  // Заряды записываются без вида — так они лежат в листах и до использований
+  return kind === 'uses'
+    ? { current: max, max, recovery, kind }
+    : { current: max, max, recovery };
 }
 
 /**
@@ -2795,6 +2976,76 @@ function getMagicItemArmor(
   }
 
   return { ...armor, baseArmorClass: armor.baseArmorClass + armorClassBonus };
+}
+
+/**
+ * Идентификатор записи инвентаря магического предмета на выбранной основе.
+ * Основа входит в идентификатор: тот же предмет на другой основе — отдельная
+ * запись, а не повтор уже добавленной.
+ *
+ * @param magicItemUrl слаг магического предмета.
+ * @param baseItemUrl слаг выбранной немагической основы.
+ * @returns идентификатор записи инвентаря.
+ */
+export function getMagicItemVariantId(
+  magicItemUrl: string,
+  baseItemUrl: string,
+): string {
+  return `${getInventoryItemId('magic-item', magicItemUrl)}${MAGIC_ITEM_VARIANT_ID_SEPARATOR}${baseItemUrl}`;
+}
+
+/**
+ * Название магического предмета на выбранной основе: «Меч мести (Рапира)».
+ *
+ * @param magicItemName название магического предмета.
+ * @param baseItemName название выбранной немагической основы.
+ * @returns название записи инвентаря.
+ */
+export function getMagicItemVariantName(
+  magicItemName: string,
+  baseItemName: string,
+): string {
+  return `${magicItemName} (${baseItemName.trim()})`;
+}
+
+/**
+ * Нужно ли спросить игрока, чем будет магический предмет: основ у него
+ * несколько, и взять одну за игрока нельзя.
+ *
+ * @param baseItemUrls слаги немагических предметов, связанных с магическим.
+ * @returns true — основу выбирает игрок.
+ */
+export function hasMagicItemBaseChoice(baseItemUrls: string[]): boolean {
+  return baseItemUrls.length > MAGIC_ITEM_BASE_AUTO_LIMIT;
+}
+
+/**
+ * Подзаголовок окна выбора основы: о каком предмете спрашивают и что выбрать.
+ *
+ * @param magicItemName название магического предмета.
+ * @returns подзаголовок окна.
+ */
+export function getMagicItemBaseChoiceSubtitle(magicItemName: string): string {
+  return `${magicItemName}: ${SHEET_MAGIC_ITEM_BASE_LABELS.subtitleSuffix}`;
+}
+
+/**
+ * Варианты окна выбора основы магического предмета: немагические предметы,
+ * которыми он может быть. Описание варианта открывается карточкой раздела
+ * «Предметы» — по ней игрок сверяет урон и свойства до выбора.
+ *
+ * @param baseItems предметы каталога, связанные с магическим.
+ * @returns варианты единого пикера; значение варианта — слаг предмета.
+ */
+export function getMagicItemBaseOptions(
+  baseItems: ItemCatalogItem[],
+): SheetChoiceOption[] {
+  return baseItems.map((baseItem) => ({
+    value: baseItem.url,
+    label: baseItem.name.trim(),
+    sublabel: baseItem.nameEng,
+    detail: { kind: 'item', url: baseItem.url },
+  }));
 }
 
 /**
@@ -2825,10 +3076,18 @@ export function buildMagicItemInventoryItem(
   const baseItem = summary?.baseItem ?? null;
   const armor = getMagicItemArmor(baseItem?.armor ?? null, bonuses.armorClass);
 
+  // Основа, выбранная игроком из нескольких: без неё «Меч мести» рапирой и
+  // «Меч мести» глефой слились бы в одну запись с одним названием.
+  const chosenBaseItem = summary?.baseItemChosen ? baseItem : null;
+
   return {
-    id: getInventoryItemId('magic-item', catalogItem.url),
+    id: chosenBaseItem
+      ? getMagicItemVariantId(catalogItem.url, chosenBaseItem.url)
+      : getInventoryItemId('magic-item', catalogItem.url),
     url: catalogItem.url,
-    name: catalogItem.name,
+    name: chosenBaseItem
+      ? getMagicItemVariantName(catalogItem.name, chosenBaseItem.name)
+      : catalogItem.name,
     category: 'MAGIC_ITEM',
     typesLabel,
     cost: summary ? getMagicItemCost(summary.rarity, baseItem) : '',
@@ -3384,9 +3643,12 @@ export function getInventoryBonusTargetGroups(
     },
     {
       label: INVENTORY_BONUS_GROUP_LABELS.checks,
-      items: ABILITY_ORDER.map((ability) =>
-        toInventoryBonusTargetOption('ability-check', ability),
-      ),
+      items: [
+        toInventoryBonusTargetOption('all-ability-checks', ''),
+        ...ABILITY_ORDER.map((ability) =>
+          toInventoryBonusTargetOption('ability-check', ability),
+        ),
+      ],
     },
     {
       label: INVENTORY_BONUS_GROUP_LABELS.savingThrows,
@@ -4665,7 +4927,8 @@ function evaluateEffectFormula(
 }
 
 /**
- * Прибавки к классу доспеха от активных эффектов — одной строкой разбора.
+ * Прибавки к классу доспеха от активных эффектов — по строке на источник:
+ * игрок видит, что +1 дала «Оборона», а +2 — «Наручи защиты».
  *
  * Идут сюда живые бонусы (условие или формула) от кого угодно и числовые от
  * умений и своих эффектов листа. Числовые прибавки предметов сюда не идут:
@@ -4673,16 +4936,43 @@ function evaluateEffectFormula(
  * плащ и кольцо защиты дают плоский `itemBonus`.
  *
  * @param character персонаж.
- * @returns суммарная прибавка; 0 — подходящих эффектов нет.
+ * @returns вклады источников; пустой список — подходящих эффектов нет.
  */
-function getArmorClassEffectBonus(character: Character): number {
-  return getActiveInventoryBonusEntries(character, [{ kind: 'armor-class' }])
-    .filter(
-      (entry) =>
-        getInventoryBonusMode(entry.bonus) === 'add'
-        && (entry.live || entry.source.kind !== 'item'),
-    )
-    .reduce((total, entry) => total + entry.bonus.value, 0);
+function getArmorClassEffectSources(
+  character: Character,
+): InventoryBonusSource[] {
+  return mergeBonusSources(
+    getActiveInventoryBonusEntries(character, [{ kind: 'armor-class' }])
+      .filter(
+        ({ source, bonus, live }) =>
+          getInventoryBonusMode(bonus) === 'add'
+          && (live || source.kind !== 'item'),
+      )
+      .map(({ source, bonus }) => ({
+        id: source.id,
+        name: source.name,
+        value: bonus.value,
+      })),
+  );
+}
+
+/**
+ * Свои прибавки игрока к классу доспеха строками разбора. Выключенные в разбор
+ * не идут: они ничего не прибавляют, а строка с нулём сбивала бы со счёта.
+ *
+ * @param character персонаж.
+ * @returns вклады своих прибавок; пустой список — включённых прибавок нет.
+ */
+function getArmorClassCustomSources(
+  character: Character,
+): InventoryBonusSource[] {
+  return character.armorClass.bonuses
+    .filter((bonus) => !bonus.disabled)
+    .map((bonus) => ({
+      id: bonus.id,
+      name: getCustomBonusLabel(character, bonus),
+      value: getCustomBonusValue(character, bonus),
+    }));
 }
 
 /** Режимы изменения, которыми эффект задаёт КД тела целиком. */
@@ -4795,12 +5085,18 @@ export function getArmorClassBreakdown(
   // надетый предмет, и в строке «Черты» прибавка от наручей вводила бы в
   // заблуждение. Живая часть (формулы и условия) считается каждый раз заново —
   // чтобы уйти при снятии доспеха и сойтись с текущим модификатором.
-  const effectBonus = getArmorClassEffectBonus(character);
+  const effectBonuses = getArmorClassEffectSources(character);
+  const effectBonus = sumBy(effectBonuses, (source) => source.value);
+
+  // Свои прибавки игрока («Щит», «Доспехи мага») идут в обоих режимах, как и
+  // черты: это поправка поверх расчёта, а не его основа.
+  const customBonuses = getArmorClassCustomSources(character);
+  const customBonus = sumBy(customBonuses, (source) => source.value);
 
   if (custom) {
     const value = abilityBonuses.reduce(
       (total, bonus) => total + bonus.modifier,
-      base + featBonus + effectBonus,
+      base + featBonus + effectBonus + customBonus,
     );
 
     return {
@@ -4813,9 +5109,14 @@ export function getArmorClassBreakdown(
       dexCapped: false,
       dexLimited: false,
       shieldBonus: 0,
+      shieldName: null,
       itemBonus: 0,
+      itemBonuses: [],
       featBonus,
       effectBonus,
+      effectBonuses,
+      customBonus,
+      customBonuses,
       extraAbilities: abilityBonuses,
     };
   }
@@ -4893,25 +5194,30 @@ export function getArmorClassBreakdown(
 
   // Щит: в зачёт идёт лучший из надетых (несколько щитов не складываются).
   let shieldBonus = 0;
+  let shieldName: string | null = null;
 
   for (const item of equippedArmor) {
     const shieldValue = item.armor.baseArmorClass + getArmorMagicBonus(item);
 
     if (item.armor.shield && shieldValue > shieldBonus) {
       shieldBonus = shieldValue;
+      shieldName = item.name;
     }
   }
 
   // Плащ и кольцо защиты бронёй не являются и по правилам складываются друг с
   // другом, поэтому их бонусы суммируются, а не соревнуются за лучший. Надбавка
   // самой брони сюда не идёт — она уже учтена в её значении.
-  const itemBonus = character.inventory.reduce(
-    (total, item) =>
-      item.armor === null && isActiveBonusItem(item)
-        ? total + getInventoryItemArmorClassBonus(item)
-        : total,
-    0,
-  );
+  const itemBonuses = character.inventory
+    .filter((item) => item.armor === null && isActiveBonusItem(item))
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      value: getInventoryItemArmorClassBonus(item),
+    }))
+    .filter((source) => source.value !== 0);
+
+  const itemBonus = sumBy(itemBonuses, (source) => source.value);
 
   return {
     value: getArmorClassWithItemLimits(
@@ -4921,6 +5227,7 @@ export function getArmorClassBreakdown(
         + itemBonus
         + featBonus
         + effectBonus
+        + customBonus
         + extraBonus,
     ),
     custom: false,
@@ -4933,11 +5240,124 @@ export function getArmorClassBreakdown(
     // пределе урезал Ловкость именно он.
     dexLimited: dexCapped && dexLimit !== null,
     shieldBonus,
+    shieldName,
     itemBonus,
+    itemBonuses,
     featBonus,
     effectBonus,
+    effectBonuses,
+    customBonus,
+    customBonuses,
     extraAbilities,
   };
+}
+
+/**
+ * Строка разбора класса доспеха.
+ *
+ * @param id ключ строки: уникален в пределах разбора.
+ * @param label подпись вида прибавки.
+ * @param name название источника; пустая строка — подписи вида достаточно.
+ * @param value величина прибавки.
+ * @returns строка разбора.
+ */
+function toArmorClassBreakdownRow(
+  id: string,
+  label: string,
+  name: string,
+  value: number,
+): ArmorClassBreakdownRow {
+  return { id, label, name, formattedValue: getFormattedBonus(value) };
+}
+
+/**
+ * Строки разбора вида прибавки: по строке на источник.
+ *
+ * @param prefix префикс ключа строки — вид прибавки.
+ * @param label подпись вида прибавки.
+ * @param sources вклады источников.
+ * @returns строки разбора.
+ */
+function toArmorClassSourceRows(
+  prefix: string,
+  label: string,
+  sources: InventoryBonusSource[],
+): ArmorClassBreakdownRow[] {
+  return sources.map((source) =>
+    toArmorClassBreakdownRow(
+      `${prefix}:${source.id}`,
+      label,
+      source.name,
+      source.value,
+    ),
+  );
+}
+
+/**
+ * Строки разбора класса доспеха между доспехом и итогом: щит, каждый
+ * предмет, черты, каждый эффект, каждая своя прибавка игрока и характеристики
+ * сверх доспеха — с названием источника, чтобы было видно, откуда взялось
+ * число. Строки с нулём не показываются.
+ *
+ * @param breakdown разбор класса доспеха.
+ * @returns строки разбора в порядке подсчёта.
+ */
+export function getArmorClassBreakdownRows(
+  breakdown: ArmorClassBreakdown,
+): ArmorClassBreakdownRow[] {
+  const shieldRows =
+    breakdown.shieldBonus > 0
+      ? [
+          toArmorClassBreakdownRow(
+            ARMOR_CLASS_ROW_PREFIXES.shield,
+            ARMOR_CLASS_LABELS.shieldTitle,
+            breakdown.shieldName ?? '',
+            breakdown.shieldBonus,
+          ),
+        ]
+      : [];
+
+  const featRows =
+    breakdown.featBonus === 0
+      ? []
+      : [
+          toArmorClassBreakdownRow(
+            ARMOR_CLASS_ROW_PREFIXES.feat,
+            ARMOR_CLASS_LABELS.featTitle,
+            '',
+            breakdown.featBonus,
+          ),
+        ];
+
+  const abilityRows = breakdown.extraAbilities.map((bonus) =>
+    toArmorClassBreakdownRow(
+      `${ARMOR_CLASS_ROW_PREFIXES.ability}:${bonus.ability}`,
+      ABILITY_LABELS[bonus.ability],
+      '',
+      bonus.modifier,
+    ),
+  );
+
+  return [
+    ...shieldRows,
+    ...toArmorClassSourceRows(
+      ARMOR_CLASS_ROW_PREFIXES.item,
+      ARMOR_CLASS_LABELS.itemTitle,
+      breakdown.itemBonuses,
+    ),
+    ...featRows,
+    ...toArmorClassSourceRows(
+      ARMOR_CLASS_ROW_PREFIXES.effect,
+      ARMOR_CLASS_LABELS.effectTitle,
+      breakdown.effectBonuses,
+    ),
+    ...toArmorClassSourceRows(
+      ARMOR_CLASS_ROW_PREFIXES.custom,
+      ARMOR_CLASS_LABELS.customBonusTitle,
+      breakdown.customBonuses,
+    ),
+    ...abilityRows,
+  ];
 }
 
 /**
@@ -6271,6 +6691,115 @@ function getMaxHitPointsBonus(character: Character): number {
 }
 
 /**
+ * Держит хиты в пределах: не ниже нуля и не выше максимума, если он известен.
+ *
+ * @param value новые хиты.
+ * @param max максимум хитов; `0` — неизвестен.
+ * @returns хиты в допустимых пределах.
+ */
+export function clampHitPoints(value: number, max: number): number {
+  return max > HIT_POINTS_MIN
+    ? clamp(value, HIT_POINTS_MIN, max)
+    : Math.max(HIT_POINTS_MIN, value);
+}
+
+/**
+ * Разбор ввода калькулятора хитов: `20` — точное значение текущих хитов,
+ * `-7` — урон, `+3` — лечение. Слагаемые складываются: `5+5` — точные
+ * хиты 10 (так получается, если дописать `+5` к текущему значению в поле),
+ * `-28-32` — урон 60. Пробелы не мешают.
+ *
+ * @param input текст из поля калькулятора.
+ * @returns число и сдвиг хитов или `null`, если ввод не подходит.
+ */
+export function parseHitPointsExpression(
+  input: string,
+): HitPointsExpression | null {
+  const trimmed = input.trim();
+  const match = HIT_POINT_INPUT_PATTERN.exec(trimmed);
+
+  if (!match) {
+    return null;
+  }
+
+  const total = sumBy(
+    Array.from(trimmed.matchAll(HIT_POINT_INPUT_TERM_PATTERN)),
+    ([, sign, digits]) => (sign === '-' ? -Number(digits) : Number(digits)),
+  );
+
+  if (!match[1]) {
+    return { amount: total, delta: null };
+  }
+
+  return { amount: Math.abs(total), delta: total };
+}
+
+/**
+ * Сдвиг хитов с учётом временных (PHB 2024): урон сначала снимает временные
+ * хиты, остаток — текущие (не ниже нуля); лечение восстанавливает только
+ * текущие (не выше максимума), временные хиты не лечатся. Общая математика
+ * листа персонажа и трекера инициативы.
+ *
+ * @param state текущие и временные хиты.
+ * @param delta сдвиг хитов (отрицательный — урон, положительный — лечение).
+ * @param max максимум хитов; `0` — неизвестен.
+ * @returns хиты после урона или лечения.
+ */
+export function applyHitPointsDelta<
+  State extends Pick<CharacterHealth, 'current' | 'temporary'>,
+>(state: State, delta: number, max: number): State {
+  if (delta >= 0) {
+    return { ...state, current: clampHitPoints(state.current + delta, max) };
+  }
+
+  const damage = -delta;
+  const absorbed = Math.min(state.temporary, damage);
+
+  return {
+    ...state,
+    current: clampHitPoints(state.current - (damage - absorbed), max),
+    temporary: state.temporary - absorbed,
+  };
+}
+
+/**
+ * Хиты после лечения заклинанием (PHB 2024). Лечение поднимает текущие хиты,
+ * но не выше максимума. Временные хиты не складываются: из новых и уже
+ * имеющихся остаётся большее — правила дают выбор, и лист берёт выгодный.
+ *
+ * @param state текущие и временные хиты.
+ * @param healKind вид лечения.
+ * @param amount выпавшее число (дробь отбрасывается, отрицательное — ноль).
+ * @param max максимум хитов; `0` — неизвестен.
+ * @returns хиты после лечения, приведённое число и то, остались ли прежние
+ * временные хиты.
+ */
+export function applySpellHealing<
+  State extends Pick<CharacterHealth, 'current' | 'temporary'>,
+>(
+  state: State,
+  healKind: EffectHealKind,
+  amount: number,
+  max: number,
+): SpellHealingOutcome<State> {
+  const healed = Math.max(0, Math.trunc(amount));
+
+  if (healKind === 'temp') {
+    return {
+      health: { ...state, temporary: Math.max(state.temporary, healed) },
+      amount: healed,
+      isTemporaryKept: healed <= state.temporary,
+    };
+  }
+
+  return {
+    health: applyHitPointsDelta(state, healed, max),
+    amount: healed,
+    isTemporaryKept: false,
+  };
+}
+
+/**
  * Доведение текущих хитов до итогового максимума после изменения листа.
  *
  * Записанный максимум двигают сами операции (уровень, черта, правка
@@ -6504,7 +7033,7 @@ export function getAbilityCheckValue(
     // Предмет может усиливать сами проверки, не трогая значение характеристики.
     getInventoryBonusTotal(
       character,
-      [{ kind: 'ability-check', key: ability }],
+      getAbilityCheckBonusTargets(ability),
       getAbilityModifier(character, ability),
     ) - getExhaustionD20Penalty(character)
   );
@@ -7708,6 +8237,21 @@ export function getSpellSlotsEmptyDescription(level: number): string {
 }
 
 /**
+ * Пояснение к уведомлению, что новые временные хиты не больше имеющихся:
+ * бросок сделан, но по правилам временные хиты не складываются.
+ *
+ * @param rolled выпавшие временные хиты.
+ * @param current временные хиты, которые уже были у персонажа.
+ * @returns описание для тоста.
+ */
+export function getTemporaryHitPointsKeptDescription(
+  rolled: number,
+  current: number,
+): string {
+  return `Выпало ${rolled}, а у персонажа уже ${current}: временные хиты не складываются, остаётся большее.`;
+}
+
+/**
  * Круги, которые список заклинаний уже показывает: круги самих заклинаний и
  * круги с ячейками. Ячейки идут отдельно — их тратят и на повышение круга уже
  * известного заклинания, поэтому круг с ячейками виден и без своих заклинаний.
@@ -7962,11 +8506,14 @@ export function getKnownSpellNames(character: Character): string[] {
  * @returns заклинания вне книги с пометкой «от класса».
  */
 function collectGrantedSpells(character: Character): GrantedSpellEntry[] {
-  // Наибольший круг, который персонаж способен наложить: им ограничена выдача
-  // «весь список класса, не выше доступного круга». Ноль, а не «ничего»: заговор
-  // ячейки не тратит, и персонажу без заклинательства он всё равно доступен —
-  // так же считает и система VTTG (`getMaxSpellSlotLevel`)
-  const maxSpellLevel = Math.max(...getAvailableSpellLevels(character), 0);
+  // Старший круг ячеек, которые у персонажа реально есть, — общих и договора
+  // колдуна. Им ограничены заклинания «по ячейкам»: «весь список класса, не выше
+  // доступного круга» и заклинания черт «Адепт школы». Круг, который класс даёт
+  // ВЫУЧИТЬ, здесь не годится: у жреца 3 / волшебника 3 общие ячейки доходят до
+  // третьего круга, а выучить каждый класс даёт только второй. Ноль, а не
+  // «ничего»: заговор ячейки не тратит и доступен всегда — так же считает и
+  // система VTTG (`getMaxSpellSlotLevel`)
+  const maxSpellLevel = getMaxSpellSlotLevel(character);
 
   const granted: GrantedSpellEntry[] = [
     ...(character.species?.innateSpells ?? [])
@@ -7984,6 +8531,17 @@ function collectGrantedSpells(character: Character): GrantedSpellEntry[] {
     spell: { ...spell, prepared: isInnateSpellPrepared(spell) },
     fromClass,
   }));
+}
+
+/**
+ * Старший круг ячеек, которые у персонажа есть: общая таблица (у мультикласса —
+ * мультиклассовая) вместе с ячейками договора колдуна.
+ *
+ * @param character персонаж.
+ * @returns старший круг ячеек; 0 — ячеек нет.
+ */
+function getMaxSpellSlotLevel(character: Character): number {
+  return maxBy(getSpellSlotRows(character), (row) => row.level)?.level ?? 0;
 }
 
 /**
@@ -8028,7 +8586,7 @@ function uniqGrantedSpells<T extends GrantedSpellEntry>(entries: T[]): T[] {
  *
  * @param character персонаж.
  * @param entry заклинание записи с её идентификатором.
- * @param maxSpellLevel старший круг, который персонаж вправе наложить.
+ * @param maxSpellLevel старший круг ячеек персонажа (общих и договора).
  * @returns `true` — заклинание уже доступно.
  */
 function isFeatureSpellOpen(
@@ -8051,9 +8609,10 @@ function isFeatureSpellOpen(
   const isLevelReached =
     !requiredLevel || requiredLevel <= (ownerClass?.level ?? character.level);
 
-  // Список класса «не выше доступного круга» приезжает целиком: круг растёт
-  // вместе с персонажем, и снимок числом замёрз бы на том уровне, на котором
-  // заклинания легли на лист
+  // Список класса «не выше доступного круга» и заклинания черты «по ячейкам»
+  // («Адепт школы») приезжают целиком: круг растёт вместе с персонажем, и
+  // снимок числом замёрз бы на том уровне, на котором заклинания легли на лист.
+  // Умение класса меряет круг своим классом, остальные — ячейками персонажа
   const isCircleReached =
     !limitedBySlots
     || level
@@ -8380,6 +8939,155 @@ const SPELL_DAMAGE_EXPRESSION_PATTERN = new RegExp(
   `^\\d+(?:${DICE_NOTATION_LETTER}\\d+)?(?:[+-]\\d+(?:${DICE_NOTATION_LETTER}\\d+)?)*$`,
 );
 
+/**
+ * Усиление заклинания из справочника в нотации дайс-роллера: обозначение кости
+ * приводится к русскому, пробелы убираются. Справочник пишет его и костями
+ * («2к8»), и числом («5» временных хитов).
+ *
+ * @param notation поле `scaling.additionalDice` справочника.
+ * @returns нотация прибавки за круг; null — пусто либо не формула броска.
+ */
+export function normalizeSpellUpcastNotation(
+  notation: string | null,
+): string | null {
+  if (!notation) {
+    return null;
+  }
+
+  const normalized = notation
+    .replace(SPELL_FORMULA_SPACE_PATTERN, '')
+    .replace(SPELL_FORMULA_DICE_LETTER_PATTERN, `$1${DICE_NOTATION_LETTER}$2`);
+
+  return SPELL_DAMAGE_EXPRESSION_PATTERN.test(normalized) ? normalized : null;
+}
+
+/**
+ * Прибавка к броску от ячейки выше круга заклинания: прибавка за круг
+ * умножается на число кругов сверху — «Лечение ран» ячейкой 3 круга получает
+ * 2к8 дважды.
+ *
+ * @param upcastNotation прибавка за круг («2к8», «5»); null — усиления нет.
+ * @param steps на сколько кругов ячейка выше круга заклинания.
+ * @returns кости и плоская прибавка; пусто — ячейка своего круга.
+ */
+export function getSpellUpcastBonus(
+  upcastNotation: string | null,
+  steps: number,
+): SpellUpcastBonus {
+  if (!upcastNotation || steps <= 0) {
+    return EMPTY_SPELL_UPCAST_BONUS;
+  }
+
+  const perLevel = parseDamageNotation(upcastNotation);
+
+  return {
+    dice: perLevel.dice.map((group) => ({
+      count: group.count * steps,
+      faces: group.faces,
+    })),
+    flatBonus: perLevel.flatBonus * steps,
+  };
+}
+
+/**
+ * Кости броска с добавленными: кость того же номинала складывается с уже
+ * имеющейся («2к8» и «2к8» — «4к8»), новый номинал встаёт в конец.
+ *
+ * @param dice кости броска.
+ * @param extraDice добавляемые кости.
+ * @returns новый список костей; исходные не меняются.
+ */
+export function addDamageDice(
+  dice: DamageDiceGroup[],
+  extraDice: DamageDiceGroup[],
+): DamageDiceGroup[] {
+  return extraDice.reduce<DamageDiceGroup[]>(
+    (mergedDice, extraGroup) => {
+      const sameFacesIndex = mergedDice.findIndex(
+        (group) => group.faces === extraGroup.faces,
+      );
+
+      if (sameFacesIndex === -1) {
+        return [...mergedDice, { ...extraGroup }];
+      }
+
+      return mergedDice.map((group, groupIndex) =>
+        groupIndex === sameFacesIndex
+          ? { count: group.count + extraGroup.count, faces: group.faces }
+          : group,
+      );
+    },
+    dice.map((group) => ({ ...group })),
+  );
+}
+
+/**
+ * Круги, ячейкой которых можно сотворить заклинание: не ниже его круга и со
+ * свободной ячейкой. Обычные ячейки и договор одного круга дают один вариант —
+ * какую из них тратить, решает трата ячейки.
+ *
+ * @param slotRows ячейки листа по кругам.
+ * @param spellLevel круг заклинания.
+ * @returns круги по возрастанию без повторов; пусто — свободных ячеек нет.
+ */
+export function getSpellUpcastSlotLevels(
+  slotRows: SpellSlotRow[],
+  spellLevel: number,
+): number[] {
+  const levels = slotRows
+    .filter((row) => row.level >= spellLevel && row.used < row.max)
+    .map((row) => row.level);
+
+  return uniq(levels).sort((left, right) => left - right);
+}
+
+/**
+ * Подпись прибавки от высокой ячейки под формулой окна броска.
+ *
+ * @param slotLevel круг выбранной ячейки.
+ * @param bonus прибавка от ячейки.
+ * @returns подпись («ячейка 3 круга +4к8»); '' — прибавки нет.
+ */
+export function getSpellUpcastHint(
+  slotLevel: number,
+  bonus: SpellUpcastBonus,
+): string {
+  const notation = getDamageFormula(bonus.dice, bonus.flatBonus);
+
+  if (!notation) {
+    return '';
+  }
+
+  return `${getSpellSlotLevelLabel(slotLevel).toLowerCase()} +${notation}`;
+}
+
+/**
+ * Название ячейки круга в выборе окна броска.
+ *
+ * @param slotLevel круг ячейки.
+ * @returns подпись («Ячейка 3 круга»).
+ */
+export function getSpellSlotLevelLabel(slotLevel: number): string {
+  return `${SPELL_SLOT_LEVEL_LABELS.prefix} ${slotLevel} ${SPELL_SLOT_LEVEL_LABELS.suffix}`;
+}
+
+/**
+ * Подсказка под выбором ячейки: сколько даёт каждый круг сверху.
+ *
+ * @param upcastNotation прибавка за круг («2к8»); null — усиления нет.
+ * @param spellLevel круг заклинания.
+ * @returns подсказка («+2к8 за каждый круг выше 1») либо пояснение, что
+ * усиления костями нет.
+ */
+export function getSpellUpcastHelp(
+  upcastNotation: string | null,
+  spellLevel: number,
+): string {
+  return upcastNotation
+    ? `+${upcastNotation} ${SHEET_DAMAGE_MODAL_LABELS.upcastPerLevel} ${spellLevel}`
+    : SHEET_DAMAGE_MODAL_LABELS.noUpcastHelp;
+}
+
 /** Разобранные теги одной формулы урона. */
 interface SpellDamageTags {
   /** Названия типов урона в порядке появления; пусто — тип не распознан. */
@@ -8390,6 +9098,9 @@ interface SpellDamageTags {
 
   /** Формула помечена тегом типа урона (а не лечения). */
   hasDamageType: boolean;
+
+  /** Вид лечения формулы (`@heal`, `@heal.temp`); null — формула не лечит. */
+  healKind: EffectHealKind | null;
 
   /** Название условия применения формулы; '' — условия нет. */
   conditionLabel: string;
@@ -8449,9 +9160,11 @@ function getSpellDamageTypeChoiceLabel(token: string): string {
 }
 
 /**
- * Разбор тегов одной формулы справочника. Незнакомый тег (лечение, чужой
- * модификатор) делает формулу непригодной: подставить его нечем, а выкинуть —
- * значит соврать в броске.
+ * Разбор тегов одной формулы справочника. Формула годится, если в ней есть тип
+ * урона либо лечение; лечение важнее типа урона — так часть читает и VTTG
+ * (`damagePartIsHealing`). Незнакомый тег (чужой модификатор, `@heal.spell`)
+ * делает формулу непригодной: подставить его нечем, а выкинуть — значит
+ * соврать в броске.
  *
  * @param formula формула урона из справочника.
  * @returns разобранные теги; null — встретился неподдерживаемый тег.
@@ -8461,6 +9174,7 @@ function parseSpellDamageTags(formula: string): SpellDamageTags | null {
     typeLabels: [],
     typeChoiceLabels: [],
     hasDamageType: false,
+    healKind: null,
     conditionLabel: '',
     abilityModifierCount: 0,
   };
@@ -8510,10 +9224,21 @@ function parseSpellDamageTags(formula: string): SpellDamageTags | null {
       continue;
     }
 
+    // Правило тега лечения общее с эффектами и VTTG: `@heal`, `@heal.temp`,
+    // а `@heal.spell` лечением не считается
+    const healKind = detectFormulaHealKind(match[0]);
+
+    if (healKind) {
+      // Вид лечения задаёт первый тег — как и в описании эффекта
+      tags.healKind ??= healKind;
+
+      continue;
+    }
+
     return null;
   }
 
-  return tags.hasDamageType ? tags : null;
+  return tags.hasDamageType || tags.healKind ? tags : null;
 }
 
 /**
@@ -8553,33 +9278,57 @@ function getSpellDamageExpression(
   return SPELL_DAMAGE_EXPRESSION_PATTERN.test(expression) ? expression : '';
 }
 
+/** Формула урона справочника вместе с её адресатом. */
+interface SpellTargetedFormula {
+  /** Формула справочника (`2к4@heal.temp+4`). */
+  formula: string;
+
+  /** Формула адресована самому заклинателю. */
+  isSelfTargeted: boolean;
+}
+
 /**
  * Формулы урона заклинания на уровне персонажа: у заговора набор формул с
  * порогового уровня заменяется целиком (5, 11 и 17 в правилах), поэтому берётся
- * наибольший подходящий тир, а не базовые формулы.
+ * наибольший подходящий тир, а не базовые формулы. Адресат базовой формулы —
+ * её собственный, у тира своего адресата нет, и решает цель заклинания.
  *
  * @param damage урон заклинания из справочника.
  * @param characterLevel общий уровень персонажа.
- * @returns формулы урона, действующие на этом уровне.
+ * @returns формулы урона с адресатами, действующие на этом уровне.
  */
 function getSpellDamageFormulasByLevel(
   damage: SpellDamageFormulas,
   characterLevel: number,
-): string[] {
+): SpellTargetedFormula[] {
   // Тиры отсортированы по возрастанию уровня: последний подходящий и есть
   // действующий.
   const tier = damage.cantripTiers.findLast(
     (cantripTier) => cantripTier.level <= characterLevel,
   );
 
-  return tier?.formulas ?? damage.base;
+  if (tier) {
+    return tier.formulas.map((formula) => ({
+      formula,
+      isSelfTargeted: damage.isSelfTargeted,
+    }));
+  }
+
+  return damage.base.map((formula, formulaIndex) => ({
+    formula,
+    // Разбор ответа держит адресатов той же длины, что формулы; запасной
+    // адресат — для урона, собранного в обход разбора
+    isSelfTargeted:
+      damage.baseSelfTargets[formulaIndex] ?? damage.isSelfTargeted,
+  }));
 }
 
 /**
  * Броски урона заклинания из формул справочника. Одна запись справочника может
  * описывать несколько взаимоисключающих бросков (кость зависит от состояния
- * цели) — каждый становится отдельной плиткой. Лечение и формулы с
- * неподдерживаемыми тегами пропускаются: плитка урона о них не говорит.
+ * цели) — каждый становится отдельной плиткой. Лечение (`@heal`, `@heal.temp`)
+ * тоже становится плиткой — со своим видом лечения и адресатом; формулы с
+ * неподдерживаемыми тегами пропускаются: бросок по ним врал бы.
  *
  * @param spellDamage урон заклинания из справочника (с тирами заговора).
  * @param spellAbilityModifier модификатор заклинательной характеристики.
@@ -8591,11 +9340,20 @@ export function getSpellDamage(
   spellAbilityModifier: number,
   characterLevel: number,
 ): SpellDamage[] {
+  // Заговор с тирами растёт от уровня персонажа, а не от ячейки
+  const upcastNotation = spellDamage.cantripTiers.some(
+    (tier) => tier.level <= characterLevel,
+  )
+    ? null
+    : spellDamage.upcastNotation;
+
   return getSpellDamageFormulasByLevel(spellDamage, characterLevel)
-    .flatMap((damageFormula) =>
-      damageFormula.split(SPELL_DAMAGE_VARIANT_SEPARATOR),
+    .flatMap(({ formula: damageFormula, isSelfTargeted }) =>
+      damageFormula
+        .split(SPELL_DAMAGE_VARIANT_SEPARATOR)
+        .map((formula) => ({ formula, isSelfTargeted })),
     )
-    .map((formula) => {
+    .map(({ formula, isSelfTargeted }) => {
       const tags = parseSpellDamageTags(formula);
 
       if (!tags) {
@@ -8617,9 +9375,15 @@ export function getSpellDamage(
         formula: expression,
         diceNotation,
         abilityModifierCount: tags.abilityModifierCount,
-        typeLabel: tags.typeLabels.join(SPELL_DAMAGE_TYPE_SEPARATOR),
-        typeChoiceLabels: tags.typeChoiceLabels,
+        // У лечения подпись — вид лечения: тип урона ему ни к чему
+        typeLabel: tags.healKind
+          ? SPELL_HEAL_STAT_LABELS[tags.healKind]
+          : tags.typeLabels.join(SPELL_DAMAGE_TYPE_SEPARATOR),
+        typeChoiceLabels: tags.healKind ? [] : tags.typeChoiceLabels,
         conditionLabel: tags.conditionLabel,
+        healKind: tags.healKind,
+        isSelfTargeted,
+        upcastNotation,
       };
     })
     .filter((damage): damage is SpellDamage => damage !== null);
@@ -8717,9 +9481,16 @@ export function getClassSpellcastingAbility(
 
   // Заданная игроком характеристика класса перекрывает карту по названию: у
   // своего класса названия в карте нет вовсе.
+  // Воин и плут колдуют только с подклассом: характеристику по названию класса
+  // у них не найти, её задаёт подкласс (мистический рыцарь и ловкач).
   return (
     characterClass.spellcastingAbility
     ?? CLASS_SPELLCASTING_ABILITIES[normalizeCatalogName(characterClass.name)]
+    ?? (characterClass.subclassName
+      ? SUBCLASS_SPELLCASTING_ABILITIES[
+          normalizeCatalogName(characterClass.subclassName)
+        ]
+      : undefined)
     ?? null
   );
 }
@@ -9583,46 +10354,353 @@ export function settleBookCantripsPrepared(character: Character): Character {
 }
 
 /**
- * Сложность спасброска от заклинаний с прибавками снаряжения: жезл боевого мага
- * и прочая магия работают, пока предмет надет (и настроен, если он этого
- * требует). Предмет один на персонажа, поэтому его прибавка идёт каждому классу.
+ * Разбор одного числа заклинательства: основа (своё число либо расчёт по
+ * правилам), свои бонусы, прибавки снаряжения и эффектов, штраф.
  *
  * @param character персонаж.
- * @param proficiencyBonus бонус мастерства персонажа.
- * @param abilityModifier модификатор заклинательной характеристики.
- * @returns сложность спасброска от заклинаний.
+ * @param ruleValue число по правилам.
+ * @param settings настройка числа; нет — считается по правилам.
+ * @param target цель прибавок снаряжения и эффектов.
+ * @param penalty штраф, снимаемый с итога (истощение у атаки).
+ * @returns разбор числа.
  */
-export function getSpellSaveDc(
+function getSpellcastingValueBreakdown(
   character: Character,
-  proficiencyBonus: number,
-  abilityModifier: number,
-): number {
-  return getInventoryBonusTotal(
+  ruleValue: number,
+  settings: CharacterSpellcastingValueSettings | undefined,
+  target: InventoryBonusTarget,
+  penalty: number,
+): SpellcastingValueBreakdown {
+  const customBase = settings?.base ?? null;
+
+  // Очищенное поле ввода отдаёт NaN: черновик окна считается этой же
+  // функцией, и без подстраховки NaN расползся бы по всему предпросмотру.
+  const isCustomBase = customBase !== null && Number.isFinite(customBase);
+  const base = isCustomBase ? customBase : ruleValue;
+
+  const customBonus = getCustomBonusesValue(character, settings?.bonuses ?? []);
+
+  // Снаряжение и эффекты (жезл боевого мага) ложатся поверх настройки: свой
+  // расчёт меняет только то, что лист выводит сам.
+  const beforeEffects = base + customBonus;
+
+  const withEffects = getInventoryBonusTotal(
     character,
-    [{ kind: 'spell-save-dc' }],
-    SPELL_SAVE_DC_BASE + proficiencyBonus + abilityModifier,
+    [target],
+    beforeEffects,
+  );
+
+  return {
+    ruleValue,
+    base,
+    isCustomBase,
+    customBonus,
+    effectBonus: withEffects - beforeEffects,
+    penalty,
+    value: withEffects - penalty,
+  };
+}
+
+/**
+ * Сложность спасброска и бонус атаки заклинанием одного заклинательства —
+ * единственная точка подсчёта: по ней сходятся плитка вкладки, окно настройки,
+ * бросок атаки и PDF.
+ *
+ * По правилам: Сл = 8 + бонус мастерства + модификатор характеристики, атака —
+ * то же без восьмёрки. Настройка класса заменяет основу своим числом и
+ * добавляет свои бонусы; снаряжение и эффекты прибавляются сверху. Истощение
+ * снимается только с атаки: Сл спасброска — не бросок к20.
+ *
+ * @param character персонаж.
+ * @param ability заклинательная характеристика; null — не определена, её
+ * модификатор в расчёт не идёт.
+ * @param settings настройка заклинательства класса; нет — всё по правилам.
+ * @returns оба числа с разбором.
+ */
+export function getSpellcastingValues(
+  character: Character,
+  ability: AbilityKey | null,
+  settings?: CharacterSpellcastingSettings,
+): SpellcastingValues {
+  const proficiencyBonus = getCharacterProficiencyBonus(character);
+
+  const abilityModifier = ability ? getAbilityModifier(character, ability) : 0;
+
+  const attackRuleValue = proficiencyBonus + abilityModifier;
+
+  return {
+    saveDc: getSpellcastingValueBreakdown(
+      character,
+      SPELL_SAVE_DC_BASE + attackRuleValue,
+      settings?.saveDc,
+      { kind: 'spell-save-dc' },
+      0,
+    ),
+    attack: getSpellcastingValueBreakdown(
+      character,
+      attackRuleValue,
+      settings?.attack,
+      { kind: 'spell-attack' },
+      getExhaustionD20Penalty(character),
+    ),
+  };
+}
+
+/**
+ * Настройка одного числа отошла от правил: своё число либо свои бонусы.
+ *
+ * @param settings настройка числа (может отсутствовать).
+ * @returns true — число считается не только по правилам.
+ */
+export function isChangedSpellcastingValueSettings(
+  settings: CharacterSpellcastingValueSettings | undefined,
+): boolean {
+  return Boolean(
+    settings && (settings.base !== null || settings.bonuses.length > 0),
   );
 }
 
 /**
- * Бонус атаки заклинанием с прибавками снаряжения — без штрафа истощения: его
- * снимает уже сам бросок.
+ * Приведение настройки одного числа к записи листа: основа — целое в пределах
+ * поля, бонусы чистятся так же, как у навыков и спасбросков.
+ *
+ * @param settings настройка из черновика окна.
+ * @param min наименьшая допустимая основа.
+ * @param max наибольшая допустимая основа.
+ * @returns настройка для записи в лист.
+ */
+function toStoredSpellcastingValueSettings(
+  settings: CharacterSpellcastingValueSettings,
+  min: number,
+  max: number,
+): CharacterSpellcastingValueSettings {
+  // Очищенное поле своего числа — это «по правилам», а не ноль: так же его
+  // показывает предпросмотр окна (`getSpellcastingValueBreakdown`).
+  const base =
+    settings.base !== null && Number.isFinite(settings.base)
+      ? settings.base
+      : null;
+
+  return {
+    base: toStoredCustomBase(base, min, max),
+    bonuses: toStoredCustomBonuses(settings.bonuses),
+  };
+}
+
+/**
+ * Приведение настройки заклинательства к записи листа. Настройка, целиком
+ * совпадающая с правилами, не хранится вовсе: документ листа не обрастает
+ * пустыми записями, а старые и новые листы читаются одинаково.
+ *
+ * @param settings настройка из черновика окна.
+ * @returns настройка для записи; undefined — всё по правилам.
+ */
+export function toStoredSpellcastingSettings(
+  settings: CharacterSpellcastingSettings,
+): CharacterSpellcastingSettings | undefined {
+  const stored: CharacterSpellcastingSettings = {
+    saveDc: toStoredSpellcastingValueSettings(
+      settings.saveDc,
+      SPELL_SAVE_DC_CUSTOM_MIN,
+      SPELL_SAVE_DC_CUSTOM_MAX,
+    ),
+    attack: toStoredSpellcastingValueSettings(
+      settings.attack,
+      SPELL_ATTACK_CUSTOM_MIN,
+      SPELL_ATTACK_CUSTOM_MAX,
+    ),
+  };
+
+  return isChangedSpellcastingValueSettings(stored.saveDc)
+    || isChangedSpellcastingValueSettings(stored.attack)
+    ? stored
+    : undefined;
+}
+
+/**
+ * Черновик окна для одного числа заклинательства по записи класса. Своё число
+ * подставляется из расчёта по правилам: его чаще правят на пару единиц, чем
+ * набирают с нуля. Бонусы копируются — иначе правки уходили бы в лист мимо
+ * «Применить».
+ *
+ * @param settings настройка числа из записи класса.
+ * @param ruleValue число по правилам.
+ * @returns черновик числа.
+ */
+export function toSpellcastingValueDraft(
+  settings: CharacterSpellcastingValueSettings | undefined,
+  ruleValue: number,
+): SpellcastingValueDraft {
+  const base = settings?.base ?? null;
+
+  return {
+    isCustomBase: base !== null,
+    base: base ?? ruleValue,
+    bonuses: (settings?.bonuses ?? []).map((bonus) => ({ ...bonus })),
+  };
+}
+
+/**
+ * Настройка одного числа из черновика окна: в том же виде, в каком она ляжет
+ * в лист (до чистки `toStoredSpellcastingSettings`).
+ *
+ * @param draft черновик числа.
+ * @returns настройка числа.
+ */
+export function toSpellcastingValueSettings(
+  draft: SpellcastingValueDraft,
+): CharacterSpellcastingValueSettings {
+  return {
+    base: draft.isCustomBase ? draft.base : null,
+    bonuses: draft.bonuses,
+  };
+}
+
+/**
+ * Подпись расчёта по правилам под галкой своей основы.
+ *
+ * @param breakdown разбор числа.
+ * @param isSigned число — бонус к броску, и знак у него виден всегда.
+ * @returns подпись вида «По правилам: 13».
+ */
+export function getSpellcastingRuleHint(
+  breakdown: SpellcastingValueBreakdown,
+  isSigned: boolean,
+): string {
+  const ruleValue = isSigned
+    ? getFormattedBonus(breakdown.ruleValue)
+    : String(breakdown.ruleValue);
+
+  return `${SHEET_SPELLCASTING_MODAL_LABELS.ruleValuePrefix}${ruleValue}`;
+}
+
+/**
+ * Делает ли заклинание бросок атаки — по его воздействию из справочника.
+ * Правило то же, что у выгрузки в VTTG (`VttgSpellMapper.deliveryType`) и у
+ * самого VTTG (`getSpellAttackType`):
+ *
+ * - автопопадание и лечение бросок попадания не делают;
+ * - спасбросок без урона — тоже: исход решает цель;
+ * - заданный способ применения решает сам (рукопашная или дальнобойная атака);
+ * - без способа решает тип атаки воздействия.
+ *
+ * @param effect поля воздействия, от которых зависит бросок атаки.
+ * @returns true — заклинание атакует.
+ */
+export function isSpellAttackEffect(effect: SpellAttackEffectFields): boolean {
+  if (effect.autoHit) {
+    return false;
+  }
+
+  const [firstFormula] = effect.damageFormulas;
+
+  if (firstFormula && detectFormulaHealKind(firstFormula)) {
+    return false;
+  }
+
+  if (effect.savingThrows.length > 0 && !effect.damageFormulas.length) {
+    return false;
+  }
+
+  if (
+    effect.deliveryType
+    && SPELL_DELIVERY_TYPES.includes(effect.deliveryType)
+  ) {
+    return SPELL_ATTACK_ROLL_DELIVERY_TYPES.includes(effect.deliveryType);
+  }
+
+  return Boolean(
+    effect.attackType && SPELL_ATTACK_TYPES.includes(effect.attackType),
+  );
+}
+
+/**
+ * Бросок атаки заклинанием для строки вкладки: бонус берётся у того
+ * заклинательства, от которого заклинание считается. Своя характеристика
+ * заклинания (черта, вид) ищется среди строк заклинательства, а без такой
+ * строки число считается по правилам от неё; остальные заклинания идут от
+ * первой строки — так же, как их урон.
  *
  * @param character персонаж.
- * @param proficiencyBonus бонус мастерства персонажа.
- * @param abilityModifier модификатор заклинательной характеристики.
- * @returns бонус атаки заклинанием.
+ * @param rows строки заклинательства листа.
+ * @param spell заклинание.
+ * @returns бросок атаки; null — заклинательной характеристики нет, и бросить
+ * атаку не от чего.
  */
-export function getSpellAttackBonus(
+export function getSpellAttackRoll(
   character: Character,
-  proficiencyBonus: number,
-  abilityModifier: number,
-): number {
-  return getInventoryBonusTotal(
-    character,
-    [{ kind: 'spell-attack' }],
-    proficiencyBonus + abilityModifier,
+  rows: SpellcastingClassRow[],
+  spell: CharacterSpell,
+): SpellAttackRoll | null {
+  const title = `${SPELLCASTING_STAT_LABELS.attack.short}: ${spell.name}`;
+
+  const ownAbility = spell.spellcastingAbility;
+
+  if (ownAbility) {
+    const ownRow = rows.find((row) => row.ability === ownAbility);
+
+    return {
+      title,
+      ability: ownAbility,
+      modifier:
+        ownRow?.attackBonus
+        ?? getSpellcastingValues(character, ownAbility).attack.value,
+    };
+  }
+
+  const primaryRow = rows.find((row) => row.ability !== null);
+
+  return primaryRow?.ability
+    ? { title, ability: primaryRow.ability, modifier: primaryRow.attackBonus }
+    : null;
+}
+
+/**
+ * Кнопка «Сотворить» строки заклинания: что сделает нажатие и всё, что для
+ * этого нужно. Атакующее заклинание сперва катит атаку, урон — следом, и уже
+ * окно урона тратит ячейку, как плитка урона. Лечащее заклинание открывает то
+ * же окно с броском лечения. Без урона ячейка тратится сразу.
+ * Заговору без атаки и урона сотворение ничего не даёт — кнопки нет.
+ *
+ * @param spell заклинание вкладки.
+ * @param attack бросок атаки; null — заклинание не атакует.
+ * @param damage бросок урона или лечения (первая плитка строки); null — их нет.
+ * @returns кнопка сотворения; null — делать по нажатию нечего.
+ */
+export function getSpellCastAction(
+  spell: CharacterSpell,
+  attack: SpellAttackRoll | null,
+  damage: SpellDamageRoll | null,
+): SpellCastAction | null {
+  const isCantrip = spell.level === CANTRIP_SPELL_LEVEL;
+
+  if (!attack && !damage && isCantrip) {
+    return null;
+  }
+
+  const steps: string[] = [];
+
+  if (attack) {
+    steps.push(
+      damage ? SPELL_CAST_LABELS.attackAndDamage : SPELL_CAST_LABELS.attack,
+    );
+  } else if (damage?.healing) {
+    steps.push(SPELL_CAST_LABELS[damage.healing.kind]);
+  } else if (damage) {
+    steps.push(SPELL_CAST_LABELS.damage);
+  }
+
+  steps.push(
+    isCantrip
+      ? SPELL_CAST_LABELS.cantrip
+      : `${SPELL_CAST_LABELS.slotPrefix}${spell.level}${SPELL_CAST_LABELS.slotSuffix}`,
   );
+
+  return {
+    request: { level: spell.level, attack, damage },
+    tooltip: `${SPELL_CAST_LABELS.label}: ${steps.join(SPELLCASTING_LABEL_SEPARATOR)}`,
+    ariaLabel: `${SPELL_CAST_LABELS.label}: ${spell.name}`,
+  };
 }
 
 /**
@@ -9641,10 +10719,6 @@ export function getSpellcastingRows(
 ): SpellcastingClassRow[] {
   const classes = getCharacterClasses(character);
 
-  const proficiencyBonus = getCharacterProficiencyBonus(character);
-
-  const d20Penalty = getExhaustionD20Penalty(character);
-
   return classes
     .filter(
       (characterClass) =>
@@ -9653,9 +10727,11 @@ export function getSpellcastingRows(
     .map((characterClass) => {
       const ability = getClassSpellcastingAbility(characterClass);
 
-      const abilityModifier = ability
-        ? getAbilityModifier(character, ability)
-        : 0;
+      const values = getSpellcastingValues(
+        character,
+        ability,
+        characterClass.spellcastingSettings,
+      );
 
       return {
         classUrl: characterClass.url,
@@ -9663,13 +10739,9 @@ export function getSpellcastingRows(
         ability,
         auto: characterClass.spellcastingAbility === null,
         editable: true,
-        abilityModifier,
-        saveDc: getSpellSaveDc(character, proficiencyBonus, abilityModifier),
-        // Сложность спасброска — не бросок к20, истощение её не трогает, а вот
-        // атака заклинанием — бросок.
-        attackBonus:
-          getSpellAttackBonus(character, proficiencyBonus, abilityModifier)
-          - d20Penalty,
+        abilityModifier: ability ? getAbilityModifier(character, ability) : 0,
+        saveDc: values.saveDc.value,
+        attackBonus: values.attack.value,
       };
     });
 }
@@ -9693,10 +10765,6 @@ function getFeatureSpellcastingRows(
   character: Character,
   classAbilities: Set<AbilityKey>,
 ): SpellcastingClassRow[] {
-  const proficiencyBonus = getCharacterProficiencyBonus(character);
-
-  const d20Penalty = getExhaustionD20Penalty(character);
-
   const taken = new Set(classAbilities);
 
   const rows: SpellcastingClassRow[] = [];
@@ -9712,7 +10780,8 @@ function getFeatureSpellcastingRows(
 
     taken.add(ability);
 
-    const abilityModifier = getAbilityModifier(character, ability);
+    // Черта настройки не знает: её числа всегда по правилам
+    const values = getSpellcastingValues(character, ability);
 
     rows.push({
       classUrl: feature.id,
@@ -9720,11 +10789,9 @@ function getFeatureSpellcastingRows(
       ability,
       auto: false,
       editable: false,
-      abilityModifier,
-      saveDc: getSpellSaveDc(character, proficiencyBonus, abilityModifier),
-      attackBonus:
-        getSpellAttackBonus(character, proficiencyBonus, abilityModifier)
-        - d20Penalty,
+      abilityModifier: getAbilityModifier(character, ability),
+      saveDc: values.saveDc.value,
+      attackBonus: values.attack.value,
     });
   }
 
@@ -9768,19 +10835,17 @@ export function getSpellcastingBreakdown(
 
   const [primaryRow] = rows;
 
+  // Строк нет — заклинательной характеристики у персонажа тоже: её
+  // модификатор в подсчёте нулевой.
+  const fallbackValues = getSpellcastingValues(character, null);
+
   return {
     ability: primaryRow?.ability ?? null,
     auto: primaryRow?.auto ?? true,
     abilityModifier: primaryRow?.abilityModifier ?? 0,
     proficiencyBonus,
-    // Строк нет — заклинательной характеристики у персонажа тоже: её
-    // модификатор в подсчёте нулевой.
-    saveDc:
-      primaryRow?.saveDc ?? getSpellSaveDc(character, proficiencyBonus, 0),
-    attackBonus:
-      primaryRow?.attackBonus
-      ?? getSpellAttackBonus(character, proficiencyBonus, 0)
-        - getExhaustionD20Penalty(character),
+    saveDc: primaryRow?.saveDc ?? fallbackValues.saveDc.value,
+    attackBonus: primaryRow?.attackBonus ?? fallbackValues.attack.value,
     rows,
     prepared: getPreparedSpellsBreakdown(character, 'spells'),
     preparedCantrips: getPreparedSpellsBreakdown(character, 'cantrips'),
@@ -12809,9 +13874,101 @@ export function buildLevelClassFeatures(
     // выбирает ещё два — без пересборки ответу этого уровня некуда лечь.
     // Мастер повышения уровня показывает такое умение по тому же правилу
     // ({@link getLevelFeatureRows}).
+    // Так же — на уровне, где игрок заменил вариант: строка умения и записи
+    // вариантов собираются из итогового набора, и без пересборки замена на
+    // листе не появилась бы
     (summary) =>
-      summary.level === level || hasFeatureChoiceAtLevel(summary, level),
+      summary.level === level
+      || hasFeatureChoiceAtLevel(summary, level)
+      || hasOptionReplacementAtLevel(summary, level, answers?.answers ?? {}),
   );
+}
+
+/**
+ * Разрешает ли правило списка замену варианта на этом уровне класса.
+ *
+ * @param choice выбор списка вариантов.
+ * @param level уровень класса, который берут сейчас.
+ * @returns `true` — на этом уровне вариант можно заменить.
+ */
+function allowsOptionReplacementAt(
+  choice: ClassChoice,
+  level: number,
+): boolean {
+  const rule = choice.optionReplacement;
+
+  return Boolean(rule && (rule.everyLevel || rule.levels.includes(level)));
+}
+
+/**
+ * Заменил ли игрок вариант умения на этом уровне: ответ замены есть, и в нём
+ * названы оба варианта.
+ *
+ * @param summary умение класса или подкласса.
+ * @param level уровень класса, который берут сейчас.
+ * @param answers ответы игрока по идентификаторам выборов.
+ * @returns `true` — на этом уровне вариант заменён.
+ */
+function hasOptionReplacementAtLevel(
+  summary: ClassFeatureSummary,
+  level: number,
+  answers: Record<string, string[]>,
+): boolean {
+  return getOptionPoolChoices(summary.choices).some((pool) => {
+    const [removed, taken] =
+      answers[getOptionReplacementId(pool.poolKey, level)] ?? [];
+
+    return allowsOptionReplacementAt(pool, level) && Boolean(removed && taken);
+  });
+}
+
+/**
+ * Замена варианта умения на уровне мастера повышения: что можно убрать —
+ * варианты, взятые до этого уровня итоговым набором, — и из чего брать взамен:
+ * пул ступени этого уровня, без взятого и без убранного.
+ *
+ * @param summary умение класса или подкласса.
+ * @param level уровень класса, который берут сейчас.
+ * @param answers ответы игрока вместе с ответами прошлых уровней.
+ * @returns замена уровня; null — правило её не разрешает или убирать нечего.
+ */
+function getLevelOptionReplacement(
+  summary: ClassFeatureSummary,
+  level: number,
+  answers: Record<string, string[]>,
+): ClassOptionReplacement | null {
+  const pool = getOptionPoolChoices(summary.choices).find((choice) =>
+    allowsOptionReplacementAt(choice, level),
+  );
+
+  if (!pool) {
+    return null;
+  }
+
+  const id = getOptionReplacementId(pool.poolKey, level);
+
+  // Убирают взятое раньше этого уровня: новые варианты той же ступени игрок
+  // и так выбирает здесь же, а их замена ничего бы не значила
+  const removable = uniq(
+    resolveOptionPicks(pool.poolKey, answers, id)
+      .filter((pick) => (pick.level || summary.level) < level)
+      .map((pick) => pick.value),
+  );
+
+  if (!removable.length) {
+    return null;
+  }
+
+  return {
+    id,
+    removable,
+    choice: {
+      ...narrowOptionPool(pool, level),
+      id,
+      count: 1,
+      requiredLevel: level,
+    },
+  };
 }
 
 /**
@@ -12878,8 +14035,13 @@ function toCharacterFeature(
 
   // Ответы всех выборов, включая вопросы взятых вариантов: по ним умение,
   // пересобранное на следующем уровне, возвращает выбранное раньше
+  // Замены вариантов лежат рядом с ответами ступеней своим ключом: ответы
+  // ступеней они не переписывают, и итоговый набор собирается из обоих
   const choiceAnswers = answers
-    ? pickChoiceAnswers(activeChoices, answers.answers)
+    ? {
+        ...pickChoiceAnswers(activeChoices, answers.answers),
+        ...pickOptionReplacementAnswers(summary.choices, answers.answers),
+      }
     : {};
 
   // Заклинание умения считается от характеристики умения, если та задана:
@@ -12924,6 +14086,9 @@ function toCharacterFeature(
  * с кратностью («Инфузия ×2»): дважды подряд то же название читалось бы как
  * ошибка, а без кратности второй выбор пропал бы из строки вовсе.
  *
+ * Варианты берутся итоговым набором — с применёнными заменами
+ * ({@link resolveOptionPicks}).
+ *
  * @param featureChoices выборы умения.
  * @param answers ответы игрока; не заданы — строки нет.
  * @returns строка выбранных вариантов; пусто — вариантов не выбирали.
@@ -12936,10 +14101,22 @@ function getOptionChoiceText(
     return '';
   }
 
-  const values = featureChoices.flatMap((choice) =>
-    choice.kind === 'option' ? (answers.answers[choice.id] ?? []) : [],
+  // Итоговый набор — с заменами прошлых уровней: убранное воззвание из строки
+  // уходит, взятое вместо него встаёт
+  const values = getOptionPoolChoices(featureChoices).flatMap((pool) =>
+    resolveOptionPicks(pool.poolKey, answers.answers).map((pick) => pick.value),
   );
 
+  return formatOptionChoiceText(values);
+}
+
+/**
+ * Строка выбранных вариантов с кратностью повторов («Инфузия ×2»).
+ *
+ * @param values подписи выбранных вариантов, повтор — столько раз, сколько взят.
+ * @returns строка вариантов; пусто — вариантов нет.
+ */
+function formatOptionChoiceText(values: string[]): string {
   const optionCounts = new Map<string, number>();
 
   for (const value of values) {
@@ -12969,17 +14146,200 @@ export function getChosenFeatureOptionKeys(
 ): Set<string> {
   const keys = new Set<string>();
 
-  for (const choice of featureChoices) {
-    if (choice.kind !== 'option') {
-      continue;
-    }
-
-    for (const value of answers[choice.id] ?? []) {
-      keys.add(choice.optionValues?.[value] ?? value);
+  for (const pool of getOptionPoolChoices(featureChoices)) {
+    for (const pick of resolveOptionPicks(pool.poolKey, answers)) {
+      keys.add(pool.optionValues?.[pick.value] ?? pick.value);
     }
   }
 
   return keys;
+}
+
+/** Выбор списка вариантов с ключом списка: только такие и несут ответы. */
+type OptionPoolChoice = ClassChoice & { poolKey: string };
+
+/**
+ * Взятый вариант итогового набора: подпись, уровень взятия и ответ, из
+ * которого он пришёл.
+ */
+interface OptionPick {
+  /** Подпись варианта — ответ пикера. */
+  value: string;
+
+  /**
+   * Уровень класса, на котором вариант взят; 0 — ступень без уровня, она
+   * спрашивается на уровне самого умения.
+   */
+  level: number;
+
+  /** Идентификатор ответа: ступени выбора или замены. */
+  sourceId: string;
+}
+
+/**
+ * По одному выбору на список вариантов: ступени одного списка делят пул, ключ,
+ * описания и правило замены, и для итогового набора хватает любой из них.
+ *
+ * @param featureChoices выборы умения.
+ * @returns первая ступень каждого списка вариантов.
+ */
+function getOptionPoolChoices(
+  featureChoices: ClassChoice[],
+): OptionPoolChoice[] {
+  return uniqBy(
+    featureChoices.flatMap((choice) =>
+      choice.kind === 'option' && choice.poolKey
+        ? [{ ...choice, poolKey: choice.poolKey }]
+        : [],
+    ),
+    (choice) => choice.poolKey,
+  );
+}
+
+/**
+ * Идентификатор ответа замены варианта на уровне: `<список>-replace-<уровень>`.
+ * Хвост после последнего `:` — `options-replace-<уровень>` — служит ключом
+ * ответа на записи умения, как и у ступеней.
+ *
+ * @param poolKey ключ списка вариантов.
+ * @param level уровень класса, на котором заменяют.
+ * @returns идентификатор ответа замены.
+ */
+export function getOptionReplacementId(poolKey: string, level: number): string {
+  return `${poolKey}-${OPTION_REPLACEMENT_ID_SEGMENT}-${level}`;
+}
+
+/**
+ * Уровень из хвоста идентификатора: `<приставка><уровень>`.
+ *
+ * @param id идентификатор ответа.
+ * @param prefix приставка перед уровнем.
+ * @returns уровень; null — идентификатор не того вида.
+ */
+function parseOptionAnswerLevel(id: string, prefix: string): number | null {
+  if (!id.startsWith(prefix)) {
+    return null;
+  }
+
+  const rest = id.slice(prefix.length);
+
+  return /^\d+$/.test(rest) ? Number(rest) : null;
+}
+
+/**
+ * Уровень ступени выбора по идентификатору ответа: `<список>` — ступень без
+ * уровня, `<список>-<уровень>` — ступень роста. Вопросы вариантов
+ * (`<список>-<вариант>-<ключ>`) и замены ступенями не считаются.
+ *
+ * @param id идентификатор ответа.
+ * @param poolKey ключ списка вариантов.
+ * @returns уровень ступени (0 — без уровня); null — не ступень этого списка.
+ */
+function getOptionStepLevel(id: string, poolKey: string): number | null {
+  return id === poolKey ? 0 : parseOptionAnswerLevel(id, `${poolKey}-`);
+}
+
+/**
+ * Уровень замены по идентификатору ответа (`<список>-replace-<уровень>`).
+ *
+ * @param id идентификатор ответа.
+ * @param poolKey ключ списка вариантов.
+ * @returns уровень замены; null — не замена этого списка.
+ */
+function getOptionReplacementLevel(id: string, poolKey: string): number | null {
+  return parseOptionAnswerLevel(
+    id,
+    `${poolKey}-${OPTION_REPLACEMENT_ID_SEGMENT}-`,
+  );
+}
+
+/**
+ * Итоговый набор вариантов списка: ответы ступеней по порядку уровней, к
+ * которым по порядку уровней применены замены.
+ *
+ * Замена уровня убирает вариант, взятый на уровне НИЖЕ её (последнее его
+ * взятие), и добавляет взятый вместо него с уровнем замены. Ответы ступеней
+ * замена не переписывает: откат уровня снимает её, и прежний набор
+ * возвращается сам. Замена, чей убранный вариант к её уровню не взят (игрок
+ * передумал на прошлой ступени), не применяется.
+ *
+ * Работает и с полными идентификаторами ответов мастера, и с хвостами на
+ * записи умения: у вторых ключ списка — сам `options`.
+ *
+ * @param poolKey ключ списка вариантов.
+ * @param selections ответы по идентификаторам.
+ * @param exceptReplacementId замена, которую не применять: пул самой замены
+ *   собирается без неё.
+ * @returns взятые варианты итогового набора.
+ */
+function resolveOptionPicks(
+  poolKey: string,
+  selections: Record<string, string[]>,
+  exceptReplacementId?: string,
+): OptionPick[] {
+  const steps: Array<{ id: string; level: number; values: string[] }> = [];
+
+  const replacements: Array<{
+    id: string;
+    level: number;
+    removed: string;
+    taken: string;
+  }> = [];
+
+  for (const [id, values] of Object.entries(selections)) {
+    const stepLevel = getOptionStepLevel(id, poolKey);
+
+    if (stepLevel !== null) {
+      steps.push({ id, level: stepLevel, values });
+
+      continue;
+    }
+
+    const replacementLevel = getOptionReplacementLevel(id, poolKey);
+    const [removed = '', taken = ''] = values;
+
+    if (
+      replacementLevel !== null
+      && id !== exceptReplacementId
+      && removed
+      && taken
+      && removed !== taken
+    ) {
+      replacements.push({ id, level: replacementLevel, removed, taken });
+    }
+  }
+
+  const stepPicks = steps
+    .toSorted((left, right) => left.level - right.level)
+    .flatMap((step) =>
+      step.values.map((value) => ({
+        value,
+        level: step.level,
+        sourceId: step.id,
+      })),
+    );
+
+  return replacements
+    .toSorted((left, right) => left.level - right.level)
+    .reduce<OptionPick[]>((picks, replacement) => {
+      const index = picks.findLastIndex(
+        (pick) =>
+          pick.value === replacement.removed && pick.level < replacement.level,
+      );
+
+      if (index < 0) {
+        return picks;
+      }
+
+      return [
+        ...picks.toSpliced(index, 1),
+        {
+          value: replacement.taken,
+          level: replacement.level,
+          sourceId: replacement.id,
+        },
+      ];
+    }, stepPicks);
 }
 
 /**
@@ -13005,14 +14365,13 @@ function getOptionTakenLevels(
 ): Map<string, number[]> {
   const takenLevels = new Map<string, number[]>();
 
-  for (const choice of summary.choices) {
-    if (choice.kind !== 'option') {
-      continue;
-    }
+  // Итоговым набором: вариант, взятый заменой, берётся на уровне замены — там
+  // мастер и спрашивает его вопросы, а убранный вопросов больше не задаёт
+  for (const pool of getOptionPoolChoices(summary.choices)) {
+    for (const pick of resolveOptionPicks(pool.poolKey, answers)) {
+      const key = pool.optionValues?.[pick.value] ?? pick.value;
+      const level = pick.level || summary.level;
 
-    const level = choice.requiredLevel ?? summary.level;
-
-    for (const key of getChosenFeatureOptionKeys([choice], answers)) {
       takenLevels.set(key, [...(takenLevels.get(key) ?? []), level]);
     }
   }
@@ -13101,23 +14460,27 @@ function buildFeatureOptionFeatures(
     return [];
   }
 
-  // Один и тот же вариант на разных ступенях выбора даёт одну запись
-  const chosen = new Map<string, FeatureOptionEntry>();
+  // Один и тот же вариант на разных ступенях выбора даёт одну запись — с
+  // самым ранним уровнем взятия. Набор итоговый: замена уносит запись
+  // убранного варианта вместе с её дарами и заводит запись взятого
+  const chosen = new Map<
+    string,
+    { detail: FeatureOptionEntry; takenLevel: number }
+  >();
 
-  for (const choice of summary.choices) {
-    if (choice.kind !== 'option') {
-      continue;
-    }
-
-    for (const value of answers.answers[choice.id] ?? []) {
-      const detail = choice.optionDetails?.find(
-        (entry) => entry.name === value,
+  for (const pool of getOptionPoolChoices(summary.choices)) {
+    for (const pick of resolveOptionPicks(pool.poolKey, answers.answers)) {
+      const detail = pool.optionDetails?.find(
+        (entry) => entry.name === pick.value,
       );
+
+      const takenLevel = pick.level || summary.level;
+      const previous = detail ? chosen.get(detail.key) : undefined;
 
       // Вариант, которого нет в записи класса, записью не заводится: кроме
       // названия, о нём нечего сказать, а оно и так стоит строкой у умения
-      if (detail && !chosen.has(detail.key)) {
-        chosen.set(detail.key, detail);
+      if (detail && (!previous || takenLevel < previous.takenLevel)) {
+        chosen.set(detail.key, { detail, takenLevel });
       }
     }
   }
@@ -13131,7 +14494,7 @@ function buildFeatureOptionFeatures(
     summary.optionGrants.map((grants) => [grants.key, grants]),
   );
 
-  return [...chosen.values()].map((detail) => {
+  return [...chosen.values()].map(({ detail, takenLevel }) => {
     const grants = grantsByKey.get(detail.key);
 
     // Заклинание варианта считается от его характеристики, если та задана, — как
@@ -13153,9 +14516,10 @@ function buildFeatureOptionFeatures(
       description: toDescriptionNodes(detail.description),
       origin: 'class',
       originName,
-      // Уровень варианта, а не умения: снижение уровня забирает воззвание,
-      // которое стало доступно только на снимаемом уровне
-      level: detail.requiredClassLevel || summary.level,
+      // Уровень взятия варианта, а не умения: снижение уровня забирает
+      // воззвание, взятое (или взятое заменой) на снимаемом уровне, и то, что
+      // стало доступно только на нём
+      level: Math.max(detail.requiredClassLevel, takenLevel),
       choice: null,
       // Пассивные прибавки считаются один раз, при взятии варианта, — наравне с
       // бонусами надетого снаряжения; условные проверяются по самому эффекту
@@ -13197,6 +14561,38 @@ function pickChoiceAnswers(
     const key = choice.id.slice(choice.id.lastIndexOf(':') + 1);
 
     result[key] = [...values];
+  }
+
+  return result;
+}
+
+/**
+ * Ответы замен вариантов умения — снимком у самой записи, ключом-хвостом
+ * (`options-replace-<уровень>`), как и ответы ступеней. Берутся только
+ * полные замены: без одного из вариантов замена ничего не значит.
+ *
+ * @param featureChoices выборы записи.
+ * @param answers ответы игрока по id выбора.
+ * @returns ответы замен по ключу; пусто — игрок ничего не заменял.
+ */
+function pickOptionReplacementAnswers(
+  featureChoices: ClassChoice[],
+  answers: Record<string, string[]>,
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+
+  for (const pool of getOptionPoolChoices(featureChoices)) {
+    for (const [id, values] of Object.entries(answers)) {
+      const [removed, taken] = values;
+
+      if (
+        getOptionReplacementLevel(id, pool.poolKey) !== null
+        && removed
+        && taken
+      ) {
+        result[id.slice(id.lastIndexOf(':') + 1)] = [removed, taken];
+      }
+    }
   }
 
   return result;
@@ -13430,6 +14826,25 @@ export function withStoredFeatureAnswers(
         result[choice.id] = [...values];
       }
     }
+
+    // Замены вариантов выбором умения не значатся — их ключи берутся по виду:
+    // без них повторное повышение собрало бы набор без прошлых замен
+    for (const pool of getOptionPoolChoices(summary.choices)) {
+      const poolTail = pool.poolKey.slice(pool.poolKey.lastIndexOf(':') + 1);
+      const poolPrefix = pool.poolKey.slice(0, -poolTail.length);
+
+      for (const [key, values] of Object.entries(stored)) {
+        const id = `${poolPrefix}${key}`;
+
+        if (
+          getOptionReplacementLevel(key, poolTail) !== null
+          && values.length
+          && !result[id]?.length
+        ) {
+          result[id] = [...values];
+        }
+      }
+    }
   }
 
   return result;
@@ -13471,11 +14886,19 @@ export function getLevelFeatureRows(
       // книге одно — повтор описан строкой роста.
       const hasChoiceAtLevel = hasFeatureChoiceAtLevel(summary, level);
 
+      // Умение возвращается и туда, где правило разрешает заменить взятый
+      // раньше вариант: воззвание колдун меняет на любом новом уровне
+      const optionReplacement =
+        summary.isSubclass === onlySubclass
+          ? getLevelOptionReplacement(summary, level, answers)
+          : null;
+
       if (
         summary.isSubclass !== onlySubclass
         || (summary.level !== level
           && !isRepeatedImprovement
-          && !hasChoiceAtLevel)
+          && !hasChoiceAtLevel
+          && !optionReplacement)
       ) {
         continue;
       }
@@ -13534,6 +14957,9 @@ export function getLevelFeatureRows(
           ...getChosenOptionFeatUrls(summary, levelChosenOptionKeys),
         ],
         abilityImprovement: summary.abilityImprovement,
+        optionReplacement: summary.abilityImprovement
+          ? null
+          : optionReplacement,
       });
     }
   };
@@ -13605,6 +15031,7 @@ function toClassOwnChoiceRows(
       featChoices: [],
       grantedFeatUrls: [],
       abilityImprovement: false,
+      optionReplacement: null,
     },
   ];
 }
@@ -13775,11 +15202,124 @@ export function removeFeaturesAboveLevel(
     getFeaturesAboveLevel(features, classLevels).map((feature) => feature.id),
   );
 
-  if (!removedIds.size) {
-    return features;
+  // Ответы ступеней и замены вариантов снятых уровней уходят вместе с ними: у
+  // записи умения уровень свой, и она остаётся, а без отката повторное
+  // повышение вернуло бы снятую замену
+  return features.flatMap((feature) => {
+    if (removedIds.has(feature.id)) {
+      return [];
+    }
+
+    const classUrl = Object.keys(classLevels).find((url) =>
+      feature.id.startsWith(getClassFeatureIdPrefix(url)),
+    );
+
+    return [
+      classUrl === undefined
+        ? feature
+        : withoutOptionAnswersAboveLevel(feature, classLevels[classUrl] ?? 0),
+    ];
+  });
+}
+
+/**
+ * Запись умения без ответов ступеней выбора вариантов и замен выше уровня
+ * класса. Строка выбранных вариантов пересчитывается, только если она была
+ * собрана из этих ответов: свой текст игрока не трогается.
+ *
+ * @param feature запись умения класса.
+ * @param classLevel новый уровень класса.
+ * @returns запись с откатанными ответами; та же запись — откатывать нечего.
+ */
+function withoutOptionAnswersAboveLevel(
+  feature: CharacterFeature,
+  classLevel: number,
+): CharacterFeature {
+  const stored = feature.choiceAnswers;
+
+  if (!stored) {
+    return feature;
   }
 
-  return features.filter((feature) => !removedIds.has(feature.id));
+  const kept = Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key]) => !isOptionAnswerAboveLevel(key, classLevel),
+    ),
+  );
+
+  if (Object.keys(kept).length === Object.keys(stored).length) {
+    return feature;
+  }
+
+  const isGeneratedText =
+    (feature.choice ?? '') === getStoredOptionChoiceText(stored);
+
+  return {
+    ...feature,
+    choice: isGeneratedText
+      ? getStoredOptionChoiceText(kept) || null
+      : feature.choice,
+    choiceAnswers: Object.keys(kept).length ? kept : undefined,
+  };
+}
+
+/**
+ * Относится ли ответ записи умения (ступень выбора вариантов или замена) к
+ * уровню выше уровня класса.
+ *
+ * @param key ключ-хвост ответа на записи умения (`options`, `options-<уровень>`,
+ *   `options-replace-<уровень>`).
+ * @param classLevel новый уровень класса.
+ * @returns `true` — ответ дан на снимаемом уровне.
+ */
+function isOptionAnswerAboveLevel(key: string, classLevel: number): boolean {
+  const level =
+    getOptionReplacementLevel(key, OPTION_CHOICE_ID_SEGMENT)
+    ?? getOptionStepLevel(key, OPTION_CHOICE_ID_SEGMENT);
+
+  return level !== null && level > classLevel;
+}
+
+/**
+ * Строка выбранных вариантов по ответам записи умения. На записи ключ списка —
+ * сам хвост `options`: итоговый набор собирается тем же разбором, что и в
+ * мастере.
+ *
+ * @param answers ответы записи умения по ключам-хвостам.
+ * @returns строка вариантов; пусто — вариантов нет.
+ */
+function getStoredOptionChoiceText(answers: Record<string, string[]>): string {
+  return formatOptionChoiceText(
+    resolveOptionPicks(OPTION_CHOICE_ID_SEGMENT, answers).map(
+      (pick) => pick.value,
+    ),
+  );
+}
+
+/**
+ * Записи листа без записей вариантов, которых пересобранное умение больше не
+ * даёт: замена уносит воззвание, и его запись с дарами должна уйти вместе с
+ * ним. Остальные записи не трогаются — их заменит или дополнит слияние.
+ *
+ * @param current особенности листа.
+ * @param incoming пересобранные особенности.
+ * @returns особенности листа без записей убранных вариантов.
+ */
+export function withoutDroppedOptionFeatures(
+  current: CharacterFeature[],
+  incoming: CharacterFeature[],
+): CharacterFeature[] {
+  const incomingIds = new Set(incoming.map((feature) => feature.id));
+
+  const rebuiltPrefixes = incoming.map(
+    (feature) => `${feature.id}:${FEATURE_OPTION_ID_SEGMENT}:`,
+  );
+
+  return current.filter(
+    (feature) =>
+      incomingIds.has(feature.id)
+      || !rebuiltPrefixes.some((prefix) => feature.id.startsWith(prefix)),
+  );
 }
 
 /**
@@ -14170,15 +15710,18 @@ function narrowOptionPool(choice: ClassChoice, level: number): ClassChoice {
  * (`<список>` и `<список>-<уровень>`, см. `toFeatureOptionChoices`). Без этого
  * воззвание первого уровня предлагалось бы на втором заново.
  *
+ * Взятое считается итоговым набором — с заменами: убранное заменой прошлого
+ * уровня снова доступно, взятое заменой — занято. Выбор самой замены
+ * (идентификатор `<список>-replace-<уровень>`) не предлагает и убранный им же
+ * вариант: вернуть его можно только не в этой замене.
+ *
  * @param choice выбор, для которого собирается пул.
- * @param choices все выборы мастера.
  * @param selections ответы игрока по идентификаторам выборов; у мастера
  *   повышения уровня — вместе с ответами прошлых уровней с записей листа.
  * @returns взятые варианты; пусто — выбор не из списка вариантов.
  */
 export function getTakenOptionValues(
   choice: ClassChoice,
-  choices: ClassChoice[],
   selections: Record<string, string[]>,
 ): string[] {
   const poolKey = choice.poolKey;
@@ -14187,18 +15730,16 @@ export function getTakenOptionValues(
     return [];
   }
 
-  const stepIds = new Set<string>([
-    ...choices
-      .filter((other) => other.poolKey === poolKey)
-      .map((other) => other.id),
-    ...Object.keys(selections).filter(
-      (id) => id === poolKey || id.startsWith(`${poolKey}-`),
-    ),
-  ]);
+  const taken = resolveOptionPicks(poolKey, selections)
+    .filter((pick) => pick.sourceId !== choice.id)
+    .map((pick) => pick.value);
 
-  stepIds.delete(choice.id);
+  const removed =
+    getOptionReplacementLevel(choice.id, poolKey) === null
+      ? ''
+      : (selections[choice.id]?.[0] ?? '');
 
-  return [...stepIds].flatMap((id) => selections[id] ?? []);
+  return removed ? [...taken, removed] : taken;
 }
 
 /**
@@ -15298,15 +16839,6 @@ export interface ChoiceControlInput extends ChoicePickerOptionsInput {
 }
 
 /**
- * Выбор записи, готовый к показу единым пикером. Одна сборка на все мастера
- * листа: у каждого был свой набор помощников для подписи, счёта и опций, и они
- * расходились при каждой правке.
- *
- * @param choice распознанный выбор.
- * @param input названия, готовность пула, дополнения и источник выбора.
- * @returns выбор для пикера.
- */
-/**
  * Предупреждение под полем выбора о повторе: и владение навыком, и знание
  * заклинания второй раз ничего персонажу не добавляют. Показывает его поле —
  * и только когда игрок отметил помеченный вариант.
@@ -15322,6 +16854,15 @@ function getChoiceDuplicateWarning(choice: ClassChoice): string {
   return choice.kind === 'skill-proficiency' ? SKILL_DUPLICATE_WARNING : '';
 }
 
+/**
+ * Выбор записи, готовый к показу единым пикером. Одна сборка на все мастера
+ * листа: у каждого был свой набор помощников для подписи, счёта и опций, и они
+ * расходились при каждой правке.
+ *
+ * @param choice распознанный выбор.
+ * @param input названия, готовность пула, дополнения и источник выбора.
+ * @returns выбор для пикера.
+ */
 export function buildChoiceControl(
   choice: ClassChoice,
   input: ChoiceControlInput,
@@ -17097,6 +18638,12 @@ export interface InventoryItemMenuOptions extends SheetEntryMenuOptions {
   /** Восстановление зарядов; не передан — зарядов у предмета нет. */
   onRestoreCharges?: () => void;
 
+  /** Вид счётчика — по нему подпись пункта; не передан — заряды. */
+  chargesKind?: InventoryChargesKind;
+
+  /** Распаковка набора; не передан — предмет не набор или его нет в наличии. */
+  onUnpack?: () => void;
+
   /**
    * Продажа предмета; не передан — пункта нет (у предмета нет распознанной
    * цены или его нет в наличии).
@@ -17117,15 +18664,23 @@ export interface InventoryItemMenuOptions extends SheetEntryMenuOptions {
 export function getInventoryItemMenuItems(
   options: InventoryItemMenuOptions,
 ): DropdownMenuItem[] {
-  const sellItems: DropdownMenuItem[] = options.onSell
-    ? [
-        {
-          label: INVENTORY_SELL_MENU_LABEL,
-          icon: 'tabler:coins',
-          onSelect: options.onSell,
-        },
-      ]
-    : [];
+  const sellItems: DropdownMenuItem[] = [];
+
+  if (options.onUnpack) {
+    sellItems.push({
+      label: INVENTORY_UNPACK_MENU_LABEL,
+      icon: 'tabler:package-export',
+      onSelect: options.onUnpack,
+    });
+  }
+
+  if (options.onSell) {
+    sellItems.push({
+      label: INVENTORY_SELL_MENU_LABEL,
+      icon: 'tabler:coins',
+      onSelect: options.onSell,
+    });
+  }
 
   const items = getSheetEntryMenuItems(
     options,
@@ -17193,7 +18748,8 @@ export function getInventoryItemMenuItems(
 
   if (options.onRestoreCharges) {
     gameItems.push({
-      label: INVENTORY_RESTORE_CHARGES_MENU_LABEL,
+      label:
+        INVENTORY_CHARGES_KIND_LABELS[options.chargesKind ?? 'charges'].restore,
       icon: 'tabler:battery-charging',
       onSelect: options.onRestoreCharges,
     });

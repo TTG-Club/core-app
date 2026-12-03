@@ -8,8 +8,10 @@
   import { ClassBody } from '~classes/body';
   import { ClassLink } from '~classes/link';
   import {
+    CLASS_FILTER_KEY,
     CLASS_LIST_GROUP_FIELD,
     CLASS_LIST_GROUP_SORT,
+    CLASS_SECTION_PATH,
     getClassGroupLabel,
     getClassMarkdown,
     sortClassesByGroup,
@@ -34,7 +36,7 @@
     filterQuery,
     isPending: isFilterPending,
     defaults: filterDefaults,
-  } = await useFilter('classes', '/api/v2/classes/filters');
+  } = await useFilter(CLASS_FILTER_KEY, '/api/v2/classes/filters');
 
   const {
     data: classes,
@@ -80,7 +82,7 @@
     detailNeighbours,
     openDetail,
   } = useSectionDetail<ClassDetailResponse>({
-    sectionPath: '/classes',
+    sectionPath: CLASS_SECTION_PATH,
     apiBasePath: '/api/v2/classes',
     items: orderedClasses,
     getParentUrl: (detail) => detail.parent?.url,
@@ -97,7 +99,8 @@
       : undefined;
   });
 
-  const { columns: listColumns } = useListView();
+  const { columns: listColumns, tileMinColumns: listMinColumns } =
+    useListView();
 </script>
 
 <template>
@@ -125,7 +128,10 @@
         name="fade"
         mode="out-in"
       >
-        <PageGrid v-if="status !== 'success' && status !== 'error'">
+        <PageGrid
+          v-if="status !== 'success' && status !== 'error'"
+          :min-columns="listMinColumns"
+        >
           <SkeletonLinkBig
             v-for="index in 5"
             :key="index"
@@ -135,6 +141,7 @@
         <GroupedList
           v-else-if="status === 'success' && orderedClasses?.length"
           :columns="listColumns"
+          :min-columns="listMinColumns"
           :items="orderedClasses"
           :reset-key="listResetKey"
           :field="CLASS_LIST_GROUP_FIELD"

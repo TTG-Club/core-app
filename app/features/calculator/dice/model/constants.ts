@@ -11,7 +11,6 @@ export const DICE_CALCULATOR_ICON = 'tabler:dice';
 
 /** Иконки кнопок калькулятора. */
 export const DICE_ICONS = {
-  close: 'tabler:x',
   roll: 'ttg:dice-d20',
   analysis: 'tabler:chart-histogram',
   help: 'tabler:book-2',
@@ -19,9 +18,6 @@ export const DICE_ICONS = {
   dropLast: 'tabler:backspace',
   expand: 'tabler:chevron-down',
 } as const;
-
-/** Куда ведёт кнопка закрытия, когда возвращаться по истории некуда. */
-export const DICE_CALCULATOR_CLOSE_ROUTE = '/';
 
 /** Заголовок и описание страницы для поисковиков. */
 export const DICE_CALCULATOR_SEO = {

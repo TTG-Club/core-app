@@ -1,4 +1,4 @@
-import type { ActiveEffect } from '~active-effects/model';
+import type { ActiveEffect, EffectHealKind } from '~active-effects/model';
 
 import type {
   AbilityKey,
@@ -27,6 +27,7 @@ import type {
   CharacterSpecies,
   CharacterSpeed,
   CharacterSpell,
+  CharacterSpellcastingSettings,
   CharacterToolProficiency,
   CharacterVision,
   CustomInventoryItemDraft,
@@ -64,12 +65,14 @@ import {
   applyLevelHitPoints,
   applyProficiencyGrants,
   applySkillProficiencies,
+  applySpellHealing,
   applyStartingEquipmentChange,
   ARMOR_CLASS_BASE_MAX,
   ARMOR_CLASS_BASE_MIN,
   ARMOR_DEX_LIMIT_MAX,
   ARMOR_DEX_LIMIT_MIN,
   ATTUNEMENT_LABELS,
+  buildEquipmentItems,
   CARRYING_CAPACITY_BONUS_MAX,
   CARRYING_CAPACITY_BONUS_MIN,
   CARRYING_CAPACITY_MAX,
@@ -120,6 +123,7 @@ import {
   getSheetRollFlags,
   getSheetRollMode,
   getSheetRollModeSources,
+  getSheetStateKey,
   getSkillRowGroups,
   getSkillRows,
   getSpellcastingBreakdown,
@@ -127,6 +131,7 @@ import {
   getSpellSlotRows,
   getSpellSlotsEmptyDescription,
   getStoredAttunement,
+  getTemporaryHitPointsKeptDescription,
   getTotalClassLevel,
   INNATE_SPELL_COPY_TOAST_DESCRIPTION,
   INVENTORY_COPY_TOAST_TITLE,
@@ -174,21 +179,26 @@ import {
   sortAbilityKeys,
   SPELL_COPY_TOAST_TITLE,
   SPELL_SLOTS_EMPTY_TOAST_TITLE,
+  SPELL_TEMPORARY_HIT_POINTS_KEPT_TOAST_TITLE,
   spendCurrency,
   syncClassHitDice,
   toCopiedInventoryItem,
   toCopiedSpell,
   toCustomInventoryItem,
   toCustomSpell,
+  toKitEquipmentItems,
   toStoredCustomBonuses,
   toStoredSavingThrows,
   toStoredSettings,
   toStoredSpeed,
+  toStoredSpellcastingSettings,
   toTrimmedPersonality,
   toUpdatedCustomInventoryItem,
+  unpackInventoryKitItems,
   VISION_DISTANCE_MAX,
   VISION_DISTANCE_MIN,
   withFeatModifiers,
+  withoutDroppedOptionFeatures,
   withProficiencyGrant,
   withSavingThrowProficiencies,
   withSettledCurrentHitPoints,
@@ -265,22 +275,28 @@ function getFreshInventoryItems(
 /**
  * Состояние листа персонажа: реактивный персонаж, производные значения по
  * правилам D&D 2024 и экшены редактирования. Состояние разделяется между всеми
- * потребителями через `useState`.
+ * потребителями одного листа через `useState`: у каждого открытого листа
+ * свои ячейки, поэтому в одной вкладке могут быть открыты несколько листов.
  *
+ * @param sheetKey ключ открытого листа (`createSheetKey`).
  * @returns персонаж, производные строки блоков и экшены редактирования.
  */
-export function useCharacterSheet() {
+export function useCharacterSheet(sheetKey: string) {
   const toast = useToast();
 
   // Отдых катит формулу возврата зарядов предмета («1к6+4»): справочник задаёт
   // её строкой, а не числом.
   const { rollValue } = useDiceRoller();
 
-  const character = useState<Character>('character-sheet:character', () =>
-    structuredClone(DEFAULT_CHARACTER),
+  const character = useState<Character>(
+    getSheetStateKey('character', sheetKey),
+    () => structuredClone(DEFAULT_CHARACTER),
   );
 
-  const isLocked = useState<boolean>('character-sheet:locked', () => false);
+  const isLocked = useState<boolean>(
+    getSheetStateKey('locked', sheetKey),
+    () => false,
+  );
 
   /**
    * Почему открытый лист чужой и доступен только на просмотр: открыт по ссылке
@@ -289,8 +305,17 @@ export function useCharacterSheet() {
    * бэке ручек записи в чужой лист попросту нет.
    */
   const readonlyReason = useState<SheetReadonlyReason | null>(
-    'character-sheet:readonly-reason',
+    getSheetStateKey('readonly-reason', sheetKey),
     () => null,
+  );
+
+  /**
+   * Лист чужой, но открыт по праву редактора: править можно, а управлять
+   * доступом — нет. Ставит загрузчик, читают шапка и тело листа.
+   */
+  const isEditorAccess = useState<boolean>(
+    getSheetStateKey('editor-access', sheetKey),
+    () => false,
   );
 
   /** Лист чужой: зритель может только смотреть (см. {@link readonlyReason}). */
@@ -381,6 +406,15 @@ export function useCharacterSheet() {
    */
   function setReadonly(reason: SheetReadonlyReason | null): void {
     readonlyReason.value = reason;
+  }
+
+  /**
+   * Отмечает, открыт ли лист по праву редактора, а не владельцем.
+   *
+   * @param editorAccess true — лист чужой, правки разрешены владельцем.
+   */
+  function setEditorAccess(editorAccess: boolean): void {
+    isEditorAccess.value = editorAccess;
   }
 
   /**
@@ -798,14 +832,16 @@ export function useCharacterSheet() {
    * кубов зрителю никто не запрещает, а документ ему всё равно не сохранить.
    *
    * @param level круг заклинания.
+   * @returns `false` — ячейки круга кончились и заклинание не сотворено;
+   * `true` — ячейка потрачена либо тратить было нечего.
    */
-  function spendSpellSlot(level: number): void {
+  function spendSpellSlot(level: number): boolean {
     const rows = spellSlotRows.value.filter(
       (slotRow) => slotRow.level === level,
     );
 
     if (!rows.length || isReadonly.value) {
-      return;
+      return true;
     }
 
     // У мультикласса колдуна круг бывает и обычным, и договорным: тратится
@@ -823,7 +859,7 @@ export function useCharacterSheet() {
         description: getSpellSlotsEmptyDescription(level),
       });
 
-      return;
+      return false;
     }
 
     // Хранится только трата, поэтому круг переписывается целиком.
@@ -838,11 +874,13 @@ export function useCharacterSheet() {
         { level, used: row.used + 1, kind: row.kind },
       ].sort((left, right) => left.level - right.level),
     };
+
+    return true;
   }
 
   /**
-   * Установка класса доспеха с ограничением базового значения и своего предела
-   * бонуса Ловкости.
+   * Установка класса доспеха с ограничением базового значения, своего предела
+   * бонуса Ловкости и своих прибавок.
    *
    * @param armorClass новый класс доспеха персонажа.
    */
@@ -869,6 +907,7 @@ export function useCharacterSheet() {
                 ARMOR_DEX_LIMIT_MIN,
                 ARMOR_DEX_LIMIT_MAX,
               ),
+        bonuses: toStoredCustomBonuses(armorClass.bonuses),
       },
     };
   }
@@ -1202,7 +1241,12 @@ export function useCharacterSheet() {
           character.value.abilities.constitution,
           abilities.constitution,
         ),
-        features: mergeCharacterFeatures(withLevels.features, payload.features),
+        // Записи вариантов, которые пересобранное умение больше не даёт (их
+        // унесла замена), уходят вместе с дарами — слияние их бы оставило
+        features: mergeCharacterFeatures(
+          withoutDroppedOptionFeatures(withLevels.features, payload.features),
+          payload.features,
+        ),
         classResources: mergeClassResources(
           withLevels.classResources,
           payload.classResources,
@@ -1390,6 +1434,46 @@ export function useCharacterSheet() {
         temporary: Math.max(0, Math.trunc(temporary)),
       },
     };
+  }
+
+  /**
+   * Лечение заклинанием, выпавшее в окне броска: хиты поднимаются не выше
+   * максимума, временные хиты не складываются — остаётся большее. Если новые
+   * временные хиты не больше имеющихся, лист о том говорит: иначе бросок
+   * выглядел бы потерянным. Игровое действие — как и быстрая правка хитов.
+   *
+   * @param healKind вид лечения.
+   * @param amount выпавшее число.
+   */
+  function receiveSpellHealing(healKind: EffectHealKind, amount: number): void {
+    if (!ensureOwnSheet()) {
+      return;
+    }
+
+    const { health } = character.value;
+
+    const outcome = applySpellHealing(
+      health,
+      healKind,
+      amount,
+      maxHitPoints.value,
+    );
+
+    if (outcome.isTemporaryKept) {
+      toast.add({
+        color: 'neutral',
+        icon: 'tabler:shield-half',
+        title: SPELL_TEMPORARY_HIT_POINTS_KEPT_TOAST_TITLE,
+        description: getTemporaryHitPointsKeptDescription(
+          outcome.amount,
+          health.temporary,
+        ),
+      });
+
+      return;
+    }
+
+    setHitPoints(outcome.health.current, outcome.health.temporary);
   }
 
   /**
@@ -2548,23 +2632,34 @@ export function useCharacterSheet() {
   }
 
   /**
-   * Установка заклинательной характеристики класса: у мультикласса она своя у
-   * каждого класса, поэтому хранится при нём, а не на всём листе.
+   * Установка заклинательства класса: характеристика и своя настройка Сл
+   * спасброска и бонуса атаки. У мультикласса и то и другое своё у каждого
+   * класса, поэтому хранится при нём, а не на всём листе.
    *
    * @param classUrl URL класса.
-   * @param ability заклинательная характеристика; null — авто по названию класса.
+   * @param ability заклинательная характеристика; null — авто по классу.
+   * @param settings настройка чисел из черновика окна.
    */
-  function setSpellcastingAbility(
+  function setClassSpellcasting(
     classUrl: string,
     ability: AbilityKey | null,
+    settings: CharacterSpellcastingSettings,
   ): void {
     if (!ensureEditable()) {
       return;
     }
 
+    // Настройка по правилам не хранится: undefined при сохранении документа
+    // в JSON пропадает, и запись класса остаётся такой же, как до настройки
+    const spellcastingSettings = toStoredSpellcastingSettings(settings);
+
     const withAbility = (characterClass: CharacterClass): CharacterClass =>
       characterClass.url === classUrl
-        ? { ...characterClass, spellcastingAbility: ability }
+        ? {
+            ...characterClass,
+            spellcastingAbility: ability,
+            spellcastingSettings,
+          }
         : characterClass;
 
     character.value = {
@@ -3210,6 +3305,43 @@ export function useCharacterSheet() {
       title: INVENTORY_COPY_TOAST_TITLE,
       description: CATALOG_COPY_TOAST_DESCRIPTION,
     });
+  }
+
+  /**
+   * Распаковка набора: его позиции догружаются из раздела «Предметы» и ложатся
+   * в инвентарь, а сам набор уходит (одна штука из стопки). Позиции, детали
+   * которых не загрузились, попадают одним названием — как у стартового
+   * снаряжения.
+   *
+   * @param inventoryItemId идентификатор набора в инвентаре.
+   */
+  async function unpackInventoryKit(inventoryItemId: string): Promise<void> {
+    if (!ensureEditable()) {
+      return;
+    }
+
+    const kitContents = character.value.inventory.find(
+      (inventoryItem) => inventoryItem.id === inventoryItemId,
+    )?.kitContents;
+
+    if (!kitContents?.length) {
+      return;
+    }
+
+    const unpackedItems = await buildEquipmentItems(
+      toKitEquipmentItems(kitContents),
+    );
+
+    // Пока шли запросы, набор могли убрать — тогда распаковывать уже нечего,
+    // и `unpackInventoryKitItems` вернёт инвентарь как есть.
+    character.value = {
+      ...character.value,
+      inventory: unpackInventoryKitItems(
+        character.value.inventory,
+        inventoryItemId,
+        unpackedItems,
+      ),
+    };
   }
 
   /**
@@ -3954,6 +4086,8 @@ export function useCharacterSheet() {
 
   return {
     character,
+    isEditorAccess: readonly(isEditorAccess),
+    setEditorAccess,
     isLocked,
     // Наружу — только на чтение: режим ставит загрузчик через `setReadonly`
     readonlyReason: readonly(readonlyReason),
@@ -4018,6 +4152,7 @@ export function useCharacterSheet() {
     removeFeature,
     removeInnateSpell,
     removeInventoryItem,
+    unpackInventoryKit,
     sellInventoryItem,
     removeNote,
     removeSpell,
@@ -4050,13 +4185,14 @@ export function useCharacterSheet() {
     setSize,
     setSpecies,
     setSpells,
-    setSpellcastingAbility,
+    setClassSpellcasting,
     setSpellSpellcastingAbility,
     setPreparedSpells,
     setVision,
     setSpeed,
     setHealth,
     setHitPoints,
+    receiveSpellHealing,
     setExhaustion,
     setHitDice,
     spendHitDice,

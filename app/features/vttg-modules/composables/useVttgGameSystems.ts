@@ -7,9 +7,9 @@ import {
 } from '../model';
 
 /**
- * Справочник игровых систем реестра: названия систем для карточек. Сами
- * системы модуля приходят из его манифеста. Один запрос на страницу — ключ
- * общий.
+ * Справочник игровых систем реестра: названия систем для карточек и
+ * варианты фильтра каталога. Сами системы модуля приходят из его манифеста.
+ * Один запрос на страницу — ключ общий.
  */
 export function useVttgGameSystems() {
   const { data: systems } = useAsyncData(
@@ -38,5 +38,5 @@ export function useVttgGameSystems() {
       : [CARD_UNIVERSAL_LABEL];
   }
 
-  return { getSystemName, getSystemNames };
+  return { systems, getSystemName, getSystemNames };
 }

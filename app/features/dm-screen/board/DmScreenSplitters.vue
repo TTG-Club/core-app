@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import type { ScreenSplitter, ScreenTile } from '../model';
 
-  import { useDmScreen } from '../composables';
+  import { useDmScreen, useDmScreenView } from '../composables';
   import {
     DM_SCREEN_SPLITTER_ACTIVE_CLASS,
     DM_SCREEN_SPLITTER_CLASS,
@@ -26,11 +26,15 @@
    * промежуток, при наведении появляется полоска: за неё тянут, и окна по
    * обе стороны меняют размер разом, а промежуток остаётся. Пока границу
    * тянут, окна лишь показывают новый размер; в ширму он пишется, когда
-   * границу отпускают.
+   * границу отпускают. Закреплённые окна общих границ не дают: их размер
+   * так не меняется.
    */
-  const { visibleWindows, setPreviewRects, updateRects } = useDmScreen();
+  const { movableVisibleWindows, setPreviewRects, updateRects } = useDmScreen();
+  const { view: screenView } = useDmScreenView();
 
-  const splitters = computed(() => findScreenSplitters(visibleWindows.value));
+  const splitters = computed(() =>
+    findScreenSplitters(movableVisibleWindows.value),
+  );
 
   const drag = shallowRef<SplitterDrag>();
 
@@ -91,13 +95,17 @@
       return;
     }
 
+    const pointer = getScreenSplitterPointer(active.splitter, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    // Указатель идёт по экрану, а граница — по полю: на отдалённом поле
+    // тот же путь указателя сдвигает её дальше
     const moved = moveScreenSplitter(
       active.splitter,
-      getScreenSplitterPointer(active.splitter, {
-        x: event.clientX,
-        y: event.clientY,
-      }) - active.origin,
-      visibleWindows.value,
+      (pointer - active.origin) / screenView.value.zoom,
+      movableVisibleWindows.value,
     );
 
     drag.value = { ...active, ...moved };

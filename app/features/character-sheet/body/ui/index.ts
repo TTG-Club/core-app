@@ -48,6 +48,7 @@ export { default as SheetHealthModal } from './SheetHealthModal.vue';
 export { default as SheetHealthPanel } from './SheetHealthPanel.vue';
 export { default as SheetHealthQuickModal } from './SheetHealthQuickModal.vue';
 export { default as SheetHitDiceSelect } from './SheetHitDiceSelect.vue';
+export { default as SheetHitPointsCalculator } from './SheetHitPointsCalculator.vue';
 export { default as SheetInventoryItemRow } from './SheetInventoryItemRow.vue';
 export { default as SheetInventoryTabs } from './SheetInventoryTabs.vue';
 export { default as SheetItemAddModal } from './SheetItemAddModal.vue';
@@ -60,6 +61,7 @@ export { default as SheetMagicItemAddModal } from './SheetMagicItemAddModal.vue'
 export { default as SheetNameModal } from './SheetNameModal.vue';
 export { default as SheetNoteModal } from './SheetNoteModal.vue';
 export { default as SheetNotesTab } from './SheetNotesTab.vue';
+export { default as SheetOptionReplacementField } from './SheetOptionReplacementField.vue';
 export { default as SheetPanel } from './SheetPanel.vue';
 export { default as SheetPersonalityDescriptionModal } from './SheetPersonalityDescriptionModal.vue';
 export { default as SheetPersonalityModal } from './SheetPersonalityModal.vue';

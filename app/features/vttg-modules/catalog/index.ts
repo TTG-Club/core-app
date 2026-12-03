@@ -1,0 +1,1 @@
+export { VttgCatalogModuleCard } from './ui';

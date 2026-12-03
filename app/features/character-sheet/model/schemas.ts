@@ -53,7 +53,7 @@ import { clamp, uniq, uniqBy } from 'es-toolkit';
 
 import { z } from '~/utils/zod';
 import { normalizeLoadedActiveEffects } from '~active-effects/model';
-import { CasterType } from '~classes/model';
+import { CasterType, CLASS_OPTIONS_REPLACEMENT_VALUES } from '~classes/model';
 import {
   EMPTY_MAGIC_ITEM_BONUSES,
   MAGIC_ITEM_BONUS_NONE,
@@ -100,6 +100,8 @@ import {
   SPELL_CASTING_BEYOND_TURN_KIND,
   SPELL_CASTING_UNIT_KINDS,
   SPELL_COMPONENT_LABELS,
+  SPELL_SELF_FORMULA_TARGET,
+  SPELL_SELF_TARGET_TYPE,
   STARTING_EQUIPMENT_DEFAULT_COIN_KEY,
   STARTING_EQUIPMENT_LABELS,
   WEAPON_GROUP_BY_API_CATEGORY,
@@ -116,6 +118,8 @@ import {
   getOrderedSpellCastingKinds,
   isAbilityImprovementFeatChoice,
   isAbilityImprovementFeature,
+  isSpellAttackEffect,
+  normalizeSpellUpcastNotation,
   parseAbilityKeys,
   parseApiAbilityKey,
   parseFeatMarker,
@@ -2160,6 +2164,19 @@ const itemDetailSchema = z.object({
   // необязателен: без эффектов справочник его не отдаёт вовсе, а `unknown`
   // в объекте Zod 4 обязателен — запись без эффектов не проходила бы разбор
   activeEffects: z.unknown().optional(),
+  // Счётчик и содержимое набора: у большинства предметов ключей нет вовсе
+  uses: z.coerce.number().int().min(0).nullable().optional().catch(null),
+  contents: z
+    .array(
+      z.object({
+        url: z.string().nullable().optional().catch(null),
+        name: z.string().nullable().optional().catch(null),
+        quantity: z.coerce.number().int().nullable().optional().catch(null),
+        description: z.string().nullable().optional().catch(null),
+      }),
+    )
+    .optional()
+    .catch([]),
 });
 
 /**
@@ -2186,6 +2203,22 @@ export function parseItemDetail(input: unknown): ItemSummary | null {
     armor: null,
     weapon: null,
     activeEffects: normalizeLoadedActiveEffects(result.data.activeEffects),
+    uses: result.data.uses ?? 0,
+    contents: (result.data.contents ?? []).flatMap((entry) => {
+      const name = entry.name?.trim() ?? '';
+
+      // Позиции без ссылки и названия класть в инвентарь нечего
+      return entry.url || name
+        ? [
+            {
+              url: entry.url || null,
+              name,
+              quantity: Math.max(1, entry.quantity ?? 1),
+              description: entry.description?.trim() ?? '',
+            },
+          ]
+        : [];
+    }),
   };
 }
 
@@ -2678,6 +2711,8 @@ const classFeatureOptionsChoiceSchema = z
         }),
       )
       .nullish(),
+    // Незнакомое значение замены не роняет весь выбор: замены просто нет
+    replacement: z.enum(CLASS_OPTIONS_REPLACEMENT_VALUES).nullish().catch(null),
   })
   .nullable()
   .catch(null);
@@ -2933,6 +2968,20 @@ function toFeatureOptionChoices(
 
   const optionDetails = options.map((option) => option.detail);
 
+  // Замена ранее взятого варианта: «на каждом уровне» — любой новый уровень
+  // класса, «на уровнях ступеней» — уровень умения и уровни роста количества
+  const optionReplacement = choice.replacement
+    ? {
+        everyLevel: choice.replacement === 'EVERY_LEVEL',
+        levels: uniq([
+          feature.level,
+          ...(choice.scaling ?? []).flatMap((step) =>
+            step.level > 0 && step.count > 0 ? [step.level] : [],
+          ),
+        ]).sort((left, right) => left - right),
+      }
+    : undefined;
+
   return toChoiceSteps(choice).flatMap((step) => {
     const count = step.count ?? OPTION_CHOICE_DEFAULT_COUNT;
 
@@ -2955,6 +3004,7 @@ function toFeatureOptionChoices(
         optionRequiredLevels,
         repeatableOptions,
         optionDetails,
+        optionReplacement,
         poolKey,
         requiredLevel: step.level,
       },
@@ -3829,9 +3879,23 @@ const spellRawDamageSchema = z
     effect: z
       .object({
         damageFormulas: z.array(z.string()).catch([]),
+        // Адресат формулы по её порядку (`self`, `selected`); у старых записей
+        // массива нет либо он короче формул
+        damageFormulaTargets: z
+          .array(z.string().nullable().catch(null))
+          .catch([]),
+        targetType: z.string().nullable().catch(null),
         cantripScalingTiers: z
           .array(spellRawCantripScalingTierSchema)
           .catch([]),
+        // Усиление высокой ячейкой: кости («2к8») либо число («5»); у
+        // заклинаний с дополнительными целями или длительностью костей нет
+        scaling: z
+          .object({
+            additionalDice: z.string().nullable().catch(null),
+          })
+          .nullable()
+          .catch(null),
       })
       .nullable()
       .catch(null),
@@ -3847,8 +3911,17 @@ const spellRawDamageSchema = z
  * уровню: потребитель берёт наибольший подходящий и на несортированном списке
  * ошибётся.
  *
+ * Адресат формулы берётся из `damageFormulaTargets` по её порядку, а без него
+ * — из цели заклинания: по нему лист решает, прибавлять ли лечение к своим
+ * хитам.
+ *
+ * Усиление за круг ячейки берётся из `scaling.additionalDice`; то, что не
+ * читается формулой броска, отбрасывается — высокая ячейка тогда тратится
+ * без прибавки.
+ *
  * @param input сырой ответ заклинания.
- * @returns формулы урона из справочника с тирами заговора.
+ * @returns формулы урона из справочника с тирами заговора, адресатами и
+ * усилением за круг.
  */
 function parseSpellDamageFormulas(input: unknown): SpellDamageFormulas {
   const effect = spellRawDamageSchema.parse(input).effect;
@@ -3863,7 +3936,29 @@ function parseSpellDamageFormulas(input: unknown): SpellDamageFormulas {
     .filter((tier) => tier.level > 0 && tier.formulas.length > 0)
     .sort((left, right) => left.level - right.level);
 
-  return { base: effect?.damageFormulas ?? [], cantripTiers };
+  const base = effect?.damageFormulas ?? [];
+
+  // Цель «на себя» у заклинания целиком — адресат формул, у которых своего
+  // адресата справочник не записал
+  const isSelfTargeted = effect?.targetType === SPELL_SELF_TARGET_TYPE;
+
+  const baseSelfTargets = base.map((_, formulaIndex) => {
+    const formulaTarget = effect?.damageFormulaTargets[formulaIndex];
+
+    return formulaTarget
+      ? formulaTarget === SPELL_SELF_FORMULA_TARGET
+      : isSelfTargeted;
+  });
+
+  return {
+    base,
+    baseSelfTargets,
+    isSelfTargeted,
+    cantripTiers,
+    upcastNotation: normalizeSpellUpcastNotation(
+      effect?.scaling?.additionalDice ?? null,
+    ),
+  };
 }
 
 /**
@@ -3904,8 +3999,44 @@ function parseSpellCastingKinds(input: unknown): SpellCastingKind[] {
 }
 
 /**
- * Валидация «сырого» ответа `GET /api/v2/spells/{url}/raw`: урон и время
- * накладывания — всё, что лист берёт у заклинания из справочника.
+ * Схема «сырого» ответа заклинания в части броска атаки: способ применения,
+ * тип атаки, автопопадание, спасбросок и формулы воздействия. Пустое или битое
+ * поле читается как «не задано» — разбор сразу отдаёт поля в виде, который
+ * ждёт `isSpellAttackEffect`.
+ */
+const spellRawAttackSchema = z
+  .object({
+    effect: z
+      .object({
+        deliveryType: z.string().nullable().catch(null),
+        attackType: z.string().nullable().catch(null),
+        autoHit: z.boolean().catch(false),
+        savingThrows: z.array(z.string()).catch([]),
+        damageFormulas: z.array(z.string()).catch([]),
+      })
+      .nullable()
+      .catch(null),
+  })
+  .catch({ effect: null });
+
+/**
+ * Делает ли заклинание из «сырого» ответа бросок атаки. Нет блока
+ * воздействия — нет и атаки: решать её по названию или описанию лист не
+ * берётся.
+ *
+ * @param input сырой ответ заклинания.
+ * @returns true — заклинание атакует.
+ */
+function parseSpellHasAttackRoll(input: unknown): boolean {
+  const { effect } = spellRawAttackSchema.parse(input);
+
+  return effect ? isSpellAttackEffect(effect) : false;
+}
+
+/**
+ * Валидация «сырого» ответа `GET /api/v2/spells/{url}/raw`: урон, бросок
+ * атаки и время накладывания — всё, что лист берёт у заклинания из
+ * справочника.
  *
  * @param input сырой ответ заклинания.
  * @returns урон и время накладывания заклинания.
@@ -3915,6 +4046,7 @@ export function parseSpellCatalogMechanics(
 ): SpellCatalogMechanics {
   return {
     damage: parseSpellDamageFormulas(input),
+    hasAttackRoll: parseSpellHasAttackRoll(input),
     castingKinds: parseSpellCastingKinds(input),
   };
 }

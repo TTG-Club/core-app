@@ -74,6 +74,7 @@
           <div :class="$style.portrait">
             <UiGallery
               :preview="creature.image || '/img/no-img.webp'"
+              :preview-frame="creature.imageFrame"
               :images="creature.gallery"
             />
           </div>
@@ -227,7 +228,11 @@
         default-open
       >
         <template #default>
-          {{ creature.section.name.rus }} [{{ creature.section.name.eng }}]
+          {{ creature.section.name.rus }}
+
+          <template v-if="creature.section.name.eng">
+            [{{ creature.section.name.eng }}]
+          </template>
         </template>
 
         <template

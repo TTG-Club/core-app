@@ -1,3 +1,4 @@
+import type { ImageFrame } from '~/shared/types';
 import type { ActiveEffect } from '~active-effects/model';
 import type { EditorBaseInfoState } from '~ui/editor';
 
@@ -51,6 +52,8 @@ export function getEmptyCreatureInventoryItem(): CreatureInventoryItem {
 export interface CreatureCreate extends EditorBaseInfoState {
   description: string; // описание маркап
   image: string | undefined;
+  /** Кадр обложки; null — не настроен, картинка стоит по центру. */
+  imageFrame: ImageFrame | null;
   gallery: Array<string>;
 
   types: CreatureTypes; // типы существа
@@ -78,6 +81,12 @@ export interface CreatureCreate extends EditorBaseInfoState {
   legendary: LegendaryActions;
   lair: CreatureLair;
   section: CreateSection;
+
+  /**
+   * Спутники — слаги существ, с которыми это существо обычно встречается
+   * (рыцарь и боевой конь). Генератор столкновений охотнее берёт их в свиту.
+   */
+  companions: Array<string>;
 
   /**
    * Заклинания существа блоками. Ни на карточке сайта, ни в выгрузке markdown
@@ -392,6 +401,7 @@ export function getInitialState(): CreatureCreate {
     srdVersion: undefined,
     description: '',
     image: undefined,
+    imageFrame: null,
     gallery: [],
     tags: [],
     types: {
@@ -517,6 +527,7 @@ export function getInitialState(): CreatureCreate {
     },
     spellcasting: [],
     activeEffects: [],
+    companions: [],
     section: {
       name: {
         rus: '',

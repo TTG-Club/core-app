@@ -88,3 +88,33 @@ export const STANDARD_ARRAY_LABELS = {
   APPLY_TEMPLATE: 'Использовать шаблон класса',
   DESCRIPTION_PREFIX: 'Распределите значения:',
 };
+
+/** Сколько характеристик получает +1 в варианте «+1 / +1 / +1» предыстории */
+export const BACKGROUND_THREE_ONES_COUNT = 3;
+
+/** Идентификатор источника бонусов своей предыстории (без выбора из списка) */
+export const CUSTOM_BACKGROUND_SOURCE_ID = 'custom-background';
+
+/** Начало подписи источника бонусов предыстории: «Предыстория: …» */
+export const BACKGROUND_SOURCE_LABEL_PREFIX = 'Предыстория';
+
+const CUSTOM_BACKGROUND_SWITCH_LABEL = 'Без предыстории из списка';
+
+export const CUSTOM_BACKGROUND_LABELS = {
+  SWITCH: CUSTOM_BACKGROUND_SWITCH_LABEL,
+  SWITCH_DESCRIPTION: 'Бонусы +2 / +1 или +1 / +1 / +1 к любым характеристикам',
+  SOURCE_NAME: 'своя',
+  THREE_ONES_PLACEHOLDER: 'Выберите три характеристики (+1)',
+  EMPTY_HINT: `Выберите предысторию выше или включите «${CUSTOM_BACKGROUND_SWITCH_LABEL}», чтобы настроить бонусы.`,
+};
+
+/** Название калькулятора: заголовок страницы и её title. */
+export const ABILITY_CALCULATOR_TITLE = 'Калькулятор характеристик';
+
+/** Подзаголовок страницы калькулятора под названием. */
+export const ABILITY_CALCULATOR_SUBTITLE =
+  'Распределение характеристик персонажа: покупка очков, стандартный набор или бросок костей.';
+
+/** Описание страницы калькулятора для поисковиков. */
+export const ABILITY_CALCULATOR_DESCRIPTION =
+  'Калькулятор характеристик — инструмент для распределения характеристик персонажа D&D 5 (редакция 2024 года).';

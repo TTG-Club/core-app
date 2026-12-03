@@ -10,13 +10,16 @@ export interface EncounterPartyRow {
   count: number;
 }
 
-/** Существо столкновения, взятое из бестиария. */
+/**
+ * Существо столкновения: из бестиария или свой монстр мастера (без ссылки на
+ * бестиарий, только название и показатель опасности).
+ */
 export interface EncounterCreature {
   /** Локальный идентификатор строки (ключ списка). */
   id: string;
 
-  /** URL существа в бестиарии. */
-  url: string;
+  /** URL существа в бестиарии; нет — свой монстр мастера. */
+  url?: string;
 
   /** Русское название существа. */
   name: string;
@@ -35,6 +38,24 @@ export interface EncounterCreature {
 
   /** Сколько таких существ в столкновении. */
   count: number;
+}
+
+/** Что мастер ввёл о своём монстре. */
+export interface CustomCreatureDraft {
+  /** Название; пусто — название по умолчанию. */
+  name: string;
+
+  /** Показатель опасности строкой («1/4», «5»). */
+  challengeRating: string;
+
+  /** Сколько таких монстров добавить. */
+  count: number;
+}
+
+/** Пункт выбора показателя опасности. */
+export interface ChallengeRatingItem {
+  value: string;
+  label: string;
 }
 
 /** Состояние калькулятора, которое переживает перезагрузку страницы. */
@@ -110,10 +131,61 @@ export interface GenerationCandidate {
   challengeRating: string;
   experience: number;
   experienceInLair?: number;
+
+  /** Коды типов существа (`HUMANOID`, `UNDEAD`). */
+  typeCodes: Array<string>;
+
+  /** Уточнение типа в нижнем регистре (`гоблиноид`); пусто — нет. */
+  subtype: string;
+
+  /** Семейство — секция бестиария в нижнем регистре (`гоблины`); пусто — нет. */
+  family: string;
+
+  /** Мировоззрение кодом (`CHAOTIC_EVIL`); пусто — неизвестно. */
+  alignment: string;
+
+  /** Слаги спутников — существ, с которыми это обычно встречается. */
+  companions: Array<string>;
 }
 
 /** Одно существо в результате генерации и сколько его добавить. */
 export interface GeneratedCreature {
   candidate: GenerationCandidate;
   count: number;
+}
+
+/** Пачка одинаковых существ для переноса в трекер инициативы. */
+export interface EncounterTransferBatch {
+  /** URL существа в бестиарии. */
+  creatureUrl: string;
+
+  /** Сколько таких существ перенести. */
+  count: number;
+}
+
+/** Трекер инициативы, в который можно перенести существ. */
+export interface EncounterTransferTracker {
+  id: string;
+  name: string;
+
+  /** Идёт ли в трекере бой: новым существам бэкенд сразу бросит инициативу. */
+  isActive: boolean;
+}
+
+/** Источник случайных чисел в диапазоне [0, 1) — подменяется в тестах. */
+export type RandomSource = () => number;
+
+/** Кандидат в свиту и его вес при случайном выборе. */
+export interface RetinueOption {
+  candidate: GenerationCandidate;
+  weight: number;
+}
+
+/** Промежуточный итог одной попытки генерации. */
+export interface GenerationAttempt {
+  picks: Array<GeneratedCreature>;
+  total: number;
+
+  /** Свита подобрана по совместимости, а не наугад. */
+  isThemed: boolean;
 }

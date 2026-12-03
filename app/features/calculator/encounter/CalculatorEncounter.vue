@@ -5,6 +5,7 @@
     EncounterGeneratorCard,
     EncounterPartyCard,
     EncounterSummary,
+    EncounterTransferModal,
   } from './ui';
 
   const {
@@ -17,12 +18,15 @@
     updatePartyRow,
     removePartyRow,
     addCreature,
+    addCustomCreature,
     updateCreature,
     removeCreature,
     clearCreatures,
   } = useEncounterCalculator();
 
   const { isGenerating, generate } = useEncounterGenerator(result, addCreature);
+
+  const isTransferOpen = ref(false);
 
   const canGenerate = computed(
     () => canAddCreature.value && result.value.characterCount > 0,
@@ -53,11 +57,18 @@
           :creatures="creatures"
           :can-add="canAddCreature"
           @add="addCreature"
+          @add-custom="addCustomCreature"
           @update="updateCreature"
           @remove="removeCreature"
           @clear="clearCreatures"
+          @transfer="isTransferOpen = true"
         />
       </div>
     </div>
+
+    <EncounterTransferModal
+      v-model:open="isTransferOpen"
+      :creatures="creatures"
+    />
   </div>
 </template>

@@ -9,6 +9,7 @@ export function getSecrets() {
     comments: getCommentsSecrets(),
     findGame: getFindGameSecrets(),
     vttgModules: getVttgModulesSecrets(),
+    vttgSystems: getVttgSystemsSecrets(),
   };
 }
 
@@ -130,6 +131,23 @@ export function getVttgModulesSecrets() {
 
   if (!url) {
     throw new Error('[VTTG-MODULES] Variables are not set');
+  }
+
+  return {
+    url: url.replace(/\/+$/, ''),
+  };
+}
+
+/**
+ * Возвращает адрес реестра игровых систем VTTG (vttg-system-registry): заявки
+ * на системы, модерация и каталог одобренных систем. Без переменной раздел не
+ * работает — по той же причине, что и реестр модулей.
+ */
+export function getVttgSystemsSecrets() {
+  const { NITRO_VTTG_SYSTEMS_API_URL: url = '' } = process.env;
+
+  if (!url) {
+    throw new Error('[VTTG-SYSTEMS] Variables are not set');
   }
 
   return {

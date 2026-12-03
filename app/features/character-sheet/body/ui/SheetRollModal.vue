@@ -51,6 +51,9 @@
 
   const props = withDefaults(
     defineProps<{
+      /** Ключ открытого листа: с каким листом работает компонент. */
+      sheetKey: string;
+
       /** Заголовок модалки (например, «Проверка: Сила»). */
       title: string;
 
@@ -108,14 +111,15 @@
   );
 
   const emit = defineEmits<{
-    close: [];
+    /** Закрытие модалки; `true` — бросок сделан, а не отменён. */
+    close: [rolled?: boolean];
   }>();
 
   const { handleRoll } = useDiceRollHandler();
 
   // Подмена характеристики считается по значениям листа, а не по переданному
   // модификатору: в нём уже сложены мастерство и владение, их трогать нельзя.
-  const { character } = useCharacterSheet();
+  const { character } = useCharacterSheet(props.sheetKey);
 
   const draftBonus = ref(0);
 
@@ -239,7 +243,7 @@
 
   function handleRollClick() {
     handleRoll(formula.value);
-    emit('close');
+    emit('close', true);
   }
 </script>
 

@@ -4,11 +4,12 @@
     SUPPORT_EMAIL_HREF,
     SUPPORT_EMAIL_ICON,
   } from '~/shared/consts';
-  import { MulticlassDrawer } from '~classes/multiclass-drawer';
   import { HamburgerIcon, SvgLogo } from '~ui/icon';
+  import { useVttgDocsAccess } from '~vttg-docs/composables';
 
   import { SidebarPopover } from '../popover';
   import {
+    applyMenuSectionsAccess,
     MENU_LINKS,
     MENU_SECTIONS,
     MENU_SITE_DESCRIPTION,
@@ -17,7 +18,23 @@
   } from './model';
   import { MenuContacts, MenuSection, MenuSupport } from './ui';
 
+  // Дровер мультикласса открывают из меню редко, а тянет он таблицы классов,
+  // подбор записей каталога и галерею. Меню стоит на каждой странице, поэтому
+  // дровер грузится отдельным чанком при первом открытии
+  const MulticlassDrawer = defineAsyncComponent(() =>
+    import('~classes/multiclass-drawer').then(
+      (drawerModule) => drawerModule.MulticlassDrawer,
+    ),
+  );
+
   const overlay = useOverlay();
+
+  const { docsPath: vttgDocsPath } = useVttgDocsAccess();
+
+  /** Разделы меню без закрытых посетителю пунктов. */
+  const menuSections = computed(() =>
+    applyMenuSectionsAccess(MENU_SECTIONS, { 'vttg-docs': vttgDocsPath.value }),
+  );
 
   const multiclassDrawer = overlay.create(MulticlassDrawer, {
     props: {
@@ -76,7 +93,7 @@
       <nav :class="$style.navigation">
         <div :class="$style.content">
           <MenuSection
-            v-for="section in MENU_SECTIONS"
+            v-for="section in menuSections"
             :key="section.label"
             v-bind="section"
             @action="handleMenuAction"

@@ -1,3 +1,4 @@
+import type { EffectHealKind } from '~active-effects/model';
 import type { ListPresentationConfig } from '~infrastructure/list-presentation/model';
 
 import type {
@@ -26,6 +27,7 @@ import type {
   FeatureOriginGroup,
   HitPointsGainMode,
   InventoryBonusMode,
+  InventoryChargesKind,
   InventoryItemBonus,
   InventoryItemCategory,
   InventoryMagicState,
@@ -58,6 +60,9 @@ import type {
   SpellCastingKind,
   SpellCastingKindMeta,
   SpellCastingTextPattern,
+  SpellDamageFormulas,
+  SpellHealModalLabels,
+  SpellUpcastBonus,
   ToolProficiencyGroupKey,
   VisionKey,
   WeaponCategory,
@@ -1154,6 +1159,9 @@ export const ARMOR_CLASS_LABELS: Record<
   | 'itemTitle'
   | 'featTitle'
   | 'effectTitle'
+  | 'customBonusTitle'
+  | 'bonusesTitle'
+  | 'bonusesHint'
   | 'totalTitle'
   | 'equipmentHint',
   string
@@ -1191,10 +1199,28 @@ export const ARMOR_CLASS_LABELS: Record<
   itemTitle: 'Магические предметы',
   featTitle: 'Черты',
   effectTitle: 'Эффекты',
+  customBonusTitle: 'Свой бонус',
+  bonusesTitle: 'Свои бонусы к КД',
+  bonusesHint:
+    'Подпишите, откуда бонус: «Щит», «Доспехи мага». Выключатель убирает бонус из КД, не удаляя его.',
   totalTitle: 'Итоговый КД',
   equipmentHint:
     'Надевайте доспехи и щит на вкладке «Снаряжение» — в зачёт идёт доспех с наибольшим КД, щит складывается сверху.',
 };
+
+/**
+ * Префиксы ключей строк разбора КД: вид прибавки. Источник одного вида может
+ * совпасть идентификатором с источником другого (эффект предмета и сам
+ * предмет), поэтому ключ строки складывается из вида и идентификатора.
+ */
+export const ARMOR_CLASS_ROW_PREFIXES = {
+  shield: 'shield',
+  item: 'item',
+  feat: 'feat',
+  effect: 'effect',
+  custom: 'custom',
+  ability: 'ability',
+} as const;
 
 /**
  * Характеристика бонуса атаки оружием по правилам: большинство оружия бьёт от
@@ -1297,6 +1323,7 @@ export const SHEET_SETTINGS_LABELS = {
   customBonusesTitle: 'Свои бонусы',
   customBonusAdd: 'Добавить бонус',
   customBonusRemove: 'Удалить бонус',
+  customBonusToggle: 'Учитывать бонус',
   customBonusLabelPlaceholder: 'Откуда бонус',
   customBonusSourcePlaceholder: 'Источник',
   // Запись от черты лист ведёт сам: правку вернула бы ближайшая сверка черт,
@@ -1740,7 +1767,7 @@ export const SHEET_SAVING_THROW_SETTINGS_LABELS = {
   commonTitle: 'Ко всем спасброскам',
   commonHint:
     'Бонус идёт в каждый из шести спасбросков: так заводят плащ защиты или '
-    + 'ауру паладина, а не повторяют одно и то же шесть раз.',
+    + 'ауру паладина.',
 } as const;
 
 /** Множитель грузоподъёмности от значения Силы. */
@@ -2235,7 +2262,7 @@ export const EXHAUSTION_LABELS: Record<
 
 /** Пункты правил истощения (D&D 2024) для справки в блоке. */
 export const EXHAUSTION_RULES: string[] = [
-  'Истощение накапливается: каждый новый источник добавляет 1 уровень, а не заменяет прежний.',
+  'Истощение накапливается: каждый новый источник добавляет 1 уровень.',
   'Каждый уровень снижает все проверки к20 на 2: проверки характеристик, броски атаки и спасброски.',
   'Каждый уровень снижает все скорости персонажа на 5 футов.',
   'На 6 уровне истощения персонаж умирает.',
@@ -2687,6 +2714,12 @@ export const CLASS_SKILLS_CHOICE_LABEL = 'Владение навыками';
  */
 export const BACKGROUND_TOOL_CHOICE_ID = 'background-tool';
 
+/**
+ * Идентификатор выбора черты происхождения в форме своей предыстории: под ним
+ * лежит деталь взятой черты, по которой спрашиваются её собственные выборы.
+ */
+export const CUSTOM_BACKGROUND_FEAT_CHOICE_ID = 'custom-background-feat';
+
 /** Заголовок пикера выбора инструмента предыстории. */
 export const BACKGROUND_TOOL_CHOICE_LABEL = 'Владение инструментами';
 
@@ -2871,6 +2904,13 @@ export const SPECIES_SEARCH_PATH = '/api/v2/species/search';
 /** Эндпоинт фильтров видов — источник глобальной настройки источников. */
 export const SPECIES_FILTERS_PATH = '/api/v2/species/filters';
 
+/**
+ * Ключ `useAsyncData` для источников каталога заклинаний — им сужаются пулы
+ * выборов заклинаний во всех мастерах листа. Свой, а не ключ фильтров окна
+ * «Добавить заклинание»: под общим ключом лежал бы ответ другой формы.
+ */
+export const SPELL_SOURCES_ASYNC_DATA_KEY = 'character-sheet:spell-sources';
+
 /** Эндпоинт поиска заклинаний. */
 export const SPELLS_SEARCH_PATH = '/api/v2/spells/search';
 
@@ -3031,6 +3071,88 @@ export const CANTRIP_SPELL_LEVEL = 0;
 export const SPELL_SAVE_DC_BASE = 8;
 
 /**
+ * Наименьшая своя Сл спасброска. Ноль, а не отрицательное число: своё число —
+ * замена расчёту по правилам, а уменьшают его своим бонусом со знаком минус.
+ */
+export const SPELL_SAVE_DC_CUSTOM_MIN = 0;
+
+/** Наибольшая своя Сл спасброска. */
+export const SPELL_SAVE_DC_CUSTOM_MAX = 40;
+
+/** Наименьший свой бонус атаки заклинанием: штрафы бывают и сплошными. */
+export const SPELL_ATTACK_CUSTOM_MIN = -20;
+
+/** Наибольший свой бонус атаки заклинанием. */
+export const SPELL_ATTACK_CUSTOM_MAX = 40;
+
+/**
+ * Способы применения заклинания с броском атаки (`effect.deliveryType`
+ * справочника). Остальные способы — «на себя», касание, зрение, «нет» — броска
+ * попадания не делают.
+ */
+export const SPELL_ATTACK_ROLL_DELIVERY_TYPES: string[] = ['melee', 'ranged'];
+
+/**
+ * Все способы применения, которые знает справочник. Заданный способ решает
+ * вопрос атаки сам; незнакомое значение читается как «не задан», и тогда
+ * решает тип атаки — как в выгрузке заклинаний в VTTG.
+ */
+export const SPELL_DELIVERY_TYPES: string[] = [
+  'ranged',
+  'melee',
+  'self',
+  'touch',
+  'sight',
+  'none',
+];
+
+/**
+ * Типы атаки воздействия (`effect.attackType`), дающие бросок попадания, —
+ * для записей без способа применения.
+ */
+export const SPELL_ATTACK_TYPES: string[] = [
+  'MELEE',
+  'RANGE',
+  'MELEE_OR_RANGE',
+];
+
+/**
+ * Урон заклинания, которого справочник не дал: ни формул, ни тиров заговора —
+ * плиток урона у такого заклинания нет.
+ */
+export const EMPTY_SPELL_DAMAGE_FORMULAS: SpellDamageFormulas = {
+  base: [],
+  baseSelfTargets: [],
+  isSelfTargeted: false,
+  cantripTiers: [],
+  upcastNotation: null,
+};
+
+/** Прибавки от ячейки нет: ячейка круга самого заклинания либо бросок без ячейки. */
+export const EMPTY_SPELL_UPCAST_BONUS: SpellUpcastBonus = {
+  dice: [],
+  flatBonus: 0,
+};
+
+/** Адресат формулы воздействия «сам заклинатель» (`damageFormulaTargets`). */
+export const SPELL_SELF_FORMULA_TARGET = 'self';
+
+/** Цель воздействия «на себя» (`effect.targetType`). */
+export const SPELL_SELF_TARGET_TYPE = 'SELF';
+
+/** Подписи плитки и подсказки лечения заклинанием по виду лечения. */
+export const SPELL_HEAL_STAT_LABELS: Record<EffectHealKind, string> = {
+  hp: 'Лечение',
+  temp: 'Временные хиты',
+};
+
+/** Подписи кнопки броска лечения для скринридера по виду лечения. */
+export const SPELL_HEAL_ROLL_LABELS: Record<EffectHealKind, string> = {
+  hp: 'Бросок лечения заклинанием',
+  temp: 'Бросок временных хитов заклинанием',
+};
+
+/**
  * Префикс URL своего заклинания. Каталожные ссылки — обычные слаги раздела,
  * поэтому по префиксу лист отличает свои заклинания от выбранных из базы.
  */
@@ -3116,6 +3238,16 @@ export const THIRD_CASTER_SUBCLASSES: string[] = [
   'мистический рыцарь',
   'мистический ловкач',
 ];
+
+/**
+ * Заклинательная характеристика по названию подкласса (нижний регистр) для
+ * режима «Авто»: у воина и плута заклинания даёт подкласс, и по названию
+ * класса характеристику не найти — плитка показывала бы число без модификатора.
+ */
+export const SUBCLASS_SPELLCASTING_ABILITIES: Record<string, AbilityKey> = {
+  'мистический рыцарь': 'intelligence',
+  'мистический ловкач': 'intelligence',
+};
 
 /** Подпись ряда кружков ячеек в разделителе круга заклинаний. */
 export const SPELL_SLOTS_LABEL = 'Ячейки';
@@ -3303,26 +3435,25 @@ export const SPELLCASTING_STAT_LABELS: Record<
   { short: string; full: string }
 > = {
   saveDc: { short: 'Сл. спасбр.', full: 'Сложность спасброска' },
-  attack: { short: 'Атака закл.', full: 'Атака заклинанием' },
+  attack: { short: 'Атака', full: 'Атака заклинанием' },
 };
 
-/** Подписи плитки заклинательства для скринридера. */
+/** Подписи плитки заклинательства: подсказка и подпись для скринридера. */
 export const SPELLCASTING_TILE_LABELS = {
   edit: 'Настроить заклинательство',
+  editHint: 'нажмите, чтобы настроить',
   fixed: 'Заклинательство черты',
+  fixedHint: 'характеристику задала черта',
+} as const;
+
+/** Окно броска атаки заклинанием: заголовок и надпись кнопки. */
+export const SPELL_ATTACK_ROLL_LABELS = {
+  title: 'Атака заклинанием',
+  action: 'Бросить атаку',
 } as const;
 
 /** Значение «Авто (по классу)» в селекте заклинательной характеристики. */
 export const SPELLCASTING_ABILITY_AUTO = 'auto';
-
-/** Варианты выбора заклинательной характеристики (авто или конкретная). */
-export const SPELLCASTING_ABILITY_OPTIONS: Array<{
-  label: string;
-  value: AbilityKey | typeof SPELLCASTING_ABILITY_AUTO;
-}> = [
-  { label: 'Авто (по классу)', value: SPELLCASTING_ABILITY_AUTO },
-  ...ABILITY_ORDER.map((key) => ({ label: ABILITY_LABELS[key], value: key })),
-];
 
 /** Базовый путь деталей вида (`/{url}` и `/{url}/lineages`). */
 export const SPECIES_DETAIL_BASE_PATH = '/api/v2/species';
@@ -4176,8 +4307,41 @@ export const INVENTORY_ACTIVE_MENU_LABELS: Record<
   deactivate: 'Выключить',
 };
 
-/** Подпись пункта меню о восстановлении зарядов предмета. */
-export const INVENTORY_RESTORE_CHARGES_MENU_LABEL = 'Восстановить заряды';
+/**
+ * Подписи счётчика предмета по его виду: заряды магии и использования
+ * снаряжения работают одинаково, но называются по-разному.
+ */
+export const INVENTORY_CHARGES_KIND_LABELS: Record<
+  InventoryChargesKind,
+  {
+    /** Подпись плитки в строке предмета. */
+    stat: string;
+    /** Подпись траты для скринридера. */
+    spend: string;
+    /** Подсказка плитки, пока есть что тратить. */
+    spendHint: string;
+    /** Подсказка плитки, когда счётчик пуст. */
+    emptyHint: string;
+    /** Пункт меню о восстановлении. */
+    restore: string;
+  }
+> = {
+  charges: {
+    stat: 'Заряды',
+    spend: 'Потратить заряд',
+    spendHint: 'нажмите, чтобы потратить заряд',
+    emptyHint: 'Заряды закончились — восстановите их в меню предмета',
+    restore: 'Восстановить заряды',
+  },
+  uses: {
+    stat: 'Использования',
+    spend: 'Потратить использование',
+    spendHint: 'нажмите, чтобы потратить использование',
+    emptyHint:
+      'Использования закончились — восстановите их в меню предмета или уберите предмет',
+    restore: 'Восстановить использования',
+  },
+};
 
 /** Значок предмета, на который персонаж настроен. */
 export const INVENTORY_ATTUNED_BADGE_LABEL = 'Настроен';
@@ -4202,15 +4366,6 @@ export const INVENTORY_ACTIVE_BADGE_LABEL = 'Включён';
 /** Подсказка значка «Включён»: чем он отличается от «Надет». */
 export const INVENTORY_ACTIVE_BADGE_HINT =
   'Свойство предмета включено вручную; надетым предмет при этом быть не обязан';
-
-/** Подсказка плитки зарядов: что делает нажатие и когда оно недоступно. */
-export const INVENTORY_CHARGES_HINT_LABELS = {
-  spend: 'нажми, чтобы потратить заряд',
-  empty: 'Заряды закончились — восстанови их в меню предмета',
-};
-
-/** Подпись броска зарядов для скринридера. */
-export const INVENTORY_CHARGES_SPEND_LABEL = 'Потратить заряд';
 
 /**
  * Подписи пункта меню о смене хвата универсального оружия — по хвату, в который
@@ -4332,10 +4487,16 @@ export const INVENTORY_STAT_HINT_LABELS = {
 };
 
 /** Подсказка в тултипе о том, что плитка бросается по нажатию. */
-export const SHEET_ROLL_HINT_LABEL = 'нажми, чтобы бросить';
+export const SHEET_ROLL_HINT_LABEL = 'нажмите, чтобы бросить';
 
 /** Заголовок предупреждения о том, что тратить ячейки круга уже нечего. */
 export const SPELL_SLOTS_EMPTY_TOAST_TITLE = 'Ячейки закончились';
+
+/** Части подписи ячейки круга в окне броска («Ячейка 3 круга»). */
+export const SPELL_SLOT_LEVEL_LABELS = {
+  prefix: 'Ячейка',
+  suffix: 'круга',
+} as const;
 
 /**
  * Названия состояний справочника (`/api/v2/dictionaries/conditions`) — для
@@ -4602,7 +4763,7 @@ export const SPELL_DAMAGE_ROLL_LABEL = 'Бросок урона заклинан
  * заговоров подсказка обычная — ячеек они не тратят.
  */
 export const SPELL_DAMAGE_ROLL_HINT_LABEL =
-  'нажми, чтобы настроить бросок; ячейка тратится при броске';
+  'нажмите, чтобы настроить бросок; ячейка тратится при броске';
 
 /**
  * Префикс идентификатора и URL своего предмета инвентаря. Каталожные ссылки —
@@ -4795,6 +4956,7 @@ export const INVENTORY_BONUS_TARGET_PREFIXES: Record<
 
 /** Подписи целей бонуса, которые говорят сами за себя. */
 export const INVENTORY_BONUS_TARGET_LABELS: Record<
+  | 'all-ability-checks'
   | 'all-saving-throws'
   | 'all-speeds'
   | 'armor-class'
@@ -4807,6 +4969,7 @@ export const INVENTORY_BONUS_TARGET_LABELS: Record<
   | 'hit-points-max',
   string
 > = {
+  'all-ability-checks': 'Все проверки',
   'all-saving-throws': 'Все спасброски',
   'all-speeds': 'Все скорости',
   'armor-class': 'Класс доспеха',
@@ -5449,6 +5612,12 @@ export const INVENTORY_REMOVE_MENU_LABEL = 'Убрать из снаряжени
 /** Подпись пункта меню строки снаряжения о продаже предмета. */
 export const INVENTORY_SELL_MENU_LABEL = 'Продать';
 
+/**
+ * Подпись пункта меню о распаковке набора: позиции ложатся в снаряжение, а
+ * сам набор уходит.
+ */
+export const INVENTORY_UNPACK_MENU_LABEL = 'Распаковать набор';
+
 /** Единица количества в тексте подтверждения продажи («3 шт.»). */
 export const INVENTORY_QUANTITY_UNIT_LABEL = 'шт.';
 
@@ -5555,6 +5724,21 @@ export const LEGACY_NOTE_ID = 'note:legacy';
  * мастера повышения уровня: ответ фильтров переиспользуется между модалками.
  */
 export const CLASS_SOURCES_ASYNC_DATA_KEY = 'character-sheet:class-sources';
+
+/**
+ * Подписи замены варианта умения в мастере повышения уровня: при новом уровне
+ * класса колдун может заменить одно воззвание, мастер боевых искусств — манёвр.
+ */
+export const OPTION_REPLACEMENT_LABELS = {
+  title: 'Заменить вариант',
+  hint: 'Необязательно: на этом уровне можно заменить один ранее выбранный вариант на другой доступный.',
+  remove: 'Что убрать',
+  removeExplanation: 'Один из вариантов, взятых на прошлых уровнях',
+  take: 'На что заменить',
+  takeExplanation:
+    'Доступный на этом уровне вариант, которого у персонажа ещё нет',
+  takeAfterRemove: 'Сначала выберите, что убрать',
+} as const;
 
 /** Подписи мастера повышения уровня. */
 export const LEVEL_UP_WIZARD_LABELS: Record<
@@ -5886,6 +6070,29 @@ export const SHEET_MAGIC_ITEM_ADD_MODAL_LABELS = {
   selectedPrefix: 'Выбрано',
 } as const;
 
+/**
+ * Между слагом магического предмета и слагом выбранной основы в идентификаторе
+ * записи инвентаря. Двоеточий в слагах каталога нет.
+ */
+export const MAGIC_ITEM_VARIANT_ID_SEPARATOR = ':';
+
+/** Подписи окна выбора немагической основы магического предмета. */
+export const SHEET_MAGIC_ITEM_BASE_LABELS = {
+  title: 'Чем будет предмет',
+  subtitleSuffix: 'выбери предмет, на основе которого он сделан',
+  failed: 'Не удалось загрузить варианты основы',
+  failedDescription: 'Предмет добавлен без характеристик основы',
+} as const;
+
+/** Сколько основ игрок выбирает одному магическому предмету. */
+export const MAGIC_ITEM_BASE_CHOICE_COUNT = 1;
+
+/**
+ * Сколько связанных основ предмет несёт без вопроса: единственную лист берёт
+ * сам, а из большего числа выбирает игрок.
+ */
+export const MAGIC_ITEM_BASE_AUTO_LIMIT = 1;
+
 /** Подписи окна мастера класса: список классов и подклассов. */
 export const SHEET_CLASS_WIZARD_LIST_LABELS = {
   expandAria: 'Показать подклассы',
@@ -6116,6 +6323,13 @@ export const ABILITY_VARIANT_CHOICE_ID_SEGMENT = 'ability-variant';
  */
 export const OPTION_CHOICE_ID_SEGMENT = 'options';
 
+/**
+ * Вставка идентификатора замены варианта: `<список>-replace-<уровень>`, хвост
+ * на записи умения — `options-replace-<уровень>`. Ответ — пара «убранный
+ * вариант, взятый вместо него»; ответы самих ступеней замена не переписывает.
+ */
+export const OPTION_REPLACEMENT_ID_SEGMENT = 'replace';
+
 /** Сколько вариантов берут, когда справочник количества не назвал. */
 export const OPTION_CHOICE_DEFAULT_COUNT = 1;
 
@@ -6269,10 +6483,28 @@ export const SHEET_SKELETON_LOADING_LABEL = 'Лист персонажа заг�
 /** Подписи окна быстрой правки хитов. */
 export const SHEET_HEALTH_QUICK_LABELS = {
   title: 'Хиты',
-  expression: 'Точное значение, + или −',
-  expressionPlaceholder: 'напр. -7, +3 или 20',
-  expressionAria: 'Новое значение хитов или сдвиг',
+  expression: 'Урон или лечение',
   done: 'Готово',
+} as const;
+
+/**
+ * Ввод калькулятора хитов: `28` — количество (или точное значение по Enter),
+ * `-28`/`+10` — урон/лечение по Enter. Допускается цепочка слагаемых:
+ * `5+5` (дописано к текущим хитам) — точное значение 10, `-28-32` — урон 60.
+ * Первая группа — знак в начале ввода.
+ */
+export const HIT_POINT_INPUT_PATTERN = /^([+-])?\s*\d+(?:\s*[+-]\s*\d+)*$/;
+
+/** Одно слагаемое ввода калькулятора хитов: знак (может не быть) и число. */
+export const HIT_POINT_INPUT_TERM_PATTERN = /([+-]?)\s*(\d+)/g;
+
+/** Подписи калькулятора урона и лечения в окнах хитов. */
+export const SHEET_HIT_POINTS_CALCULATOR_LABELS = {
+  placeholder: 'Сколько хитов',
+  aria: 'Количество урона или лечения',
+  damage: 'Урон',
+  heal: 'Лечение',
+  hint: 'Урон сначала снимает временные хиты. Enter: «-7» — урон, «+3» — лечение, «20» — точное значение.',
 } as const;
 
 /** Подписи окна владения и мастерства оружием. */
@@ -6286,12 +6518,40 @@ export const SHEET_WEAPON_PROFICIENCIES_LABELS = {
 export const SHEET_DAMAGE_MODAL_LABELS = {
   formula: 'Формула',
   dice: 'Кости урона',
-  removeDie: 'Убрать кость урона',
+  removeDie: 'Убрать кость',
   addDie: 'Добавить кость',
   ability: 'Характеристика',
   bonus: 'Доп. бонус',
   riders: 'Прибавки по применению',
+  healDice: 'Кости',
+  slotLevel: 'Ячейка',
+  upcastPerLevel: 'за каждый круг выше',
+  noUpcastHelp: 'Усиления костями в справочнике нет',
 } as const;
+
+/** Подписи окна броска лечения заклинанием по виду лечения. */
+export const SHEET_HEAL_MODAL_LABELS: Record<
+  EffectHealKind,
+  SpellHealModalLabels
+> = {
+  hp: {
+    action: 'Бросить лечение',
+    applyToSelf: 'Прибавить к своим хитам',
+    applyHint: 'Хиты не поднимутся выше максимума',
+  },
+  temp: {
+    action: 'Бросить временные хиты',
+    applyToSelf: 'Получить временные хиты',
+    applyHint: 'Временные хиты не складываются: останется большее значение',
+  },
+};
+
+/**
+ * Заголовок уведомления, что новые временные хиты не больше уже имеющихся: по
+ * правилам они не складываются, и лист оставляет прежние.
+ */
+export const SPELL_TEMPORARY_HIT_POINTS_KEPT_TOAST_TITLE =
+  'Временные хиты не изменились';
 
 /**
  * Токен «урон того же типа, что у оружия» в части урона эффекта: тип на выбор
@@ -6338,10 +6598,23 @@ export const SHEET_CLASS_RESOURCE_MODAL_LABELS = {
   recoveryAmount: 'Сколько зарядов вернёт отдых',
 } as const;
 
-/** Подписи заглушек дровера листа. */
-export const SHEET_DRAWER_LABELS = {
-  notFoundTitle: 'Лист не найден',
+/** Заголовок заглушки «лист не нашёлся»: свой лист и чужой по ссылке. */
+export const SHEET_NOT_FOUND_TITLES: Record<'own' | 'shared', string> = {
+  own: 'Лист не найден',
+  shared: 'Лист недоступен',
+};
+
+/**
+ * Подписи хоста листа: заглушка ошибки загрузки и действия, которые
+ * контейнеры предлагают, когда лист не нашёлся.
+ */
+export const SHEET_HOST_LABELS = {
   errorTitle: 'Не удалось загрузить лист',
+  toList: 'К списку листов',
+  toHome: 'На главную',
+  emptyTitle: 'Лист не выбран',
+  emptyDescription:
+    'Выберите лист персонажа из списка, чтобы открыть его здесь',
 } as const;
 
 /** Подписи списка листов персонажа. */
@@ -6408,13 +6681,58 @@ export const SHEET_ROLL_MODAL_LABELS = {
   modeCancelled: 'Преимущество и помеха гасят друг друга — бросок обычный',
 } as const;
 
-/** Подписи окна заклинательной характеристики. */
+/** Подписи окна настройки заклинательства. */
 export const SHEET_SPELLCASTING_MODAL_LABELS = {
   ability: 'Характеристика',
-  autoPrefix: 'Определяется по классу',
+  /** Пункт «Авто» с названием характеристики класса в скобках. */
+  autoByClassPrefix: 'Авто (по классу: ',
+  autoByClassSuffix: ')',
+  /** То же, когда класс характеристику не задаёт. */
+  autoByClass: 'Авто (по классу)',
+  /** Подсказка под выбором: характеристику задаёт класс. */
+  byClassHintPrefix: 'Определяется по классу: ',
+  byClassHintSuffix: '.',
+  noClassHint: 'Класс характеристику не задаёт — выберите её вручную.',
   abilityModifier: 'Модификатор характеристики',
   proficiencyBonus: 'Бонус мастерства',
+  /** Галка «считать не по правилам»: под ней число по правилам. */
+  customBase: 'Своё число вместо расчёта',
+  customBaseValue: 'Своё число',
+  ruleValuePrefix: 'По правилам: ',
+  /** Прибавки предметов и эффектов: идут поверх настройки. */
+  effectBonus: 'Предметы и эффекты',
+  exhaustion: 'Истощение',
+  none: 'не определена',
   formulaHint:
     `Сложность спасброска = ${SPELL_SAVE_DC_BASE} + бонус мастерства + `
     + 'модификатор характеристики. Бонус атаки — то же без базового значения.',
+  bonusesHint:
+    'Свой бонус берётся от характеристики, от бонуса мастерства либо задаётся '
+    + 'числом — и ложится поверх основы. Предметы и эффекты прибавляются сверху.',
 } as const;
+
+/**
+ * Кнопка «Сотворить» в строке заклинания: подпись и подсказки по тому, что
+ * сделает нажатие.
+ */
+export const SPELL_CAST_LABELS = {
+  label: 'Сотворить',
+  icon: 'tabler:sparkles',
+  attackAndDamage: 'бросок атаки, затем урон',
+  attack: 'бросок атаки',
+  damage: 'бросок урона',
+  hp: 'бросок лечения',
+  temp: 'бросок временных хитов',
+  slotPrefix: 'тратит ячейку ',
+  slotSuffix: ' круга',
+  cantrip: 'заговор ячейку не тратит',
+} as const;
+
+/**
+ * Разделитель частей составной подписи заклинательства: подсказки плитки
+ * («Сл 13 · Атака +5»), кнопки «Сотворить» и строк окна настройки.
+ */
+export const SPELLCASTING_LABEL_SEPARATOR = ' · ';
+
+/** Разделитель частей подписи под названием заклинания (источник, школа). */
+export const SPELL_SUBTITLE_SEPARATOR = '·';

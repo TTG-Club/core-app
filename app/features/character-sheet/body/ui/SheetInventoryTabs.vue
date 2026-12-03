@@ -13,6 +13,7 @@
     SheetTab,
     SheetTabSlot,
     SpellcastingBreakdown,
+    SpellCastRequest,
     SpellDamageRoll,
     SpellSlotKind,
     SpellSlotRow,
@@ -42,6 +43,9 @@
   import SheetSpellsTab from './SheetSpellsTab.vue';
 
   const props = defineProps<{
+    /** Ключ открытого листа: с каким листом работает компонент. */
+    sheetKey: string;
+
     currency: CharacterCurrency;
     customCurrencies: CharacterCustomCurrency[];
     inventory: CharacterInventoryItem[];
@@ -113,6 +117,7 @@
     'copy-innate-spell': [spellUrl: string];
     'remove-innate-spell': [spellUrl: string];
     'roll-spell-damage': [roll: SpellDamageRoll];
+    'cast-spell': [cast: SpellCastRequest];
     'toggle-spell-prepared': [spellUrl: string];
     'toggle-innate-spell-prepared': [spellUrl: string];
     'toggle-spell-slot': [level: number, index: number, kind: SpellSlotKind];
@@ -232,6 +237,15 @@
 
   function handleSpellDamageRoll(roll: SpellDamageRoll) {
     emit('roll-spell-damage', roll);
+  }
+
+  /**
+   * Пробрасывает сотворение заклинания из вкладки заклинаний наверх.
+   *
+   * @param cast атака, урон и круг сотворяемого заклинания.
+   */
+  function handleSpellCast(cast: SpellCastRequest) {
+    emit('cast-spell', cast);
   }
 
   function handleSpellPreparedToggle(spellUrl: string) {
@@ -942,6 +956,7 @@
 
           <SheetEquipmentTab
             v-else-if="activeSlot === 'equipment'"
+            :sheet-key="sheetKey"
             :currency="currency"
             :custom-currencies="customCurrencies"
             :inventory="inventory"
@@ -970,6 +985,7 @@
 
           <SheetSpellsTab
             v-else-if="activeSlot === 'spells'"
+            :sheet-key="sheetKey"
             :spells="spells"
             :innate-spells="innateSpells"
             :class-spells="classSpells"
@@ -986,6 +1002,7 @@
             @copy-innate-spell="handleInnateSpellCopy"
             @remove-innate-spell="handleInnateSpellRemove"
             @roll-spell-damage="handleSpellDamageRoll"
+            @cast-spell="handleSpellCast"
             @toggle-spell-prepared="handleSpellPreparedToggle"
             @toggle-innate-spell-prepared="handleInnateSpellPreparedToggle"
             @toggle-spell-slot="handleSpellSlotToggle"
@@ -993,6 +1010,7 @@
 
           <SheetFeaturesTab
             v-else-if="activeSlot === 'features'"
+            :sheet-key="sheetKey"
             :features="features"
             @add-feature="handleFeatureAdd"
             @add-feat="handleFeatAdd"
@@ -1002,12 +1020,14 @@
 
           <SheetEffectsTab
             v-else-if="activeSlot === 'effects'"
+            :sheet-key="sheetKey"
             @add-effect="handleEffectAdd"
             @edit-effect="handleEffectEdit"
           />
 
           <SheetPersonalityTab
             v-else-if="activeSlot === 'personality'"
+            :sheet-key="sheetKey"
             @edit-appearance="handlePersonalityEdit"
             @edit-description="handlePersonalityDescriptionEdit"
             @edit-background="handleBackgroundEdit"
@@ -1015,6 +1035,7 @@
 
           <SheetNotesTab
             v-else
+            :sheet-key="sheetKey"
             @add-note="handleNoteAdd"
             @edit-note="handleNoteEdit"
             @remove-note="handleNoteRemove"

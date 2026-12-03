@@ -271,6 +271,19 @@ export default defineNuxtConfig({
       websocket: true,
     },
 
+    // Кэш ответов каталога (server/domain/catalog-cache): в памяти процесса,
+    // давно не читанные ответы вытесняются. `ttl` — страховка для правок мимо
+    // сайта (заливки скриптами, правки в базе): они появятся не позже этого
+    // срока. Правка через сайт сбрасывает кэш сразу.
+    storage: {
+      'catalog-cache': {
+        driver: 'lru-cache',
+        max: 2000,
+        maxSize: bytes('64MB') || 64000000,
+        ttl: ms('10m'),
+      },
+    },
+
     // Минификация для уменьшения размера
     minify: true,
 
@@ -294,6 +307,13 @@ export default defineNuxtConfig({
             tokensPerInterval: 200,
             interval: ms('1m'),
             headers: true,
+            // Запросы, которые сайт шлёт сам себе при отрисовке страницы на
+            // сервере, приходят без адреса посетителя. Лимитер считал их по
+            // пустому адресу в одном ведре на весь сайт: 200 запросов в минуту
+            // на всех посетителей и ботов сразу, и страницы падали с 429.
+            // У запроса снаружи адрес есть всегда, поэтому пустой адрес —
+            // только свои, внутренние запросы.
+            whiteList: [''],
           },
         },
       },
@@ -529,6 +549,10 @@ export default defineNuxtConfig({
     // Переопределяется через NUXT_VTTG_UPDATE_BASE_URL.
     vttg: {
       updateBaseUrl: 'https://update-v.ttg.club/vttg/',
+      // Документация, которую выкладывает сборка VTTG: папки каналов
+      // `release/` и `dev/`, в каждой `latest.json` и папки версий со
+      // страницами. Переопределяется через NUXT_VTTG_DOCS_BASE_URL.
+      docsBaseUrl: 'https://update-v.ttg.club/vttg/docs/',
       // core-api каналов компендиума VTTG — те же, откуда их качает приложение
       // (CHANNELS в vttg/packages/server/src/modules/compendium/compendiumUpdate.ts).
       // Админка любого сайта видит и поднимает версии обоих каналов.

@@ -1,16 +1,26 @@
 <script setup lang="ts">
   import type { CreatureOption } from '~initiative/model';
 
-  import type { EncounterCreature } from '../model';
+  import type { CustomCreatureDraft, EncounterCreature } from '../model';
 
-  import { useCreatureSearch } from '~initiative/composables';
+  import {
+    useCreatureDrawer,
+    useCreatureSearch,
+  } from '~initiative/composables';
 
   import {
     BESTIARY_PAGE_PREFIX,
+    CREATURE_SEARCH_HINT_LABEL,
+    CREATURE_SEARCH_NOT_FOUND_LABEL,
+    CUSTOM_CREATURE_LABELS,
+    formatExperience,
     getCreatureExperience,
     MAX_ROW_COUNT,
     MIN_ROW_COUNT,
+    TRANSFER_LABELS,
   } from '../model';
+  import EncounterCustomCreatureForm from './EncounterCustomCreatureForm.vue';
+  import EncounterNumberInput from './EncounterNumberInput.vue';
 
   const { creatures, canAdd = true } = defineProps<{
     creatures: Array<EncounterCreature>;
@@ -18,24 +28,28 @@
   }>();
 
   const emit = defineEmits<{
-    add: [option: CreatureOption, count: number];
-    update: [
+    'add': [option: CreatureOption, count: number];
+    'add-custom': [draft: CustomCreatureDraft];
+    'update': [
       id: string,
       patch: Partial<Pick<EncounterCreature, 'count' | 'inLair'>>,
     ];
-    remove: [id: string];
-    clear: [];
+    'remove': [id: string];
+    'clear': [];
+    'transfer': [];
   }>();
 
   const { searchTerm, options, isLoading } = useCreatureSearch();
+  const { openCreature } = useCreatureDrawer();
 
   const selected = ref<CreatureOption | undefined>(undefined);
   const batchCount = ref(MIN_ROW_COUNT);
+  const [isCustomFormOpen, toggleCustomForm] = useToggle(false);
 
   const emptyLabel = computed(() =>
     searchTerm.value.trim()
-      ? 'Ничего не найдено'
-      : 'Начните вводить название существа',
+      ? CREATURE_SEARCH_NOT_FOUND_LABEL
+      : CREATURE_SEARCH_HINT_LABEL,
   );
 
   const rows = computed(() =>
@@ -44,14 +58,17 @@
 
       return {
         ...creature,
-        href: `${BESTIARY_PAGE_PREFIX}${creature.url}`,
+        href: creature.url
+          ? `${BESTIARY_PAGE_PREFIX}${creature.url}`
+          : undefined,
         hasLair: creature.experienceInLair !== undefined,
-        experienceText: experience.toLocaleString('ru-RU'),
-        totalText: (experience * creature.count).toLocaleString('ru-RU'),
+        experienceText: formatExperience(experience),
+        totalText: formatExperience(experience * creature.count),
       };
     }),
   );
 
+  /** Добавляет выбранное существо в столкновение и очищает форму поиска. */
   function submit(): void {
     if (!selected.value || !canAdd) {
       return;
@@ -64,17 +81,15 @@
     batchCount.value = MIN_ROW_COUNT;
   }
 
-  function handleCountUpdate(
-    id: string,
-    value: number | null | undefined,
-  ): void {
-    if (typeof value === 'number') {
-      emit('update', id, { count: value });
+  /**
+   * Открывает карточку существа бестиария в дровере; у своего монстра
+   * карточки нет.
+   * @param url URL существа в бестиарии.
+   */
+  function openRowCreature(url: string | undefined): void {
+    if (url) {
+      openCreature(url);
     }
-  }
-
-  function handleLairUpdate(id: string, value: boolean): void {
-    emit('update', id, { inLair: value });
   }
 </script>
 
@@ -90,12 +105,34 @@
       Существа
 
       <UButton
+        size="xs"
+        color="neutral"
+        variant="ghost"
+        icon="tabler:pencil-plus"
+        class="ml-auto"
+        :aria-expanded="isCustomFormOpen"
+        @click.left.exact.prevent="toggleCustomForm()"
+      >
+        {{ CUSTOM_CREATURE_LABELS.toggle }}
+      </UButton>
+
+      <UButton
+        v-if="creatures.length"
+        size="xs"
+        variant="soft"
+        icon="tabler:swords"
+        :aria-label="TRANSFER_LABELS.buttonAria"
+        @click.left.exact.prevent="emit('transfer')"
+      >
+        {{ TRANSFER_LABELS.button }}
+      </UButton>
+
+      <UButton
         v-if="creatures.length"
         size="xs"
         color="neutral"
         variant="ghost"
         icon="tabler:eraser"
-        class="ml-auto"
         @click.left.exact.prevent="emit('clear')"
       >
         Очистить
@@ -123,14 +160,14 @@
           class="w-full"
           :disabled="!canAdd"
         >
-          <template #item-trailing="{ item }">
+          <template #item-trailing="{ item: option }">
             <UBadge
-              v-if="item.challengeRating"
+              v-if="option.challengeRating"
               size="sm"
               color="neutral"
               variant="subtle"
             >
-              ПО {{ item.challengeRating }}
+              ПО {{ option.challengeRating }}
             </UBadge>
           </template>
 
@@ -164,11 +201,20 @@
       />
     </form>
 
+    <UCollapsible v-model:open="isCustomFormOpen">
+      <template #content>
+        <EncounterCustomCreatureForm
+          :disabled="!canAdd"
+          @add="emit('add-custom', $event)"
+        />
+      </template>
+    </UCollapsible>
+
     <p
       v-if="!rows.length"
       class="text-sm text-secondary"
     >
-      Найдите существ в бестиарии и добавьте их в столкновение.
+      {{ CUSTOM_CREATURE_LABELS.emptyList }}
     </p>
 
     <ul
@@ -181,13 +227,29 @@
         class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2"
       >
         <div class="flex min-w-40 flex-1 flex-col">
-          <NuxtLink
+          <ULink
+            v-if="row.href"
             :to="row.href"
-            target="_blank"
             class="font-medium text-highlighted hover:text-primary"
+            @click.left.exact.prevent="openRowCreature(row.url)"
           >
             {{ row.name }}
-          </NuxtLink>
+          </ULink>
+
+          <span
+            v-else
+            class="flex items-center gap-2 font-medium text-highlighted"
+          >
+            {{ row.name }}
+
+            <UBadge
+              size="sm"
+              color="neutral"
+              variant="subtle"
+            >
+              {{ CUSTOM_CREATURE_LABELS.badge }}
+            </UBadge>
+          </span>
 
           <span class="text-xs text-muted tabular-nums">
             ПО {{ row.challengeRating }} · опыт {{ row.experienceText }} · всего
@@ -199,16 +261,16 @@
           v-if="row.hasLair"
           :model-value="row.inLair"
           label="В логове"
-          @update:model-value="handleLairUpdate(row.id, $event)"
+          @update:model-value="emit('update', row.id, { inLair: $event })"
         />
 
-        <UInputNumber
+        <EncounterNumberInput
           :model-value="row.count"
           :min="MIN_ROW_COUNT"
           :max="MAX_ROW_COUNT"
           class="w-24"
           aria-label="Количество существ"
-          @update:model-value="handleCountUpdate(row.id, $event)"
+          @update:model-value="emit('update', row.id, { count: $event })"
         />
 
         <UButton

@@ -19,6 +19,8 @@
         <StatsBlock
           :cost="item.cost"
           :weight="item.weight"
+          :uses="item.uses"
+          :contents="item.contents"
         />
       </div>
     </template>

@@ -201,6 +201,27 @@ export interface ToolCreate {
   crafts: Array<ToolCraftRef>; // что создаётся инструментом — для мастерской бастиона
 }
 
+/**
+ * Позиция набора: ссылка на предмет раздела «Предметы» и количество. Позиция без
+ * ссылки — свободное уточнение, лист персонажа заведёт её по названию.
+ */
+export interface ItemKitEntry {
+  url: string | undefined;
+  name: string | undefined; // снимок названия на момент сохранения
+  quantity: number | undefined; // пусто — одна штука
+  description: string | undefined; // уточнение («по вашему выбору»)
+}
+
+/** Пустая позиция набора. */
+export function createEmptyKitEntry(): ItemKitEntry {
+  return {
+    url: undefined,
+    name: undefined,
+    quantity: undefined,
+    description: undefined,
+  };
+}
+
 export interface ItemCreate extends EditorBaseInfoState {
   category: ItemCategory; // категория
   types: Array<string>; // типы
@@ -216,6 +237,10 @@ export interface ItemCreate extends EditorBaseInfoState {
    * стрелковое оружие на листе — с 0.8.62 система не спрашивает тип боеприпаса.
    */
   consumable: boolean;
+  /** Содержимое набора; пустой список — предмет не набор. */
+  contents: Array<ItemKitEntry>;
+  /** Число использований («Набор целителя» — 10); пусто — счётчика нет. */
+  uses: number | null | undefined;
   weapon: WeaponCreate; // данные оружия
   armor: ArmorCreate; // данные доспеха
   tool: ToolCreate; // данные инструмента
@@ -296,6 +321,8 @@ export function createEmptyItem(): ItemCreate {
     image: undefined,
     equipmentCategory: undefined,
     consumable: false,
+    contents: [],
+    uses: undefined,
     tags: [],
     weapon: createEmptyWeapon(),
     armor: createEmptyArmor(),
@@ -498,6 +525,9 @@ export function normalizeLoadedItem(
     // Незаданный признак приходит как `null`: галочке нужен именно `false`,
     // иначе она встанет в неопределённое состояние
     consumable: raw.consumable === true,
+    // Предметы до появления наборов приходят без поля или с `null`
+    contents: Array.isArray(raw.contents) ? raw.contents : [],
+    uses: typeof raw.uses === 'number' ? raw.uses : undefined,
     activeEffects: normalizeLoadedActiveEffects(raw.activeEffects),
   };
 
@@ -569,6 +599,12 @@ export function normalizeItemBeforeSubmit(state: ItemCreate): ItemCreate {
     ),
     armor: state.category === 'ARMOR' ? state.armor : createEmptyArmor(),
     tool: state.category === 'TOOL' ? state.tool : createEmptyTool(),
+    // Пустые строки формы не сохраняем: позиции без ссылки и названия нечего
+    // класть в инвентарь
+    contents: state.contents.filter((entry) => entry.url || entry.name?.trim()),
+    // Пустое поле уходит явным `null`: без ключа бэкенд оставил бы прежнее
+    // значение, и счётчик было бы не снять
+    uses: state.uses || null,
     activeEffects: normalizeActiveEffects(
       state.activeEffects,
       getItemEffectContext(state.category),
