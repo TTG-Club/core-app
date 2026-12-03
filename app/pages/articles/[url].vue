@@ -8,6 +8,7 @@
     ARTICLES_ADMIN_ROUTE,
     ARTICLES_API_PATH,
     ARTICLES_ROUTE,
+    getArticleCoverPath,
     getArticleMarkdown,
     getArticlePreviewText,
     NEWS_ROUTE,
@@ -52,8 +53,12 @@
     ogTitle: () => article.value?.title ?? '',
     ogDescription: getSeoDescription,
     ogImage: () =>
-      getVideoPoster(article.value?.videoUrl, article.value?.previewImageUrl)
-      ?? undefined,
+      getVideoPoster(
+        article.value?.videoUrl,
+        article.value?.previewImageUrl
+          ? getArticleCoverPath(article.value.url)
+          : undefined,
+      ) ?? undefined,
     titleTemplate: '%s | TTG Club',
   });
 
