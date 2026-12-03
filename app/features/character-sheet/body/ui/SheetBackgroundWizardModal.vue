@@ -1,6 +1,8 @@
 <script setup lang="ts">
   import type { TabsItem } from '@nuxt/ui';
 
+  import type { FeatRefTarget } from '~feats/composable';
+
   import type {
     AbilityBonusMode,
     AbilityKey,
@@ -18,6 +20,7 @@
 
   import { ACTION_LABELS } from '~/shared/consts';
   import { BackgroundDrawer } from '~backgrounds/drawer';
+  import { loadRefNames } from '~feats/composable';
   import { FeatDrawer } from '~feats/drawer';
   import { MarkupRender } from '~ui/markup';
 
@@ -51,6 +54,7 @@
     CUSTOM_BACKGROUND_LABELS,
     FEATS_DETAIL_BASE_PATH,
     FEATURE_ORIGIN_LABELS,
+    getBackgroundUnnamedFeatUrls,
     getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChoiceSpellClassUrls,
@@ -915,14 +919,23 @@
       { method: 'GET', retry: 0 },
     );
 
-    // Ссылки на инструменты бывают без названия — его даёт каталог, поэтому
-    // разбор ждёт фоновую загрузку.
-    await toolCatalogLoading;
+    // Ссылки на инструменты и черты бывают без названия. Инструментам его даёт
+    // каталог, который уже грузится фоном; черт без названия обычно две-три,
+    // поэтому догружаются только их карточки, а не весь список черт.
+    const unnamedFeatTargets = getBackgroundUnnamedFeatUrls(response).map(
+      (featUrl): FeatRefTarget => ({ section: 'feats', url: featUrl }),
+    );
+
+    const [, featNames] = await Promise.all([
+      toolCatalogLoading,
+      loadRefNames(unnamedFeatTargets),
+    ]);
 
     return parseBackgroundDetail(
       response,
       skillNames.value,
       toolCatalogItems.value,
+      featNames,
     );
   }
 

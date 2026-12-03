@@ -3,6 +3,7 @@ import type { RenderNode } from '~ui/markup';
 import type {
   AbilityKey,
   ArmorDexterityMod,
+  BackgroundFeatOption,
   BackgroundOption,
   BackgroundSummary,
   CatalogSpellDetail,
@@ -3662,32 +3663,53 @@ const backgroundDetailSchema = z.object({
   startingEquipment: z.unknown().optional(),
 });
 
-/** Ссылки предыстории с непустой подписью — те, что лист может показать. */
+/**
+ * Ссылка предыстории на запись справочника. Название — снимок на момент
+ * сохранения, его может не быть: тогда его подставляют по адресу.
+ */
 interface BackgroundRef {
   url: string;
   name: string | null;
 }
 
+/** Известное название записи справочника под её адресом. */
+interface NamedRef {
+  url: string;
+  name: string;
+}
+
 /**
- * Ссылки на инструменты с названиями из каталога. Снимок названия в ссылке
- * необязателен: записи, сохранённые без него, иначе выпали бы из листа, и
- * предыстория показывала бы «инструмент: нет». Снимок, если он есть, главнее.
+ * Есть ли у ссылки снимок названия. Пробелы снимком не считаются.
  *
- * @param toolRefs ссылки на карточки инструментов.
- * @param toolEntries инструменты каталога сайта.
- * @returns те же ссылки; ненайденная в каталоге остаётся без названия.
+ * @param reference ссылка предыстории.
+ * @returns true — название сохранено в самой ссылке.
  */
-function nameToolRefs(
-  toolRefs: BackgroundRef[],
-  toolEntries: ToolCatalogEntry[],
+function hasRefName(reference: BackgroundRef): boolean {
+  return Boolean(reference.name?.trim());
+}
+
+/**
+ * Подставляет ссылкам без снимка названия из известных записей. Записи,
+ * сохранённые без снимка, иначе выпали бы из листа: предыстория показывала бы
+ * «инструмент: нет» или пустой выбор черты. Снимок, если он есть, главнее.
+ *
+ * @param references ссылки на записи справочника.
+ * @param namedRefs записи с адресом и названием.
+ * @returns те же ссылки; ненайденная остаётся без названия.
+ */
+function nameRefs(
+  references: BackgroundRef[],
+  namedRefs: ReadonlyArray<NamedRef>,
 ): BackgroundRef[] {
-  const toolNamesByUrl = new Map(
-    toolEntries.map((toolEntry) => [toolEntry.url, toolEntry.name]),
+  const namesByUrl = new Map(
+    namedRefs.map((namedRef) => [namedRef.url, namedRef.name]),
   );
 
-  return toolRefs.map((reference) => ({
+  return references.map((reference) => ({
     url: reference.url,
-    name: reference.name || toolNamesByUrl.get(reference.url) || null,
+    name: hasRefName(reference)
+      ? reference.name
+      : (namesByUrl.get(reference.url) ?? null),
   }));
 }
 
@@ -3702,7 +3724,7 @@ function toToolProficiencies(
   toolRefs: BackgroundRef[],
   toolEntries: ToolCatalogEntry[],
 ): CharacterToolProficiency[] {
-  return nameToolRefs(toolRefs, toolEntries)
+  return nameRefs(toolRefs, toolEntries)
     .filter((reference) => reference.name)
     .map((reference) => ({ name: reference.name ?? '', url: reference.url }));
 }
@@ -3729,7 +3751,7 @@ function toBackgroundToolChoice(
     kind: 'tool',
     label: BACKGROUND_TOOL_CHOICE_LABEL,
     count: choice.count,
-    listed: nameToolRefs(choice.from, toolEntries)
+    listed: nameRefs(choice.from, toolEntries)
       .filter((reference) => reference.name)
       .map((reference) => reference.name ?? ''),
   };
@@ -3754,17 +3776,39 @@ function hasOwnBackgroundGrants(grants: FeatSummary): boolean {
 }
 
 /**
+ * Адреса черт на выбор, сохранённых в предыстории без снимка названия. Только
+ * их названия и надо догружать — обычно это две-три карточки, а не весь
+ * список черт.
+ *
+ * @param input сырой детальный ответ предыстории.
+ * @returns адреса черт без названия; пусто при неожиданном ответе.
+ */
+export function getBackgroundUnnamedFeatUrls(input: unknown): string[] {
+  const result = backgroundDetailSchema.safeParse(input);
+
+  if (!result.success) {
+    return [];
+  }
+
+  return result.data.featChoices
+    .filter((reference) => !hasRefName(reference))
+    .map((reference) => reference.url);
+}
+
+/**
  * Валидация детального ответа `GET /api/v2/backgrounds/{url}`.
  *
  * @param input сырой детальный ответ предыстории.
  * @param skillNames имена всех навыков персонажа (для распознавания навыков).
  * @param toolEntries инструменты каталога — названия ссылкам без снимка.
+ * @param featNames названия черт на выбор, сохранённых без снимка.
  * @returns деталь предыстории или null при неожиданном ответе.
  */
 export function parseBackgroundDetail(
   input: unknown,
   skillNames: string[],
   toolEntries: ToolCatalogEntry[],
+  featNames: BackgroundFeatOption[],
 ): BackgroundSummary | null {
   const result = backgroundDetailSchema.safeParse(input);
 
@@ -3839,12 +3883,12 @@ export function parseBackgroundDetail(
     featUrl: feat.url,
     featName: feat.name,
     featSubchoice: feat.subchoice,
-    featChoices: detail.featChoices
-      .filter((reference) => reference.name)
-      .map((reference) => ({
-        url: reference.url,
-        name: reference.name ?? '',
-      })),
+    // Черта без названия остаётся с адресом вместо подписи: она выбирается по
+    // адресу, а без варианта игрок остался бы вовсе без черты.
+    featChoices: nameRefs(detail.featChoices, featNames).map((reference) => ({
+      url: reference.url,
+      name: reference.name ?? reference.url,
+    })),
     ownGrants,
     equipment: detail.equipment,
     startingEquipment: toStartingEquipmentOptions(detail.startingEquipment),
