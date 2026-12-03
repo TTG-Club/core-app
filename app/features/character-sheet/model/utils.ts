@@ -16457,9 +16457,28 @@ export function getChoiceRequiredCount(
   choice: ClassChoice,
   optionCount: number,
   status: SheetChoicePoolStatus = 'ready',
+  proficiencyBonus?: number,
 ): number {
-  return status === 'ready'
-    ? Math.min(choice.count, optionCount)
+  const count = getChoiceCount(choice, proficiencyBonus);
+
+  return status === 'ready' ? Math.min(count, optionCount) : count;
+}
+
+/**
+ * Сколько вариантов даёт выбор: записанное количество, а у выбора «по бонусу
+ * мастерства» — сам бонус. Без бонуса (мастер его не знает) остаётся
+ * записанное количество, как до появления флага.
+ *
+ * @param choice распознанный выбор.
+ * @param proficiencyBonus бонус мастерства персонажа.
+ * @returns количество вариантов.
+ */
+export function getChoiceCount(
+  choice: ClassChoice,
+  proficiencyBonus?: number,
+): number {
+  return choice.countEqualsProficiencyBonus && proficiencyBonus
+    ? Math.max(1, proficiencyBonus)
     : choice.count;
 }
 
@@ -16832,6 +16851,12 @@ export interface ChoiceControlInput extends ChoicePickerOptionsInput {
   origin?: SheetChoiceOrigin;
 
   /**
+   * Бонус мастерства персонажа — количество у выбора «равно бонусу
+   * мастерства». Не задан — берётся записанное количество.
+   */
+  proficiencyBonus?: number;
+
+  /**
    * Своё пояснение вместо подписи по виду выбора: владения самого класса даёт
    * не умение, и «Умение даёт…» там сбивало бы с толку.
    */
@@ -16871,7 +16896,12 @@ export function buildChoiceControl(
 
   const options = toChoicePickerOptions(choice, input.names, input);
 
-  const requiredCount = getChoiceRequiredCount(choice, options.length, status);
+  const requiredCount = getChoiceRequiredCount(
+    choice,
+    options.length,
+    status,
+    input.proficiencyBonus,
+  );
 
   const title =
     choice.label

@@ -215,6 +215,10 @@ const mechanicsChoicesSchema = z
       type: z.string().nullable().catch(null),
       label: z.string().nullable().catch(null),
       count: z.coerce.number().nullable().catch(null),
+      // Количество равно бонусу мастерства («Ритуальный заклинатель»): `count`
+      // у такого выбора — запасное значение, и требование считает лист по
+      // бонусу персонажа. У записей до появления флага поля нет.
+      countEqualsProficiencyBonus: z.boolean().nullable().catch(null),
       grants: z.string().nullable().catch(null),
       // Уровень, с которого выбор открывается: умение спрашивает одно и то же
       // не один раз — компетентность плута приходит на первом уровне и на
@@ -1210,7 +1214,15 @@ function toMechanicChoices(
       buildMechanicChoices(
         { ...choice, count: step.count, requiredLevel: step.level },
         ownerId,
-      ).map((entry) => ({ ...entry, requiredLevel: step.level })),
+      ).map((entry) => ({
+        ...entry,
+        requiredLevel: step.level,
+        // Как и уровень, флаг одинаков для любого вида выбора: количество по
+        // бонусу мастерства считает уже мастер, знающий персонажа
+        ...(choice.countEqualsProficiencyBonus
+          ? { countEqualsProficiencyBonus: true }
+          : {}),
+      })),
     ),
   );
 }

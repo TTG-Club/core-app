@@ -31,6 +31,7 @@
     FEATS_SELECT_PATH,
     FEATURE_ORIGIN_LABELS,
     fetchFeatDetail,
+    getCharacterProficiencyBonus,
     getFeatAbilityIncreases,
     getFeatSpellcastingAbility,
     getFeatUrlFromFeatureId,
@@ -393,6 +394,7 @@
               status:
                 choice.kind === 'spell' ? getSpellPoolStatus(choice) : 'ready',
               toolEntries: toolCatalogItems.value,
+              proficiencyBonus: getCharacterProficiencyBonus(character.value),
               origin: {
                 featureName: summary.name,
                 originLabel: FEATURE_ORIGIN_LABELS.feat,
