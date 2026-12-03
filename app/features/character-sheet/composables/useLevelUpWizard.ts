@@ -59,6 +59,7 @@ import {
   filterClassOptionsBySources,
   getAbilityImprovementSpent,
   getCharacterClasses,
+  getCharacterProficiencyBonus,
   getChosenProficientSkills,
   getEffectiveAbilities,
   getFeatChoiceOptions,
@@ -1426,6 +1427,20 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
   }
 
   /**
+   * Бонус мастерства, который персонаж получит по итогам повышения: выбор
+   * «по бонусу мастерства» спрашивается на новом уровне, а не на прежнем.
+   */
+  const levelUpProficiencyBonus = computed(() =>
+    getCharacterProficiencyBonus({
+      ...character.value,
+      level: Math.max(
+        character.value.level,
+        ...drafts.value.map((draft) => draft.level),
+      ),
+    }),
+  );
+
+  /**
    * Выбор умения для единого пикера: варианты, готовность пула, подписи поля
    * и окна. Заклинания приходят пулом со своей готовностью — пока пул в пути,
    * выбор не считается ни выполненным, ни пустым.
@@ -1444,6 +1459,7 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
       spellPool: spellPool(choice),
       status: choice.kind === 'spell' ? spellPoolStatus(choice) : 'ready',
       toolEntries: toolCatalogItems.value,
+      proficiencyBonus: levelUpProficiencyBonus.value,
       origin,
     });
   }

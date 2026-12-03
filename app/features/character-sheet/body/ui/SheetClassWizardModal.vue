@@ -72,6 +72,7 @@
     getAbilityImprovementSpent,
     getCasterMaxSpellLevel,
     getCharacterClasses,
+    getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChosenFeatureOptionKeys,
     getChosenOptionFeatUrls,
@@ -1055,6 +1056,7 @@
       spellPool: getSpellPool(choice),
       status: choice.kind === 'spell' ? getSpellPoolStatus(choice) : 'ready',
       toolEntries: toolCatalogItems.value,
+      proficiencyBonus: getCharacterProficiencyBonus(character.value),
       origin,
     });
   }

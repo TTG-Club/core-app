@@ -51,6 +51,7 @@
     CUSTOM_BACKGROUND_LABELS,
     FEATS_DETAIL_BASE_PATH,
     FEATURE_ORIGIN_LABELS,
+    getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChoiceSpellClassUrls,
     getFeatAbilityIncreases,
@@ -724,6 +725,7 @@
       spellPool: getSpellPool(choice),
       status: choice.kind === 'spell' ? getSpellPoolStatus(choice) : 'ready',
       toolEntries: toolCatalogItems.value,
+      proficiencyBonus: getCharacterProficiencyBonus(character.value),
       origin,
     });
   }

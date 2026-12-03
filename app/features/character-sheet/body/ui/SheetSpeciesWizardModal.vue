@@ -50,6 +50,7 @@
     FEATURE_ORIGIN_LABELS,
     filterChoicesByLevel,
     getCharacterFeatureId,
+    getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChosenProficientSkills,
     getFeatChoiceOptions,
@@ -591,6 +592,7 @@
       spellPool: getSpellPool(choice),
       status: choice.kind === 'spell' ? getSpellPoolStatus(choice) : 'ready',
       toolEntries: toolCatalogItems.value,
+      proficiencyBonus: getCharacterProficiencyBonus(character.value),
       origin,
     });
   }
