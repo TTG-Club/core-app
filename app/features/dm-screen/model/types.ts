@@ -1,6 +1,11 @@
 import type { SheetKeySource } from '~character-sheet/model';
 
-import type { ScreenPickerPlacement } from './schemas';
+import type {
+  ScreenLinkColor,
+  ScreenLinkStyle,
+  ScreenPickerPlacement,
+  ScreenSide,
+} from './schemas';
 
 /**
  * Точка в px: на бесконечном поле ширмы (место окон) либо на холсте — его
@@ -157,4 +162,103 @@ export interface ScreenPickerOption {
   placement: ScreenPickerPlacement;
   label: string;
   icon: string;
+}
+
+/** Конец линии соединения: окно или область и её сторона. */
+export interface ScreenLinkEnd {
+  /** Идентификатор окна или области. */
+  id: string;
+  side: ScreenSide;
+}
+
+/** Соединение: линия между сторонами двух окон или областей. */
+export interface ScreenLink {
+  id: string;
+  from: ScreenLinkEnd;
+  to: ScreenLinkEnd;
+  style: ScreenLinkStyle;
+  color: ScreenLinkColor;
+}
+
+/** Что меняют во внешности линии: стиль, цвет или оба сразу. */
+export interface ScreenLinkLook {
+  style?: ScreenLinkStyle;
+  color?: ScreenLinkColor;
+}
+
+/** Точка крепления линии: середина стороны окна или области. */
+export interface ScreenAnchor extends ScreenLinkEnd {
+  /** Где точка стоит на поле. */
+  point: ScreenPoint;
+}
+
+/**
+ * Конец кривой: точка на поле и сторона, из которой линия выходит. Без
+ * стороны конец свободный — его тянут, и он просто идёт за указателем.
+ */
+export interface ScreenCurveEnd {
+  point: ScreenPoint;
+  side?: ScreenSide;
+}
+
+/** Оба конца линии на поле. */
+export interface ScreenLinkEnds {
+  from: ScreenCurveEnd;
+  to: ScreenCurveEnd;
+}
+
+/** Какой из концов линии: начало или тот, куда она приходит. */
+export type ScreenLinkEndName = 'from' | 'to';
+
+/** Конец линии переставляют: какой и где сейчас указатель на поле. */
+export interface ScreenLinkReroute {
+  linkId: string;
+  endName: ScreenLinkEndName;
+  pointer: ScreenPoint;
+}
+
+/** Точка крепления на холсте: где её рисовать и как она выглядит. */
+export interface ScreenAnchorDot {
+  key: string;
+  anchor: ScreenAnchor;
+  style: Record<'left' | 'top', string>;
+  /** Класс вида: обычная точка или та, на которую линия сейчас сядет. */
+  stateClass: string;
+}
+
+/**
+ * Опора всплывающего окна без своего элемента на странице: окно спрашивает
+ * у неё, где встать.
+ */
+export interface ScreenPointReference {
+  getBoundingClientRect: () => DOMRect;
+}
+
+/** Обводка линии соединения для SVG. */
+export interface ScreenLinkStroke {
+  /** Толщина линии на поле. */
+  width: number;
+  /** Толщина подсветки под выделенной линией. */
+  selectedWidth: number;
+  /** Длина усов стрелки на конце линии. */
+  arrowSize: number;
+  /** Толщина невидимой полосы вокруг линии: по ней линию ловит указатель. */
+  hitWidth: number;
+  /** Длины штрихов и промежутков через пробел; у сплошной линии — пусто. */
+  dashes: string;
+}
+
+/** Вариант стиля линии в окне её настройки. */
+export interface ScreenLinkStyleOption {
+  style: ScreenLinkStyle;
+  label: string;
+  icon: string;
+}
+
+/** Вариант цвета линии в окне её настройки. */
+export interface ScreenLinkColorOption {
+  color: ScreenLinkColor;
+  label: string;
+  /** Класс заливки кружка-образца. */
+  swatchClass: string;
 }

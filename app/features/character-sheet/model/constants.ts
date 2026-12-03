@@ -1544,6 +1544,28 @@ export const WEAPON_GROUP_BY_API_CATEGORY: Record<
   MATERIAL_RANGED: 'martial',
 };
 
+/**
+ * Группы оружия фильтров «по свойству» (`weaponData.propertyFilters`) к
+ * группам владения листа.
+ */
+export const WEAPON_GROUP_BY_API_GROUP: Record<
+  string,
+  WeaponProficiencyGroup['key']
+> = {
+  SIMPLE: 'simple',
+  MARTIAL: 'martial',
+};
+
+/**
+ * Свойства оружия справочника (`weapon-properties`) к признакам, по которым у
+ * листа есть списки оружия (`WEAPON_TRAIT_ITEMS`). Свойство без списка лист
+ * выдать видами не может, и такой фильтр пропускается.
+ */
+export const WEAPON_TRAIT_BY_API_PROPERTY: Record<string, WeaponTraitKey> = {
+  FINESSE: 'finesse',
+  LIGHT: 'light',
+};
+
 /** Категории доспехов справочника к группам владения листа. */
 export const ARMOR_GROUP_BY_API_CATEGORY: Record<
   string,

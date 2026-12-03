@@ -59,13 +59,15 @@
         v-if="multiclassRequirement"
         class="flex min-w-0 flex-col gap-1 px-4 py-1.5"
       >
-        <!-- Подпись длинная и переносится: значок идёт следом за текстом,
-          иначе он уезжал к правому краю ячейки и там ужимался -->
+        <!-- Подпись длинная: значок идёт следом за текстом, иначе он уезжал
+          к правому краю ячейки и там ужимался. Шрифт на шаг мельче соседних
+          подписей, чтобы в колонке 320px подпись со значком помещалась в
+          одну строку и значок не переносился отдельно -->
         <InfoTooltip
           :text="MULTICLASS_REQUIREMENT_HINT"
           inline
         >
-          <span class="text-sm font-medium text-highlighted">
+          <span class="text-[13px] font-medium text-highlighted">
             Требования для мультиклассирования:
           </span>
         </InfoTooltip>

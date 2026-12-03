@@ -3,6 +3,7 @@ import type { FeatEditorLabelOverrides } from '~feats/model';
 import type {
   ClassFeatureOptionsReplacement,
   ClassTableColumnPurpose,
+  WeaponGroup,
 } from './create';
 
 /**
@@ -677,3 +678,25 @@ export const CLASS_ABILITY_BONUS_BOUNDS = {
   bonus: { min: 1, max: 10 },
   upto: { min: 20, max: 30 },
 } as const;
+
+/**
+ * Группы оружия для владения «по свойству». Своего справочника у core-api нет:
+ * групп две, и значения — часть контракта `weaponData.propertyFilters`.
+ */
+export const WEAPON_GROUP_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: WeaponGroup;
+}> = [
+  { label: 'Простое', value: 'SIMPLE' },
+  { label: 'Воинское', value: 'MARTIAL' },
+];
+
+/** Значения групп оружия — для схемы разбора загруженного класса. */
+export const WEAPON_GROUP_VALUES = [
+  'SIMPLE',
+  'MARTIAL',
+] as const satisfies ReadonlyArray<WeaponGroup>;
+
+/** Подсказка под блоком владения оружием «по свойству» в мастерской класса. */
+export const WEAPON_PROPERTY_FILTERS_HINT =
+  'Например, плут: воинское + Фехтовальное, воинское + Лёгкое. Несколько строк читаются через «или».';

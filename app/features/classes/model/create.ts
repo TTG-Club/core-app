@@ -200,8 +200,23 @@ export interface ArmorProficiencyCreate {
   custom: string | undefined;
 }
 
+/** Группа оружия для владения «по свойству»: простое или воинское. */
+export type WeaponGroup = 'SIMPLE' | 'MARTIAL';
+
+/**
+ * Владение оружием группы со свойством: «воинское со свойством Фехтовальное».
+ * Несколько строк читаются через «или».
+ */
+export interface WeaponPropertyFilterCreate {
+  group: WeaponGroup | undefined;
+
+  /** Значение справочника `weapon-properties`. */
+  property: string | undefined;
+}
+
 export interface WeaponProficiencyCreate {
   category: Array<string>;
+  propertyFilters: Array<WeaponPropertyFilterCreate>;
   custom: string | undefined;
 }
 

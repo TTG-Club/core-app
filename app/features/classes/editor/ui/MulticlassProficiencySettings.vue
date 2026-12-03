@@ -3,6 +3,8 @@
 
   import { SelectArmorCategory, SelectWeaponCategory } from '~ui/select';
 
+  import WeaponPropertyFilters from './WeaponPropertyFilters.vue';
+
   const state = defineModel<ClassMulticlassProficiencyCreate>({
     required: true,
   });
@@ -64,6 +66,8 @@
             placeholder="Например: длинные мечи"
           />
         </UFormField>
+
+        <WeaponPropertyFilters v-model="state.weapon.propertyFilters" />
 
         <UFormField
           class="col-span-full"

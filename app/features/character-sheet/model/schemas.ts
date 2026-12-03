@@ -3,6 +3,7 @@ import type { RenderNode } from '~ui/markup';
 import type {
   AbilityKey,
   ArmorDexterityMod,
+  BackgroundFeatOption,
   BackgroundOption,
   BackgroundSummary,
   CatalogSpellDetail,
@@ -105,9 +106,12 @@ import {
   STARTING_EQUIPMENT_DEFAULT_COIN_KEY,
   STARTING_EQUIPMENT_LABELS,
   WEAPON_GROUP_BY_API_CATEGORY,
+  WEAPON_GROUP_BY_API_GROUP,
   WEAPON_MASTERY_PROPERTY_LABELS,
   WEAPON_MASTERY_PROPERTY_NAMES,
   WEAPON_PROFICIENCY_GROUPS,
+  WEAPON_TRAIT_BY_API_PROPERTY,
+  WEAPON_TRAIT_ITEMS,
 } from './constants';
 import {
   getAbilityBonusLabel,
@@ -153,12 +157,38 @@ const speciesSearchResponseSchema = z
 
 /**
  * Владение категориями словаря с припиской свободным текстом: так справочник
- * хранит броню и оружие класса. Приписка — единственное, что остаётся текстом
- * («воинское оружие со свойством Фехтовальное»), категории приходят кодами.
+ * хранит броню и оружие класса. Приписка — только подпись для человека, лист
+ * её не разбирает.
  */
 const proficiencyCategoriesSchema = z
   .object({
     category: z.array(z.string()).nullable().catch(null),
+    custom: z.string().nullable().catch(null),
+  })
+  .nullish()
+  .catch(null);
+
+/**
+ * Строка владения оружием «по свойству»: группа (`SIMPLE`/`MARTIAL`) и свойство
+ * справочника. Битая строка становится null и отбрасывается поштучно.
+ */
+const weaponPropertyFilterSchema = z
+  .object({
+    group: z.string(),
+    property: z.string(),
+  })
+  .nullable()
+  .catch(null);
+
+/**
+ * Владение оружием класса: категории, строки «группа + свойство» («воинское
+ * оружие со свойством Фехтовальное» у плута) и приписка текстом. Несколько
+ * строк читаются через «или».
+ */
+const weaponProficiencyDataSchema = z
+  .object({
+    category: z.array(z.string()).nullable().catch(null),
+    propertyFilters: z.array(weaponPropertyFilterSchema).nullable().catch(null),
     custom: z.string().nullable().catch(null),
   })
   .nullish()
@@ -215,6 +245,10 @@ const mechanicsChoicesSchema = z
       type: z.string().nullable().catch(null),
       label: z.string().nullable().catch(null),
       count: z.coerce.number().nullable().catch(null),
+      // Количество равно бонусу мастерства («Ритуальный заклинатель»): `count`
+      // у такого выбора — запасное значение, и требование считает лист по
+      // бонусу персонажа. У записей до появления флага поля нет.
+      countEqualsProficiencyBonus: z.boolean().nullable().catch(null),
       grants: z.string().nullable().catch(null),
       // Уровень, с которого выбор открывается: умение спрашивает одно и то же
       // не один раз — компетентность плута приходит на первом уровне и на
@@ -982,6 +1016,41 @@ function toWeaponGroupNames(categories: string[]): string[] {
 }
 
 /**
+ * Строки владения оружием «по свойству» к видам оружия листа: оружие группы с
+ * таким свойством, строки объединяются через «или». Строка с незнакомой
+ * группой или свойством, для которого у листа нет списка оружия, пропускается.
+ *
+ * @param filters строки «группа + свойство» из ответа; null — битая строка.
+ * @returns названия видов оружия.
+ */
+function toWeaponPropertyFilterNames(
+  filters: Array<z.infer<typeof weaponPropertyFilterSchema>>,
+): string[] {
+  return uniq(
+    filters.flatMap((propertyFilter) => {
+      if (!propertyFilter) {
+        return [];
+      }
+
+      const groupKey = WEAPON_GROUP_BY_API_GROUP[propertyFilter.group];
+      const trait = WEAPON_TRAIT_BY_API_PROPERTY[propertyFilter.property];
+
+      const group = WEAPON_PROFICIENCY_GROUPS.find(
+        (candidate) => candidate.key === groupKey,
+      );
+
+      if (!group || !trait) {
+        return [];
+      }
+
+      return group.items.filter((weapon) =>
+        WEAPON_TRAIT_ITEMS[trait].includes(weapon),
+      );
+    }),
+  );
+}
+
+/**
  * Перевод владений черты из справочника в записи листа: категории оружия и
  * доспехов становятся записями «вся группа» (одна на группу — обе половины
  * воинского оружия дают одну запись), инструменты — владениями со ссылкой на
@@ -1210,7 +1279,15 @@ function toMechanicChoices(
       buildMechanicChoices(
         { ...choice, count: step.count, requiredLevel: step.level },
         ownerId,
-      ).map((entry) => ({ ...entry, requiredLevel: step.level })),
+      ).map((entry) => ({
+        ...entry,
+        requiredLevel: step.level,
+        // Как и уровень, флаг одинаков для любого вида выбора: количество по
+        // бонусу мастерства считает уже мастер, знающий персонажа
+        ...(choice.countEqualsProficiencyBonus
+          ? { countEqualsProficiencyBonus: true }
+          : {}),
+      })),
     ),
   );
 }
@@ -3169,7 +3246,7 @@ const classDetailSchema = z.object({
       // собраны из неё же и остаются для показа человеку. Ключей нет — отвечает
       // бэкенд, который структуру ещё не отдаёт, и лист читает строки.
       armorData: proficiencyCategoriesSchema,
-      weaponData: proficiencyCategoriesSchema,
+      weaponData: weaponProficiencyDataSchema,
       skillData: z
         .object({
           count: z.coerce.number().catch(0),
@@ -3341,11 +3418,11 @@ function toClassSummary(
       : parseAbilityKeys(detail.savingThrows),
     primaryCharacteristics: detail.primaryCharacteristics,
     proficiencyText: detail.proficiency,
-    // Приписка к владению свободным текстом: категориями выразимо не всё
-    // («воинское оружие со свойством Фехтовальное»), и в справочнике она текст.
+    // Приписка к владению бронёй свободным текстом: категориями выразимо не
+    // всё, и в справочнике она текст. Оружие «по свойству» приходит полем
+    // `propertyFilters`, и его приписку лист не разбирает.
     proficiencyCustom: {
       armor: detail.proficiency.armorData?.custom ?? '',
-      weapon: detail.proficiency.weaponData?.custom ?? '',
     },
     // Владения, заявленные справочником: поля владений класса и дары механики
     // самой записи. Ни того, ни другого нет — null, и мастер берёт прозу.
@@ -3431,9 +3508,12 @@ function toClassDeclaredProficiencies(
 ): GrantedProficiencies | null {
   const armor = toArmorGroupNames(detail.proficiency.armorData?.category ?? []);
 
-  const weapons = toWeaponGroupNames(
-    detail.proficiency.weaponData?.category ?? [],
-  );
+  const weapons = uniq([
+    ...toWeaponGroupNames(detail.proficiency.weaponData?.category ?? []),
+    ...toWeaponPropertyFilterNames(
+      detail.proficiency.weaponData?.propertyFilters ?? [],
+    ),
+  ]);
 
   const savingThrows = uniq(
     (detail.savingThrowAbilities ?? []).flatMap((ability) => {
@@ -3583,32 +3663,53 @@ const backgroundDetailSchema = z.object({
   startingEquipment: z.unknown().optional(),
 });
 
-/** Ссылки предыстории с непустой подписью — те, что лист может показать. */
+/**
+ * Ссылка предыстории на запись справочника. Название — снимок на момент
+ * сохранения, его может не быть: тогда его подставляют по адресу.
+ */
 interface BackgroundRef {
   url: string;
   name: string | null;
 }
 
+/** Известное название записи справочника под её адресом. */
+interface NamedRef {
+  url: string;
+  name: string;
+}
+
 /**
- * Ссылки на инструменты с названиями из каталога. Снимок названия в ссылке
- * необязателен: записи, сохранённые без него, иначе выпали бы из листа, и
- * предыстория показывала бы «инструмент: нет». Снимок, если он есть, главнее.
+ * Есть ли у ссылки снимок названия. Пробелы снимком не считаются.
  *
- * @param toolRefs ссылки на карточки инструментов.
- * @param toolEntries инструменты каталога сайта.
- * @returns те же ссылки; ненайденная в каталоге остаётся без названия.
+ * @param reference ссылка предыстории.
+ * @returns true — название сохранено в самой ссылке.
  */
-function nameToolRefs(
-  toolRefs: BackgroundRef[],
-  toolEntries: ToolCatalogEntry[],
+function hasRefName(reference: BackgroundRef): boolean {
+  return Boolean(reference.name?.trim());
+}
+
+/**
+ * Подставляет ссылкам без снимка названия из известных записей. Записи,
+ * сохранённые без снимка, иначе выпали бы из листа: предыстория показывала бы
+ * «инструмент: нет» или пустой выбор черты. Снимок, если он есть, главнее.
+ *
+ * @param references ссылки на записи справочника.
+ * @param namedRefs записи с адресом и названием.
+ * @returns те же ссылки; ненайденная остаётся без названия.
+ */
+function nameRefs(
+  references: BackgroundRef[],
+  namedRefs: ReadonlyArray<NamedRef>,
 ): BackgroundRef[] {
-  const toolNamesByUrl = new Map(
-    toolEntries.map((toolEntry) => [toolEntry.url, toolEntry.name]),
+  const namesByUrl = new Map(
+    namedRefs.map((namedRef) => [namedRef.url, namedRef.name]),
   );
 
-  return toolRefs.map((reference) => ({
+  return references.map((reference) => ({
     url: reference.url,
-    name: reference.name || toolNamesByUrl.get(reference.url) || null,
+    name: hasRefName(reference)
+      ? reference.name
+      : (namesByUrl.get(reference.url) ?? null),
   }));
 }
 
@@ -3623,7 +3724,7 @@ function toToolProficiencies(
   toolRefs: BackgroundRef[],
   toolEntries: ToolCatalogEntry[],
 ): CharacterToolProficiency[] {
-  return nameToolRefs(toolRefs, toolEntries)
+  return nameRefs(toolRefs, toolEntries)
     .filter((reference) => reference.name)
     .map((reference) => ({ name: reference.name ?? '', url: reference.url }));
 }
@@ -3650,7 +3751,7 @@ function toBackgroundToolChoice(
     kind: 'tool',
     label: BACKGROUND_TOOL_CHOICE_LABEL,
     count: choice.count,
-    listed: nameToolRefs(choice.from, toolEntries)
+    listed: nameRefs(choice.from, toolEntries)
       .filter((reference) => reference.name)
       .map((reference) => reference.name ?? ''),
   };
@@ -3675,17 +3776,39 @@ function hasOwnBackgroundGrants(grants: FeatSummary): boolean {
 }
 
 /**
+ * Адреса черт на выбор, сохранённых в предыстории без снимка названия. Только
+ * их названия и надо догружать — обычно это две-три карточки, а не весь
+ * список черт.
+ *
+ * @param input сырой детальный ответ предыстории.
+ * @returns адреса черт без названия; пусто при неожиданном ответе.
+ */
+export function getBackgroundUnnamedFeatUrls(input: unknown): string[] {
+  const result = backgroundDetailSchema.safeParse(input);
+
+  if (!result.success) {
+    return [];
+  }
+
+  return result.data.featChoices
+    .filter((reference) => !hasRefName(reference))
+    .map((reference) => reference.url);
+}
+
+/**
  * Валидация детального ответа `GET /api/v2/backgrounds/{url}`.
  *
  * @param input сырой детальный ответ предыстории.
  * @param skillNames имена всех навыков персонажа (для распознавания навыков).
  * @param toolEntries инструменты каталога — названия ссылкам без снимка.
+ * @param featNames названия черт на выбор, сохранённых без снимка.
  * @returns деталь предыстории или null при неожиданном ответе.
  */
 export function parseBackgroundDetail(
   input: unknown,
   skillNames: string[],
   toolEntries: ToolCatalogEntry[],
+  featNames: BackgroundFeatOption[],
 ): BackgroundSummary | null {
   const result = backgroundDetailSchema.safeParse(input);
 
@@ -3760,12 +3883,12 @@ export function parseBackgroundDetail(
     featUrl: feat.url,
     featName: feat.name,
     featSubchoice: feat.subchoice,
-    featChoices: detail.featChoices
-      .filter((reference) => reference.name)
-      .map((reference) => ({
-        url: reference.url,
-        name: reference.name ?? '',
-      })),
+    // Черта без названия остаётся с адресом вместо подписи: она выбирается по
+    // адресу, а без варианта игрок остался бы вовсе без черты.
+    featChoices: nameRefs(detail.featChoices, featNames).map((reference) => ({
+      url: reference.url,
+      name: reference.name ?? reference.url,
+    })),
     ownGrants,
     equipment: detail.equipment,
     startingEquipment: toStartingEquipmentOptions(detail.startingEquipment),

@@ -13318,8 +13318,24 @@ export function matchProficiencyGroups(
 }
 
 /**
+ * Владения бронёй, распознанные из прозы: группа целиком либо виды поимённо.
+ *
+ * @param prose владения бронёй прозой.
+ * @returns подписи владений бронёй для листа.
+ */
+export function matchArmorProficiencies(prose: string): string[] {
+  return matchProficiencyGroups(
+    prose,
+    ARMOR_PROFICIENCY_GROUPS,
+    ARMOR_MATCH_KEYWORDS,
+  );
+}
+
+/**
  * Владения класса бронёй и оружием, распознанные из прозы ответа (best-effort);
- * распознанное игрок затем правит существующими модалками. Инструменты сюда не
+ * распознанное игрок затем правит существующими модалками. Нужен лишь классу,
+ * у которого справочник не заявил владений структурой: заявленные (категории,
+ * оружие «по свойству») мастер берёт как есть. Инструменты сюда не
  * входят — у них свой каталог с сайта (`matchToolProficiencies`). Уточнённая
  * группа оружия («воинское оружие со свойством фехтовальное или лёгкое» у
  * плута) даётся подходящими видами, а не целиком.
@@ -13334,11 +13350,7 @@ export function matchClassProficiencies(proficiencyText: {
   weapon: string;
 }): { armor: string[]; weapons: string[] } {
   return {
-    armor: matchProficiencyGroups(
-      proficiencyText.armor,
-      ARMOR_PROFICIENCY_GROUPS,
-      ARMOR_MATCH_KEYWORDS,
-    ),
+    armor: matchArmorProficiencies(proficiencyText.armor),
     weapons: matchProficiencyGroups(
       proficiencyText.weapon,
       WEAPON_PROFICIENCY_GROUPS,
@@ -16457,9 +16469,28 @@ export function getChoiceRequiredCount(
   choice: ClassChoice,
   optionCount: number,
   status: SheetChoicePoolStatus = 'ready',
+  proficiencyBonus?: number,
 ): number {
-  return status === 'ready'
-    ? Math.min(choice.count, optionCount)
+  const count = getChoiceCount(choice, proficiencyBonus);
+
+  return status === 'ready' ? Math.min(count, optionCount) : count;
+}
+
+/**
+ * Сколько вариантов даёт выбор: записанное количество, а у выбора «по бонусу
+ * мастерства» — сам бонус. Без бонуса (мастер его не знает) остаётся
+ * записанное количество, как до появления флага.
+ *
+ * @param choice распознанный выбор.
+ * @param proficiencyBonus бонус мастерства персонажа.
+ * @returns количество вариантов.
+ */
+export function getChoiceCount(
+  choice: ClassChoice,
+  proficiencyBonus?: number,
+): number {
+  return choice.countEqualsProficiencyBonus && proficiencyBonus
+    ? Math.max(1, proficiencyBonus)
     : choice.count;
 }
 
@@ -16832,6 +16863,12 @@ export interface ChoiceControlInput extends ChoicePickerOptionsInput {
   origin?: SheetChoiceOrigin;
 
   /**
+   * Бонус мастерства персонажа — количество у выбора «равно бонусу
+   * мастерства». Не задан — берётся записанное количество.
+   */
+  proficiencyBonus?: number;
+
+  /**
    * Своё пояснение вместо подписи по виду выбора: владения самого класса даёт
    * не умение, и «Умение даёт…» там сбивало бы с толку.
    */
@@ -16871,7 +16908,12 @@ export function buildChoiceControl(
 
   const options = toChoicePickerOptions(choice, input.names, input);
 
-  const requiredCount = getChoiceRequiredCount(choice, options.length, status);
+  const requiredCount = getChoiceRequiredCount(
+    choice,
+    options.length,
+    status,
+    input.proficiencyBonus,
+  );
 
   const title =
     choice.label

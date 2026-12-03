@@ -8,6 +8,8 @@ import type {
   ClassFeatureOptionCreate,
   ClassFeatureOptionsChoiceCreate,
   ClassMechanicsHolderCreate,
+  WeaponProficiencyCreate,
+  WeaponPropertyFilterCreate,
 } from './create';
 
 import { z } from 'zod';
@@ -26,7 +28,10 @@ import {
   toFeatEditorRows,
 } from '~feats/model';
 
-import { CLASS_OPTIONS_REPLACEMENT_VALUES } from './constants';
+import {
+  CLASS_OPTIONS_REPLACEMENT_VALUES,
+  WEAPON_GROUP_VALUES,
+} from './constants';
 import { getLegacyFeatureFlags, withLegacyFeatureRows } from './features';
 
 /**
@@ -76,6 +81,78 @@ const optionsChoiceSchema = z.object({
     .nullish()
     .catch(undefined),
 });
+
+/**
+ * Строка владения оружием «по свойству». Строка с незнакомой группой или без
+ * свойства отбрасывается поштучно, а не роняет весь список.
+ */
+const weaponPropertyFilterSchema = z.object({
+  group: z.enum(WEAPON_GROUP_VALUES),
+  property: z.string().min(1),
+});
+
+/**
+ * Разбирает строки владения оружием «по свойству». Поля нет у классов,
+ * сохранённых до его появления: тогда список пустой.
+ *
+ * @param raw сырой блок владения оружием (`weapon`) из ответа сервера.
+ * @returns строки для формы.
+ */
+function parseWeaponPropertyFilters(
+  raw: unknown,
+): Array<WeaponPropertyFilterCreate> {
+  const filters = isRecord(raw) ? raw.propertyFilters : undefined;
+
+  if (!Array.isArray(filters)) {
+    return [];
+  }
+
+  return filters.flatMap((filter) => {
+    const parsed = weaponPropertyFilterSchema.safeParse(filter);
+
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/**
+ * Подставляет в блок владений разобранные строки оружия «по свойству».
+ *
+ * @param raw сырой блок владений (`proficiency` или `multiclassProficiency`).
+ * @returns блок с разобранным `weapon.propertyFilters`; не объект — как есть.
+ */
+function parseProficiencyBlock(raw: unknown): unknown {
+  if (!isRecord(raw)) {
+    return raw;
+  }
+
+  const weapon = isRecord(raw.weapon) ? raw.weapon : {};
+
+  return {
+    ...raw,
+    weapon: {
+      ...weapon,
+      propertyFilters: parseWeaponPropertyFilters(weapon),
+    },
+  };
+}
+
+/**
+ * Готовит блок владения оружием к отправке: недописанная строка «по свойству»
+ * без группы или свойства ничего не значит и на сервер не уходит.
+ *
+ * @param weapon блок владения оружием из состояния формы.
+ * @returns блок для тела запроса.
+ */
+export function transformWeaponProficiency(
+  weapon: WeaponProficiencyCreate,
+): WeaponProficiencyCreate {
+  return {
+    ...weapon,
+    propertyFilters: weapon.propertyFilters.filter(
+      (filter) => !!filter.group && !!filter.property,
+    ),
+  };
+}
 
 /**
  * Разбирает настройку выбора из вариантов умения.
@@ -254,6 +331,8 @@ export function normalizeLoadedClass(
   return {
     ...raw,
     ...parseMechanicsHolder(raw),
+    proficiency: parseProficiencyBlock(raw.proficiency),
+    multiclassProficiency: parseProficiencyBlock(raw.multiclassProficiency),
     features: Array.isArray(raw.features) ? raw.features.map(parseFeature) : [],
   };
 }
@@ -343,6 +422,14 @@ export function transformClassBeforeSubmit(state: ClassCreate): ClassCreate {
   return {
     ...state,
     editorRows: undefined,
+    proficiency: {
+      ...state.proficiency,
+      weapon: transformWeaponProficiency(state.proficiency.weapon),
+    },
+    multiclassProficiency: {
+      ...state.multiclassProficiency,
+      weapon: transformWeaponProficiency(state.multiclassProficiency.weapon),
+    },
     table: state.table.map(transformColumn),
     mechanics: buildMechanics(state),
     // Эффекты чистит общий нормализатор раздела, но по месту формы: пустое
