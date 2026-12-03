@@ -105,9 +105,12 @@ import {
   STARTING_EQUIPMENT_DEFAULT_COIN_KEY,
   STARTING_EQUIPMENT_LABELS,
   WEAPON_GROUP_BY_API_CATEGORY,
+  WEAPON_GROUP_BY_API_GROUP,
   WEAPON_MASTERY_PROPERTY_LABELS,
   WEAPON_MASTERY_PROPERTY_NAMES,
   WEAPON_PROFICIENCY_GROUPS,
+  WEAPON_TRAIT_BY_API_PROPERTY,
+  WEAPON_TRAIT_ITEMS,
 } from './constants';
 import {
   getAbilityBonusLabel,
@@ -153,12 +156,38 @@ const speciesSearchResponseSchema = z
 
 /**
  * Владение категориями словаря с припиской свободным текстом: так справочник
- * хранит броню и оружие класса. Приписка — единственное, что остаётся текстом
- * («воинское оружие со свойством Фехтовальное»), категории приходят кодами.
+ * хранит броню и оружие класса. Приписка — только подпись для человека, лист
+ * её не разбирает.
  */
 const proficiencyCategoriesSchema = z
   .object({
     category: z.array(z.string()).nullable().catch(null),
+    custom: z.string().nullable().catch(null),
+  })
+  .nullish()
+  .catch(null);
+
+/**
+ * Строка владения оружием «по свойству»: группа (`SIMPLE`/`MARTIAL`) и свойство
+ * справочника. Битая строка становится null и отбрасывается поштучно.
+ */
+const weaponPropertyFilterSchema = z
+  .object({
+    group: z.string(),
+    property: z.string(),
+  })
+  .nullable()
+  .catch(null);
+
+/**
+ * Владение оружием класса: категории, строки «группа + свойство» («воинское
+ * оружие со свойством Фехтовальное» у плута) и приписка текстом. Несколько
+ * строк читаются через «или».
+ */
+const weaponProficiencyDataSchema = z
+  .object({
+    category: z.array(z.string()).nullable().catch(null),
+    propertyFilters: z.array(weaponPropertyFilterSchema).nullable().catch(null),
     custom: z.string().nullable().catch(null),
   })
   .nullish()
@@ -981,6 +1010,41 @@ function toWeaponGroupNames(categories: string[]): string[] {
       );
 
       return group ? [group.all] : [];
+    }),
+  );
+}
+
+/**
+ * Строки владения оружием «по свойству» к видам оружия листа: оружие группы с
+ * таким свойством, строки объединяются через «или». Строка с незнакомой
+ * группой или свойством, для которого у листа нет списка оружия, пропускается.
+ *
+ * @param filters строки «группа + свойство» из ответа; null — битая строка.
+ * @returns названия видов оружия.
+ */
+function toWeaponPropertyFilterNames(
+  filters: Array<z.infer<typeof weaponPropertyFilterSchema>>,
+): string[] {
+  return uniq(
+    filters.flatMap((propertyFilter) => {
+      if (!propertyFilter) {
+        return [];
+      }
+
+      const groupKey = WEAPON_GROUP_BY_API_GROUP[propertyFilter.group];
+      const trait = WEAPON_TRAIT_BY_API_PROPERTY[propertyFilter.property];
+
+      const group = WEAPON_PROFICIENCY_GROUPS.find(
+        (candidate) => candidate.key === groupKey,
+      );
+
+      if (!group || !trait) {
+        return [];
+      }
+
+      return group.items.filter((weapon) =>
+        WEAPON_TRAIT_ITEMS[trait].includes(weapon),
+      );
     }),
   );
 }
@@ -3181,7 +3245,7 @@ const classDetailSchema = z.object({
       // собраны из неё же и остаются для показа человеку. Ключей нет — отвечает
       // бэкенд, который структуру ещё не отдаёт, и лист читает строки.
       armorData: proficiencyCategoriesSchema,
-      weaponData: proficiencyCategoriesSchema,
+      weaponData: weaponProficiencyDataSchema,
       skillData: z
         .object({
           count: z.coerce.number().catch(0),
@@ -3353,11 +3417,11 @@ function toClassSummary(
       : parseAbilityKeys(detail.savingThrows),
     primaryCharacteristics: detail.primaryCharacteristics,
     proficiencyText: detail.proficiency,
-    // Приписка к владению свободным текстом: категориями выразимо не всё
-    // («воинское оружие со свойством Фехтовальное»), и в справочнике она текст.
+    // Приписка к владению бронёй свободным текстом: категориями выразимо не
+    // всё, и в справочнике она текст. Оружие «по свойству» приходит полем
+    // `propertyFilters`, и его приписку лист не разбирает.
     proficiencyCustom: {
       armor: detail.proficiency.armorData?.custom ?? '',
-      weapon: detail.proficiency.weaponData?.custom ?? '',
     },
     // Владения, заявленные справочником: поля владений класса и дары механики
     // самой записи. Ни того, ни другого нет — null, и мастер берёт прозу.
@@ -3443,9 +3507,12 @@ function toClassDeclaredProficiencies(
 ): GrantedProficiencies | null {
   const armor = toArmorGroupNames(detail.proficiency.armorData?.category ?? []);
 
-  const weapons = toWeaponGroupNames(
-    detail.proficiency.weaponData?.category ?? [],
-  );
+  const weapons = uniq([
+    ...toWeaponGroupNames(detail.proficiency.weaponData?.category ?? []),
+    ...toWeaponPropertyFilterNames(
+      detail.proficiency.weaponData?.propertyFilters ?? [],
+    ),
+  ]);
 
   const savingThrows = uniq(
     (detail.savingThrowAbilities ?? []).flatMap((ability) => {

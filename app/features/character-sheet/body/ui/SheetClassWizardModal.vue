@@ -105,6 +105,7 @@
     isAbilityImprovementFeatChoice,
     LANGUAGE_PROFICIENCY_GROUPS,
     LEVEL_UP_WIZARD_LABELS,
+    matchArmorProficiencies,
     matchClassProficiencies,
     matchToolProficiencies,
     mergeAbilityIncreases,
@@ -460,8 +461,9 @@
 
   /**
    * Владения, заявленные справочником структурой: категории брони и оружия,
-   * спасброски, навыки и языки. Разбор текста остаётся только там, где
-   * справочник и сам хранит текст, — у инструментов и приписки к категориям.
+   * оружие «по свойству», спасброски, навыки и языки. Разбор текста остаётся
+   * только там, где справочник и сам хранит текст, — у инструментов и приписки
+   * к броне.
    */
   const declaredProficiencies = computed(
     () => classDetail.value?.proficiencies ?? null,
@@ -484,17 +486,15 @@
       return matchClassProficiencies(detail.proficiencyText);
     }
 
-    // Категории приходят структурой, а приписка к ним — свободным текстом
-    // («воинское оружие со свойством Фехтовальное»): её и разбираем, потому что
-    // текст она и в справочнике. Уточнённая группа даётся подходящими видами.
-    const custom = matchClassProficiencies({
-      armor: detail.proficiencyCustom.armor,
-      weapon: detail.proficiencyCustom.weapon,
-    });
+    // Категории брони приходят структурой, а приписка к ним — свободным
+    // текстом: её и разбираем, потому что текст она и в справочнике. Оружие
+    // «по свойству» (плут, монах) справочник отдаёт полем `propertyFilters`,
+    // оно уже в заявленных владениях, и приписку к оружию лист не разбирает.
+    const customArmor = matchArmorProficiencies(detail.proficiencyCustom.armor);
 
     return {
-      armor: [...new Set([...declared.armor, ...custom.armor])],
-      weapons: [...new Set([...declared.weapons, ...custom.weapons])],
+      armor: [...new Set([...declared.armor, ...customArmor])],
+      weapons: declared.weapons,
     };
   });
 

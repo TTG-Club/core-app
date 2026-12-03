@@ -13318,8 +13318,24 @@ export function matchProficiencyGroups(
 }
 
 /**
+ * Владения бронёй, распознанные из прозы: группа целиком либо виды поимённо.
+ *
+ * @param prose владения бронёй прозой.
+ * @returns подписи владений бронёй для листа.
+ */
+export function matchArmorProficiencies(prose: string): string[] {
+  return matchProficiencyGroups(
+    prose,
+    ARMOR_PROFICIENCY_GROUPS,
+    ARMOR_MATCH_KEYWORDS,
+  );
+}
+
+/**
  * Владения класса бронёй и оружием, распознанные из прозы ответа (best-effort);
- * распознанное игрок затем правит существующими модалками. Инструменты сюда не
+ * распознанное игрок затем правит существующими модалками. Нужен лишь классу,
+ * у которого справочник не заявил владений структурой: заявленные (категории,
+ * оружие «по свойству») мастер берёт как есть. Инструменты сюда не
  * входят — у них свой каталог с сайта (`matchToolProficiencies`). Уточнённая
  * группа оружия («воинское оружие со свойством фехтовальное или лёгкое» у
  * плута) даётся подходящими видами, а не целиком.
@@ -13334,11 +13350,7 @@ export function matchClassProficiencies(proficiencyText: {
   weapon: string;
 }): { armor: string[]; weapons: string[] } {
   return {
-    armor: matchProficiencyGroups(
-      proficiencyText.armor,
-      ARMOR_PROFICIENCY_GROUPS,
-      ARMOR_MATCH_KEYWORDS,
-    ),
+    armor: matchArmorProficiencies(proficiencyText.armor),
     weapons: matchProficiencyGroups(
       proficiencyText.weapon,
       WEAPON_PROFICIENCY_GROUPS,
