@@ -336,6 +336,15 @@ export function getArticleRoute(url: string): string {
 }
 
 /**
+ * Возвращает путь обложки записи в JPEG для `og:image`. Обложки хранятся в
+ * WebP, а ВКонтакте с WebP не строит карточку ссылки — без неё пост новости
+ * в ВК остаётся без картинки.
+ */
+export function getArticleCoverPath(url: string): string {
+  return `${ARTICLES_API_PATH}/${url}/cover`;
+}
+
+/**
  * Возвращает текст пустого результата листинга для поискового запроса `search`.
  */
 export function getArticleSearchEmptyText(search: string): string {
