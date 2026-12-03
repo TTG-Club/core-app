@@ -80,6 +80,7 @@
         },
         weapon: {
           category: [],
+          propertyFilters: [],
           custom: undefined,
         },
         tool: undefined,
@@ -95,6 +96,7 @@
         },
         weapon: {
           category: [],
+          propertyFilters: [],
           custom: undefined,
         },
         toolProficiency: undefined,
