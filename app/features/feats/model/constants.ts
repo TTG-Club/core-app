@@ -728,6 +728,8 @@ export const FEAT_EDITOR_LABELS = {
   choiceScalingEmpty:
     'Ступеней нет — количество не растёт и берётся из поля «Сколько».',
   addChoiceScaling: 'Добавить ступень',
+  removeChoiceScaling: 'Убрать ступень',
+  choiceScalingInUse: 'Задано ступенями роста',
   choiceScalingLevel: 'С уровня',
   choiceScalingCount: 'Всего',
   choiceShowInTable: 'Указать в таблице',

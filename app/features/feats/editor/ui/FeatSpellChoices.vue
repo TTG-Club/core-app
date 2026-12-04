@@ -21,6 +21,7 @@
     parseFeatSpellLevelValue,
     SPELL_PICK_COUNT_MAX,
   } from '../../model';
+  import FeatChoiceScaling from './FeatChoiceScaling.vue';
   import FeatEntityRefRows from './FeatEntityRefRows.vue';
   import FeatRowsSection from './FeatRowsSection.vue';
 
@@ -37,7 +38,9 @@
    *
    * У строки есть уровень: «Таинственный арканум» колдуна спрашивает заклинание
    * 6 круга на 11 уровне, 7 круга — на 13, и без уровня лист задал бы все
-   * четыре вопроса разом.
+   * четыре вопроса разом. А число строки может расти ступенями: заговоров у
+   * волшебника три с 1 уровня, четыре с 4, пять с 10 — лист на каждой ступени
+   * спрашивает только прибавку.
    *
    * Блок общий для черты, класса, его умения, варианта умения, вида и
    * предыстории: подписи, в которых черта названа источником, форма-владелец
@@ -87,6 +90,17 @@
    */
   function isListSource(row: FeatSpellPickRow): boolean {
     return row.source === 'LIST';
+  }
+
+  /**
+   * Число строки растёт по уровням: тогда его задают ступени, а поля
+   * «Сколько», «С уровня» и «по бонусу мастерства» лист не читает.
+   *
+   * @param row строка выбора.
+   * @returns `true` — у строки есть ступени роста.
+   */
+  function hasScaling(row: FeatSpellPickRow): boolean {
+    return row.scaling.length > 0;
   }
 
   /**
@@ -162,111 +176,111 @@
       />
     </UFormField>
 
+    <!-- Корзина — в углу рамки, а не последней клеткой сетки: так она не
+      сдвигает поля, и строки разной длины выравниваются одинаково -->
     <div
       v-for="(row, index) in model.picks"
       :key="row.uid"
-      class="grid grid-cols-1 items-end gap-3 rounded-lg border border-default bg-elevated/40 p-3 md:grid-cols-24"
+      class="relative flex flex-col gap-3 rounded-lg border border-default bg-elevated/40 p-3 pr-11"
     >
-      <UFormField class="md:col-span-7">
-        <template #label>
-          <InfoTooltip
-            :text="texts.spellChoiceSourceHint"
-            icon="tabler:info-circle-filled"
-          >
-            <span>{{ texts.spellChoiceSource }}</span>
-          </InfoTooltip>
-        </template>
+      <UButton
+        icon="tabler:trash"
+        color="error"
+        variant="ghost"
+        size="xs"
+        class="absolute top-2 right-2"
+        :aria-label="texts.removeSpellChoice"
+        @click.left.exact.prevent="removeRow(index)"
+      />
 
-        <USelect
-          v-model="row.source"
-          :items="FEAT_SPELL_PICK_SOURCE_OPTIONS"
-          value-key="value"
-        />
-      </UFormField>
-
-      <!-- У перечисленных заклинаний круг свой у каждой записи: селект круга
-        заменяет подпись, чтобы сетка строки не прыгала при смене источника -->
-      <UFormField
-        class="md:col-span-5"
-        :label="texts.spellChoiceLevel"
+      <div
+        class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-12"
       >
-        <USelect
-          v-if="!isListSource(row)"
-          :model-value="getLevelValue(row)"
-          :items="FEAT_SPELL_LEVEL_OPTIONS"
-          value-key="value"
-          @update:model-value="setLevelValue(row, $event)"
-        />
+        <UFormField class="lg:col-span-4">
+          <template #label>
+            <InfoTooltip
+              :text="texts.spellChoiceSourceHint"
+              icon="tabler:info-circle-filled"
+            >
+              <span>{{ texts.spellChoiceSource }}</span>
+            </InfoTooltip>
+          </template>
 
-        <p
-          v-else
-          class="py-1.5 text-sm text-dimmed italic"
-        >
-          {{ texts.spellChoiceLevelFromRecord }}
-        </p>
-      </UFormField>
-
-      <UFormField
-        class="md:col-span-3"
-        :label="texts.spellChoiceCount"
-      >
-        <UInputNumber
-          v-model="row.count"
-          :min="CHOICE_COUNT_MIN"
-          :max="SPELL_PICK_COUNT_MAX"
-          :disabled="row.countEqualsProficiencyBonus"
-        />
-      </UFormField>
-
-      <!-- Уровень — своим полем у строки: «Таинственный арканум» спрашивает
-        6 круг на 11 уровне, 7 круг — на 13; без уровня все порции спросили бы
-        разом на уровне умения -->
-      <UFormField class="md:col-span-3">
-        <template #label>
-          <InfoTooltip
-            :text="texts.choiceRequiredLevelHint"
-            icon="tabler:info-circle-filled"
-          >
-            <span>{{ texts.choiceRequiredLevel }}</span>
-          </InfoTooltip>
-        </template>
-
-        <UInputNumber
-          v-model="row.requiredLevel"
-          :min="CLASS_LEVEL_MIN"
-          :max="CLASS_LEVEL_MAX"
-          :aria-label="texts.choiceRequiredLevel"
-        />
-      </UFormField>
-
-      <div class="flex items-center md:col-span-5 md:self-end md:pb-2">
-        <InfoTooltip
-          :text="texts.countEqualsProficiencyBonusHint"
-          icon="tabler:info-circle-filled"
-        >
-          <UCheckbox
-            v-model="row.countEqualsProficiencyBonus"
-            :label="texts.countEqualsProficiencyBonus"
+          <USelect
+            v-model="row.source"
+            :items="FEAT_SPELL_PICK_SOURCE_OPTIONS"
+            value-key="value"
+            class="w-full"
           />
-        </InfoTooltip>
-      </div>
+        </UFormField>
 
-      <div class="flex justify-end md:col-span-1 md:self-end md:pb-1">
-        <UButton
-          icon="tabler:trash"
-          color="error"
-          variant="ghost"
-          size="xs"
-          :aria-label="texts.removeSpellChoice"
-          @click.left.exact.prevent="removeRow(index)"
-        />
+        <!-- У перечисленных заклинаний круг свой у каждой записи: селект круга
+          заменяет подпись, чтобы сетка строки не прыгала при смене источника -->
+        <UFormField
+          class="lg:col-span-4"
+          :label="texts.spellChoiceLevel"
+        >
+          <USelect
+            v-if="!isListSource(row)"
+            :model-value="getLevelValue(row)"
+            :items="FEAT_SPELL_LEVEL_OPTIONS"
+            value-key="value"
+            class="w-full"
+            @update:model-value="setLevelValue(row, $event)"
+          />
+
+          <p
+            v-else
+            class="py-1.5 text-sm text-dimmed italic"
+          >
+            {{ texts.spellChoiceLevelFromRecord }}
+          </p>
+        </UFormField>
+
+        <!-- При ступенях роста число и уровень задают они: поля остаются
+          видны, чтобы сетка не прыгала, но не правятся -->
+        <UFormField
+          class="lg:col-span-2"
+          :label="texts.spellChoiceCount"
+          :help="hasScaling(row) ? texts.choiceScalingInUse : undefined"
+        >
+          <UInputNumber
+            v-model="row.count"
+            :min="CHOICE_COUNT_MIN"
+            :max="SPELL_PICK_COUNT_MAX"
+            :disabled="hasScaling(row) || row.countEqualsProficiencyBonus"
+            class="w-full"
+          />
+        </UFormField>
+
+        <!-- Уровень — своим полем у строки: «Таинственный арканум» спрашивает
+          6 круг на 11 уровне, 7 круг — на 13; без уровня все порции спросили бы
+          разом на уровне умения -->
+        <UFormField class="lg:col-span-2">
+          <template #label>
+            <InfoTooltip
+              :text="texts.choiceRequiredLevelHint"
+              icon="tabler:info-circle-filled"
+            >
+              <span>{{ texts.choiceRequiredLevel }}</span>
+            </InfoTooltip>
+          </template>
+
+          <UInputNumber
+            v-model="row.requiredLevel"
+            :min="CLASS_LEVEL_MIN"
+            :max="CLASS_LEVEL_MAX"
+            :disabled="hasScaling(row)"
+            :aria-label="texts.choiceRequiredLevel"
+            class="w-full"
+          />
+        </UFormField>
       </div>
 
       <!-- Перечисленный пул: записи только выбираются из справочника, круг
         показан бейджем строки -->
       <UFormField
         v-if="isListSource(row)"
-        class="md:col-span-full"
         :label="texts.spellChoiceListSpells"
       >
         <FeatEntityRefRows
@@ -275,19 +289,28 @@
         />
       </UFormField>
 
-      <UFormField
-        class="md:col-span-16"
-        :label="texts.spellChoiceLabel"
-      >
+      <UFormField :label="texts.spellChoiceLabel">
         <UInput
           v-model="row.label"
           :placeholder="texts.spellChoiceLabelPlaceholder"
+          class="w-full"
         />
       </UFormField>
 
-      <!-- Та же отметка, что у выдачи: заклинание сверх таблицы класса место в
-        её числе не занимает — заговор «Чудотворца» жреца -->
-      <div class="flex items-center md:col-span-8 md:self-end md:pb-2">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <InfoTooltip
+          :text="texts.countEqualsProficiencyBonusHint"
+          icon="tabler:info-circle-filled"
+        >
+          <UCheckbox
+            v-model="row.countEqualsProficiencyBonus"
+            :label="texts.countEqualsProficiencyBonus"
+            :disabled="hasScaling(row)"
+          />
+        </InfoTooltip>
+
+        <!-- Та же отметка, что у выдачи: заклинание сверх таблицы класса место в
+          её числе не занимает — заговор «Чудотворца» жреца -->
         <InfoTooltip
           :text="texts.spellChoiceAlwaysPreparedHint"
           icon="tabler:info-circle-filled"
@@ -298,6 +321,14 @@
           />
         </InfoTooltip>
       </div>
+
+      <!-- Рост числа по уровням: заговоры волшебника — три с 1 уровня, четыре
+        с 4, пять с 10 — одной строкой, а не строкой на каждый уровень -->
+      <FeatChoiceScaling
+        v-model="row.scaling"
+        :base-count="row.count"
+        :base-level="row.requiredLevel"
+      />
     </div>
   </FeatRowsSection>
 </template>

@@ -287,6 +287,14 @@ export interface FeatSpellPickRow {
   requiredLevel: number | undefined;
 
   /**
+   * Ступени количества по уровням; пусто — количество не растёт и задано
+   * `count` с уровня `requiredLevel`. Заговоры волшебника: три с первого
+   * уровня, четыре с четвёртого, пять с десятого — одной порцией, а не тремя.
+   * Ступень называет, сколько всего выбрано к своему уровню.
+   */
+  scaling: Array<FeatChoiceScaling>;
+
+  /**
    * Откуда пул. «Таинственный арканум» ищет по кругу и списку колдуна; умение
    * «выберите одно из этих трёх заклинаний» перечисляет их — круг и списки
    * классов у такой порции не спрашиваются, они у каждой записи свои.
@@ -804,6 +812,7 @@ export function createSpellPickRow(takenKeys: Array<string>): FeatSpellPickRow {
     countEqualsProficiencyBonus: false,
     label: '',
     requiredLevel: undefined,
+    scaling: [],
     source: 'FILTER',
     spells: [],
     alwaysPrepared: false,
@@ -1075,6 +1084,7 @@ function toSpellPickRow(choice: FeatChoice): FeatSpellPickRow {
     countEqualsProficiencyBonus: choice.countEqualsProficiencyBonus,
     label: choice.label,
     requiredLevel: choice.requiredLevel,
+    scaling: (choice.scaling ?? []).map((step) => ({ ...step })),
     source: spells.length ? 'LIST' : 'FILTER',
     spells,
     alwaysPrepared: choice.alwaysPrepared ?? false,
@@ -1687,6 +1697,23 @@ export function toFeatEditorRows(
   return rows;
 }
 
+/**
+ * Ступени роста в том виде, в каком их пишет механика: по возрастанию уровня
+ * и без пустых. Ступень без уровня или без количества ничего не описывает: у
+ * потребителя она превратилась бы в выбор ни из чего.
+ *
+ * @param scaling ступени строки редактора.
+ * @returns ступени механики; пусто — количество не растёт.
+ */
+function normalizeChoiceScaling(
+  scaling: Array<FeatChoiceScaling> | undefined,
+): Array<FeatChoiceScaling> {
+  return (scaling ?? [])
+    .filter((step) => step.level > 0 && step.count > 0)
+    .map((step) => ({ level: step.level, count: step.count }))
+    .sort((left, right) => left.level - right.level);
+}
+
 /** Общие поля выбора: подпись, количество, набор, отдых и уровень открытия. */
 function toBaseChoice(
   row: {
@@ -1703,11 +1730,7 @@ function toBaseChoice(
   key: string,
   type: FeatChoiceType,
 ): FeatChoice {
-  // Ступень без уровня или без количества ничего не описывает: у потребителя
-  // она превратилась бы в выбор ни из чего
-  const scaling = (row.scaling ?? [])
-    .filter((step) => step.level > 0 && step.count > 0)
-    .sort((left, right) => left.level - right.level);
+  const scaling = normalizeChoiceScaling(row.scaling);
 
   return {
     key,
@@ -1859,12 +1882,18 @@ function toSpellChoices(
         ...(spell.name ? { name: spell.name } : {}),
       }));
 
+    const scaling = normalizeChoiceScaling(pick.scaling);
+
     choices.push({
       ...createEmptyChoice(key, isCantrip ? 'CANTRIP' : 'SPELL'),
       label: pick.label.trim(),
       count: pick.count,
-      countEqualsProficiencyBonus: pick.countEqualsProficiencyBonus,
+      // Ступени и «по бонусу мастерства» — два разных способа задать число:
+      // лист при ступенях берёт их, и флаг расходился бы с ними
+      countEqualsProficiencyBonus:
+        !scaling.length && pick.countEqualsProficiencyBonus,
       requiredLevel: pick.requiredLevel,
+      scaling: scaling.length ? scaling : undefined,
       // Снятая отметка не пишется: её отсутствие и значит «готовить нужно»
       alwaysPrepared: pick.alwaysPrepared || undefined,
       options: isList ? listed : [],
