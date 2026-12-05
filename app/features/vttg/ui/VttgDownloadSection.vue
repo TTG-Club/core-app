@@ -9,8 +9,6 @@
     VTTG_DOWNLOAD_HEADING,
     VTTG_DOWNLOAD_REQUIREMENTS_LINK,
     VTTG_DOWNLOAD_SECTION_ID,
-    VTTG_FAQ_EXTERNAL_LINK_REL,
-    VTTG_FAQ_EXTERNAL_LINK_TARGET,
     VTTG_HERO_DEMO_LINK,
   } from '../model';
   import VttgBuildRow from './VttgBuildRow.vue';
@@ -101,8 +99,7 @@
                 v-for="action in panel.actions"
                 :key="action.fileName"
                 :to="action.downloadUrl"
-                :target="VTTG_FAQ_EXTERNAL_LINK_TARGET"
-                :rel="VTTG_FAQ_EXTERNAL_LINK_REL"
+                download
                 icon="tabler:download"
                 size="xl"
                 color="primary"

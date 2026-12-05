@@ -7,8 +7,6 @@
     VTTG_BUILD_ROW_TONES,
     VTTG_BUILDS_TEXT,
     VTTG_DOWNLOAD_TEXT,
-    VTTG_FAQ_EXTERNAL_LINK_REL,
-    VTTG_FAQ_EXTERNAL_LINK_TARGET,
   } from '../model';
 
   const {
@@ -102,8 +100,7 @@
           v-for="action in row.actions"
           :key="action.fileName"
           :to="action.downloadUrl"
-          :target="VTTG_FAQ_EXTERNAL_LINK_TARGET"
-          :rel="VTTG_FAQ_EXTERNAL_LINK_REL"
+          download
           icon="tabler:download"
           :size="sizeClasses.button"
           color="primary"
