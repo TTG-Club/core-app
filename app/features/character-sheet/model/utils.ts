@@ -477,6 +477,7 @@ import {
   SHEET_DOWNLOAD_PDF_HINT,
   SHEET_DOWNLOAD_PDF_LABEL,
   SHEET_EDIT_ACCESS_LABELS,
+  SHEET_EXPORT_AVATAR_MAX_WEIGHT,
   SHEET_FEAT_CHOICE_LABELS,
   SHEET_MAGIC_ITEM_BASE_LABELS,
   SHEET_PDF_MIME_TYPE,
@@ -18033,17 +18034,88 @@ function getCharacterFileName(name: string): string {
 }
 
 /**
- * Скачивание листа в виде JSON-файла: сериализует персонажа (та же форма, что
- * уходит в автосохранение).
+ * Читает файл в `data:`-ссылку.
  *
- * Ссылка на изображение в файл не попадает: она ведёт в наше хранилище и
- * действительна только для своего владельца — в чужом аккаунте или стороннем
- * сервисе картинка всё равно не откроется. Пустое поле честнее битой ссылки.
+ * @param blob файл изображения.
+ * @returns ссылка вида `data:image/webp;base64,…`.
+ */
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('FileReader вернул не строку'));
+      }
+    };
+
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Изображение листа для файла экспорта — сама картинка, встроенная
+ * `data:`-ссылкой.
+ *
+ * В листе лежит относительная ссылка на наше хранилище (`/s3/…`): вне сайта она
+ * никуда не ведёт, поэтому в файл кладётся не ссылка, а содержимое. Так файл
+ * самодостаточен: импорт в VTTG переносит портрет в файлы мира и на токен,
+ * даже если картинку на сайте уже заменили. Собственный импорт сайта такую
+ * ссылку не копирует (копирует только объекты хранилища) — лист из файла, как
+ * и раньше, создаётся без изображения.
+ *
+ * Не скачалось, не картинка или слишком тяжёлое — null: пустое поле честнее
+ * битой ссылки, а экспорт листа из-за картинки не срывается.
+ *
+ * @param avatarUrl ссылка на изображение из листа.
+ * @returns `data:`-ссылка или null.
+ */
+async function getExportAvatar(
+  avatarUrl: string | null,
+): Promise<string | null> {
+  if (!avatarUrl) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(avatarUrl);
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const blob = await response.blob();
+
+    if (
+      !blob.type.startsWith('image/')
+      || blob.size > SHEET_EXPORT_AVATAR_MAX_WEIGHT
+    ) {
+      return null;
+    }
+
+    return await readBlobAsDataUrl(blob);
+  } catch (error) {
+    consola.error(error);
+
+    return null;
+  }
+}
+
+/**
+ * Скачивание листа в виде JSON-файла: сериализует персонажа (та же форма, что
+ * уходит в автосохранение). Изображение встраивается в `avatarUrl`
+ * `data:`-ссылкой (см. {@link getExportAvatar}).
  *
  * @param character персонаж скачиваемого листа.
  */
-export function downloadCharacterJson(character: Character): void {
-  const json = JSON.stringify({ ...character, avatarUrl: null }, null, 2);
+export async function downloadCharacterJson(
+  character: Character,
+): Promise<void> {
+  const avatarUrl = await getExportAvatar(character.avatarUrl);
+  const json = JSON.stringify({ ...character, avatarUrl }, null, 2);
 
   downloadBlob(
     new Blob([json], { type: 'application/json' }),

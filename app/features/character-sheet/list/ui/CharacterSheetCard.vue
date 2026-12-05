@@ -120,7 +120,7 @@
 
   /** Экспорт листа в JSON — читает документ карточки, запросов не делает. */
   function handleDownload(): void {
-    downloadCharacterJson(character);
+    void downloadCharacterJson(character);
   }
 
   const { isSheetShared, setShareToken, getShareUrlByToken } =
