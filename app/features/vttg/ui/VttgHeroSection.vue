@@ -36,8 +36,6 @@
       />
 
       <div class="vttg-hero__scrim" />
-
-      <div class="vttg-hero__fade" />
     </div>
 
     <div
@@ -121,10 +119,22 @@
 
 <style scoped>
   /* ── Cinematic backdrop ─────────────────────────────── */
+  /* Низ растворяется в фоне страницы маской, а не заливкой: фон страницы —
+     градиент, и любой сплошной цвет оставлял на месте обреза ступеньку. Арт
+     выше блока и обрезан снизу, поэтому затухание длинное и с промежуточными
+     точками. */
   .vttg-hero__backdrop {
     position: absolute;
     z-index: 0;
     inset: 0;
+    mask-image: linear-gradient(
+      to bottom,
+      black 45%,
+      rgb(0 0 0 / 85%) 60%,
+      rgb(0 0 0 / 55%) 75%,
+      rgb(0 0 0 / 20%) 90%,
+      transparent 100%
+    );
   }
 
   /* На телефоне арт стоит полосой под текстом и растворяется кверху */
@@ -163,13 +173,6 @@
       color-mix(in oklch, var(--ui-bg) 60%, transparent) 40%,
       transparent 60%
     );
-  }
-
-  /* Низ растворяется в фоне страницы */
-  .vttg-hero__fade {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to bottom, transparent 86%, var(--ui-bg) 100%);
   }
 
   /* ── Title ──────────────────────────────────────────── */
