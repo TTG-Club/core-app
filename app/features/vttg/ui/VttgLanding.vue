@@ -1,16 +1,25 @@
 <script setup lang="ts">
-  import { VTTG_FAQ_ALL_QUESTIONS_LINK } from '../model';
-  import VttgFaqSection from './VttgFaqSection.vue';
+  import VttgDownloadSection from './VttgDownloadSection.vue';
   import VttgFeaturesSection from './VttgFeaturesSection.vue';
   import VttgHeroSection from './VttgHeroSection.vue';
+  import VttgResourcesSection from './VttgResourcesSection.vue';
 </script>
 
 <template>
-  <UPage>
+  <UPage class="vttg-landing">
     <VttgHeroSection />
 
     <VttgFeaturesSection />
 
-    <VttgFaqSection :more-link="VTTG_FAQ_ALL_QUESTIONS_LINK" />
+    <VttgDownloadSection />
+
+    <VttgResourcesSection />
   </UPage>
 </template>
+
+<style scoped>
+  /* Золото раздела — общий акцент первого экрана и блока загрузок */
+  .vttg-landing {
+    --vttg-gold: oklch(0.828 0.189 84.429);
+  }
+</style>

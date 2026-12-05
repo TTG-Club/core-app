@@ -69,8 +69,10 @@ import {
   VTTG_MODULES_CATALOG_ICON,
   VTTG_MODULES_CATALOG_NAVIGATION_LABEL,
   VTTG_MODULES_CATALOG_PATH,
+  VTTG_PASSWORD_RESET_ICON,
   VTTG_PASSWORD_RESET_PAGE,
   VTTG_PASSWORD_RESET_PATH,
+  VTTG_SUBSCRIPTION_ICON,
   VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
   VTTG_SUBSCRIPTION_PATH,
 } from '~vttg/model/navigation';
@@ -275,7 +277,7 @@ export const MENU_SECTIONS: Array<MenuSection> = [
       {
         href: VTTG_PASSWORD_RESET_PATH,
         label: VTTG_PASSWORD_RESET_PAGE.title,
-        icon: 'tabler:key',
+        icon: VTTG_PASSWORD_RESET_ICON,
       },
       {
         href: VTTG_EULA_ROUTE,
@@ -290,7 +292,7 @@ export const MENU_SECTIONS: Array<MenuSection> = [
       {
         href: VTTG_SUBSCRIPTION_PATH,
         label: VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
-        icon: 'tabler:crown',
+        icon: VTTG_SUBSCRIPTION_ICON,
         highlighted: true,
       },
       {

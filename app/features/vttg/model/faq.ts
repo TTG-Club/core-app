@@ -1,17 +1,12 @@
 import type { ButtonProps } from '@nuxt/ui';
 
-import type {
-  FaqItem,
-  VttgFaqEntry,
-  VttgFaqGroup,
-  VttgFaqLink,
-  VttgHeading,
-} from './types';
+import type { VttgCommunityBanner, VttgFaqGroup, VttgFaqLink } from './types';
 
 import { VTTG_DOCS_ROUTE, VTTG_EULA_ROUTE } from '#shared/consts';
+import { SOCIAL_LINKS } from '~home/social-links/model';
 import { VTTG_MODULES_ROUTE } from '~vttg-modules/model';
 
-import { VTTG_DEMO_URL } from './constants';
+import { VTTG_DEMO_URL, VTTG_DOWNLOAD_SECTION_ID } from './constants';
 import {
   VTTG_FAQ_PAGE,
   VTTG_LANDING_PATH,
@@ -28,6 +23,9 @@ export const VTTG_FAQ_SEO = {
     'Ответы на частые вопросы о Virtual TTG Club: сколько стоит, как позвать игроков, где хранятся миры, какие системы и модули можно ставить.',
 } as const;
 
+/** Якорь раздела «Приложение и данные» — в нём лежат системные требования. */
+export const VTTG_FAQ_APP_GROUP_ID = 'app';
+
 /** Вступление над разделами. */
 export const VTTG_FAQ_INTRO =
   'Собрали ответы на вопросы, которые чаще всего задают о виртуальном столе. Не нашли свой — спросите в нашем Discord или Telegram.';
@@ -38,6 +36,9 @@ export const VTTG_FAQ_REQUIREMENT_COLUMNS = {
   minimum: 'Минимальные',
   recommended: 'Рекомендуемые',
 } as const;
+
+/** Стрелка перехода — у ссылок под ответами и у плашки сообщества. */
+const VTTG_FAQ_LINK_ICON = 'tabler:arrow-right';
 
 /** Внешняя ссылка открывается в новой вкладке без доступа к сайту. */
 export const VTTG_FAQ_EXTERNAL_LINK_TARGET = '_blank';
@@ -79,6 +80,21 @@ export const VTTG_FAQ_SUPPORT_BUTTONS: ButtonProps[] = [
   },
 ];
 
+/**
+ * Плашка над заголовком лендинга: канал VTTG в Telegram. Фирменный цвет
+ * берётся из общего списка сообществ сайта — без него плашка не показывается.
+ */
+export const VTTG_TELEGRAM_BANNER: VttgCommunityBanner | undefined =
+  SOCIAL_LINKS.filter((socialLink) => socialLink.name === 'Telegram').map(
+    (socialLink) => ({
+      text: 'Новости и обновления стола — в Telegram',
+      icon: socialLink.icon,
+      actionIcon: VTTG_FAQ_LINK_ICON,
+      url: VTTG_TELEGRAM_URL,
+      color: socialLink.color,
+    }),
+  )[0];
+
 /** Уровень заголовка раздела в оглавлении. */
 export const VTTG_FAQ_GROUP_HEADING_DEPTH = 2;
 
@@ -87,17 +103,7 @@ export const VTTG_FAQ_LINK_BUTTON: ButtonProps = {
   color: 'neutral',
   variant: 'subtle',
   size: 'sm',
-  trailingIcon: 'tabler:arrow-right',
-};
-
-/** Кнопка под коротким списком на лендинге. */
-export const VTTG_FAQ_ALL_QUESTIONS_LINK: ButtonProps = {
-  label: 'Все вопросы',
-  trailingIcon: 'tabler:arrow-right',
-  to: VTTG_FAQ_PAGE.path,
-  color: 'neutral',
-  variant: 'subtle',
-  size: 'lg',
+  trailingIcon: VTTG_FAQ_LINK_ICON,
 };
 
 const SUBSCRIPTION_LINK: VttgFaqLink = {
@@ -141,7 +147,6 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
           'Мастер устанавливает приложение на свой компьютер или запускает сервер. Приложение хранит миры и раздаёт игру.',
           'Игрокам ничего устанавливать не нужно: они открывают ссылку-приглашение в браузере.',
         ],
-        isFeatured: true,
       },
       {
         value: 'price',
@@ -151,7 +156,6 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
           'Подписка TTG Club добавляет автоматизацию остального контента и подключение игроков без белого IP.',
         ],
         links: [SUBSCRIPTION_LINK],
-        isFeatured: true,
       },
       {
         value: 'download',
@@ -160,8 +164,12 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
           'На главной странице VTTG: выберите сборку для своей системы — Windows, macOS или Linux. Для постоянной игры там же есть серверная сборка для Linux и Docker.',
           'Скачивать приложение нужно только мастеру — игроки заходят по ссылке в браузере.',
         ],
-        links: [{ label: 'Перейти к загрузке', to: VTTG_LANDING_PATH }],
-        isFeatured: true,
+        links: [
+          {
+            label: 'Перейти к загрузке',
+            to: `${VTTG_LANDING_PATH}#${VTTG_DOWNLOAD_SECTION_ID}`,
+          },
+        ],
       },
       {
         value: 'demo',
@@ -185,7 +193,6 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
           'VTTG — игровой стол, а не редактор карт. Карту рисуют в другой программе или берут готовую и загружают в стол: подходят PNG, JPEG и WebP, а для анимированных карт — видео WEBM и MP4.',
           'Уже в столе поверх карты расставляют стены, двери, источники света и туман войны.',
         ],
-        isFeatured: true,
       },
     ],
   },
@@ -256,7 +263,7 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
     ],
   },
   {
-    id: 'app',
+    id: VTTG_FAQ_APP_GROUP_ID,
     title: 'Приложение и данные',
     icon: 'tabler:device-desktop',
     entries: [
@@ -507,7 +514,6 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
           'Чужой код не запустится, пока мастер не нажмёт «Доверять коду».',
         ],
         links: [{ label: 'Каталог модулей', to: VTTG_MODULES_CATALOG_PATH }],
-        isFeatured: true,
       },
       {
         value: 'publish-module',
@@ -529,25 +535,3 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
     ],
   },
 ];
-
-/** Все вопросы страницы подряд. */
-const VTTG_FAQ_ENTRIES: VttgFaqEntry[] = VTTG_FAQ_GROUPS.flatMap(
-  (faqGroup) => faqGroup.entries,
-);
-
-/**
- * Короткий список вопросов на лендинге — выборка со страницы частых вопросов,
- * чтобы ответы не расходились. Ссылки под ответами здесь не показываются: под
- * списком есть кнопка «Все вопросы».
- */
-export const FAQ_ITEMS: FaqItem[] = VTTG_FAQ_ENTRIES.filter(
-  (faqEntry) => faqEntry.isFeatured,
-).map((faqEntry) => ({
-  label: faqEntry.label,
-  content: faqEntry.paragraphs.join(' '),
-}));
-
-export const VTTG_FAQ_HEADING: VttgHeading = {
-  title: 'Частые вопросы',
-  subtitle: 'Всё, что нужно знать перед первой игрой',
-};

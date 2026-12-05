@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  FAQ_ITEMS,
   getVttgFaqHeadings,
   getVttgFaqLinkButtons,
   VTTG_FAQ_GROUPS,
@@ -72,22 +71,5 @@ describe('ссылки под ответом', () => {
 
     expect(siteButton).toMatchObject({ label: 'Соглашение', to: '/vttg/eula' });
     expect(siteButton).not.toHaveProperty('target');
-  });
-});
-
-describe('короткий список на лендинге', () => {
-  it('берёт отмеченные вопросы со страницы целиком', () => {
-    const featuredEntries = VTTG_FAQ_GROUPS.flatMap(
-      (faqGroup) => faqGroup.entries,
-    ).filter((faqEntry) => faqEntry.isFeatured);
-
-    expect(FAQ_ITEMS).toEqual(
-      featuredEntries.map((faqEntry) => ({
-        label: faqEntry.label,
-        content: faqEntry.paragraphs.join(' '),
-      })),
-    );
-
-    expect(FAQ_ITEMS.length).toBeGreaterThan(0);
   });
 });

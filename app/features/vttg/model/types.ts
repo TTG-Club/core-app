@@ -1,11 +1,6 @@
-import type { VttgBuildId } from '#shared/types';
+import type { ButtonProps } from '@nuxt/ui';
 
-export interface CarouselCard {
-  title: string;
-  description: string;
-  img: string;
-  icon: string;
-}
+import type { VttgBuildId } from '#shared/types';
 
 export interface FeatureItem {
   badge: string;
@@ -37,6 +32,94 @@ export interface VttgSubscriptionLink {
 export interface VttgHeading {
   title: string;
   subtitle?: string;
+}
+
+/** Короткий факт под кнопками первого экрана. */
+export interface VttgHeroFact {
+  icon: string;
+  label: string;
+}
+
+/** Карточка-ссылка на страницу раздела VTTG. */
+export interface VttgResourceLink {
+  title: string;
+  description: string;
+  icon: string;
+  /** Адрес страницы; у документации его нет — он зависит от доступа. */
+  to?: string;
+  /** Ссылка на документацию: показывается, только когда раздел открыт. */
+  isDocs?: boolean;
+}
+
+/** Плашка со ссылкой на сообщество над заголовком первого экрана. */
+export interface VttgCommunityBanner {
+  text: string;
+  icon: string;
+  /** Стрелка перехода в конце плашки. */
+  actionIcon: string;
+  url: string;
+  /** Фирменный цвет площадки. */
+  color: string;
+}
+
+/** Кнопка скачивания одного файла сборки. */
+export interface VttgBuildFileAction {
+  fileName: string;
+  /** «Скачать» у единственного файла, иначе формат — «AppImage», «Пакет DEB». */
+  label: string;
+  /** Вес рядом с подписью — только когда файлов несколько и в строке его уже не показать. */
+  size: string;
+  downloadUrl: string;
+}
+
+/** Строка списка сборок: описание платформы плюс то, что нашлось в канале. */
+export interface VttgBuildRow {
+  id: VttgBuildId;
+  name: string;
+  icon: string;
+  /** `Версия 0.9.327 · 219,2 МБ` — у каждой платформы своя. */
+  summary: string | null;
+  /** Сборки в канале ещё нет — вместо кнопок бейдж «Скоро». */
+  isComingSoon: boolean;
+  /** Приглушать ли строку: во время загрузки пустые строки ещё ничего не значат. */
+  isDimmed: boolean;
+  /** Сборка под систему посетителя — на лендинге строка выделяется. */
+  isDetected: boolean;
+  actions: VttgBuildFileAction[];
+}
+
+/** Группа сборок вместе со своими строками. */
+export interface VttgBuildGroupRows extends VttgBuildGroup {
+  rows: VttgBuildRow[];
+}
+
+/** Размер строки сборки: плотная — в кабинете, крупная — на лендинге. */
+export type VttgBuildRowSize = 'compact' | 'regular';
+
+/** Классы частей строки сборки и размер её кнопок для одного размера строки. */
+export interface VttgBuildRowSizeClasses {
+  root: string;
+  icon: string;
+  name: string;
+  summary: string;
+  skeleton: string;
+  button: ButtonProps['size'];
+}
+
+/**
+ * Панель над списком сборок на лендинге: сборка под систему посетителя или
+ * приглашение выбрать её в списке.
+ */
+export interface VttgDownloadPanel {
+  title: string;
+  icon: string;
+  /** Версия и вес сборки либо пояснение; `null` — строки под заголовком нет. */
+  description: string | null;
+  /** Кнопки скачивания сборки посетителя. */
+  actions: VttgBuildFileAction[];
+  hasActions: boolean;
+  /** Сборки под систему посетителя ещё нет — вместо кнопок ссылка на демо. */
+  hasDemoLink: boolean;
 }
 
 /** Группа блока загрузок: приложение на свой компьютер или сервер для команды. */
@@ -178,8 +261,6 @@ export interface VttgFaqEntry {
   /** Список после абзацев и таблиц — варианты, шаги или оговорки. */
   points?: string[];
   links?: VttgFaqLink[];
-  /** Вопрос показывается и в коротком списке на лендинге. */
-  isFeatured?: boolean;
 }
 
 /** Раздел страницы частых вопросов. */

@@ -1,20 +1,11 @@
 <script setup lang="ts">
-  import type { ButtonProps } from '@nuxt/ui';
-
   import type { FaqItem, VttgHeading } from '../model';
 
-  import { FAQ_ITEMS, VTTG_FAQ_HEADING } from '../model';
   import VttgSectionHeading from './VttgSectionHeading.vue';
 
-  const {
-    heading = VTTG_FAQ_HEADING,
-    items = FAQ_ITEMS,
-    moreLink = undefined,
-  } = defineProps<{
-    heading?: VttgHeading;
-    items?: Array<FaqItem>;
-    /** Кнопка под списком — например, на страницу со всеми вопросами. */
-    moreLink?: ButtonProps;
+  defineProps<{
+    heading: VttgHeading;
+    items: Array<FaqItem>;
   }>();
 </script>
 
@@ -38,13 +29,6 @@
           trailingIcon: 'text-[oklch(0.828_0.189_84.429)]',
         }"
       />
-
-      <div
-        v-if="moreLink"
-        class="mt-6 flex justify-center"
-      >
-        <UButton v-bind="moreLink" />
-      </div>
     </div>
   </section>
 </template>

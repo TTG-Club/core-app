@@ -1,11 +1,13 @@
 import type { ButtonProps } from '@nuxt/ui';
 
 import type {
-  CarouselCard,
   FeatureItem,
   VttgBuildDescriptor,
   VttgBuildGroup,
+  VttgBuildRowSize,
+  VttgBuildRowSizeClasses,
   VttgHeading,
+  VttgHeroFact,
   VttgHighlight,
 } from './types';
 
@@ -34,6 +36,38 @@ export const VTTG_BUILDS_TEXT = {
   loadError: 'Не удалось получить список сборок.',
   retry: 'Повторить',
 } as const;
+
+/** Вид строки сборки: плотная — в кабинете, крупная — на лендинге. */
+export const VTTG_BUILD_ROW_SIZES: Record<
+  VttgBuildRowSize,
+  VttgBuildRowSizeClasses
+> = {
+  compact: {
+    root: 'gap-x-3 gap-y-2 rounded-md px-3 py-2',
+    icon: 'size-4',
+    name: 'text-sm',
+    summary: 'truncate text-xs',
+    skeleton: 'h-6 w-24',
+    button: 'xs',
+  },
+  regular: {
+    root: 'gap-x-4 gap-y-3 rounded-xl px-4 py-3.5',
+    icon: 'size-6',
+    name: 'text-base font-medium',
+    summary: 'text-sm',
+    skeleton: 'h-8 w-28',
+    button: 'md',
+  },
+};
+
+/** Рамка и фон строки сборки: под систему посетителя и обычной. */
+export const VTTG_BUILD_ROW_TONES = {
+  detected: 'border-primary/50 bg-primary/5',
+  regular: 'border-default',
+} as const;
+
+/** Класс приглушённой строки: сборки этой платформы в канале ещё нет. */
+export const VTTG_BUILD_ROW_DIMMED_CLASS = 'opacity-70';
 
 /** Группы блока загрузок в порядке отображения. */
 export const VTTG_BUILD_GROUPS: VttgBuildGroup[] = [
@@ -99,8 +133,14 @@ export const VTTG_BUILDS: VttgBuildDescriptor[] = [
   },
 ];
 
+/** Фон первого экрана страницы подписки. */
 export const VTTG_HERO_BACKGROUND = '/s3/vttgw/main-bg.webp';
-export const VTTG_HERO_VIDEO = '/s3/vttgw/video.webm';
+
+/** Арт первого экрана лендинга: стол Мастера со светящимся подземельем. */
+export const VTTG_HERO_ART = '/img/vttg/hero.webp';
+
+/** Арт блока загрузок: партия у стола с иллюзией. */
+export const VTTG_DOWNLOAD_ART = '/img/vttg/party.webp';
 
 export const VTTG_HERO_CONTENT = {
   titleLead: 'Virtual',
@@ -112,86 +152,66 @@ export const VTTG_HERO_CONTENT = {
 /** Адрес демо-стола. */
 export const VTTG_DEMO_URL = 'http://demo.ttg.club:30000/play';
 
-/** Кнопка первого экрана: демо-стол открывается в новой вкладке. */
-export const VTTG_HERO_DEMO_LINK: ButtonProps = {
-  label: 'Попробовать Demo',
-  icon: 'tabler:player-play',
-  size: 'xl',
-  color: 'primary',
-  to: VTTG_DEMO_URL,
-  target: '_blank',
-};
+/** Значок демо-стола — у кнопки первого экрана и ссылки под сборками. */
+export const VTTG_DEMO_ICON = 'tabler:player-play';
 
-/**
- * Кнопка «Скачать» на первом экране. Ссылки у неё нет: открытая загрузка ещё
- * не началась, поэтому по клику открывается окно с условиями раннего доступа.
- */
+/** Якорь блока загрузок — к нему ведёт кнопка «Скачать» первого экрана. */
+export const VTTG_DOWNLOAD_SECTION_ID = 'download';
+
+/** Кнопка первого экрана: прокручивает страницу к блоку загрузок. */
 export const VTTG_HERO_DOWNLOAD_BUTTON: ButtonProps = {
   label: 'Скачать',
   icon: 'tabler:download',
   size: 'xl',
+  color: 'primary',
+};
+
+/** Кнопка первого экрана: демо-стол открывается в новой вкладке. */
+export const VTTG_HERO_DEMO_LINK: ButtonProps = {
+  label: 'Попробовать демо',
+  icon: VTTG_DEMO_ICON,
+  size: 'xl',
   color: 'neutral',
   variant: 'subtle',
+  to: VTTG_DEMO_URL,
+  target: '_blank',
 };
 
-/** Раздел личного кабинета, где активируется код и лежат награды кампании. */
-export const VTTG_ACTIVATION_ROUTE = '/user/profile/activation';
-
-/** Содержимое окна «Скачать»: кому сборка доступна до релиза и что делать. */
-export const VTTG_DOWNLOAD_NOTICE = {
-  title: 'Скачивание пока закрыто',
-  paragraphs: [
-    'Открытый доступ к загрузке появится после релиза проекта.',
-    'Сейчас скачать приложение могут только участники кампании по сбору средств, получившие ранний доступ.',
-  ],
-  hint: 'Ранний доступ открывается кодом в личном кабинете — там же видно, что входит в набор, и появляются кнопки скачивания для нужной платформы.',
-  guestHint:
-    'Награды кампании привязаны к аккаунту: войдите, чтобы активировать код и получить ссылки на скачивание.',
-  closeLabel: 'Понятно',
-  action: {
-    label: 'Перейти в личный кабинет',
-    icon: 'tabler:ticket',
-    color: 'primary',
-    to: VTTG_ACTIVATION_ROUTE,
-  },
-  guestAction: {
-    label: 'Войти',
-    icon: 'tabler:user',
-    color: 'primary',
-  },
-} satisfies {
-  title: string;
-  paragraphs: string[];
-  hint: string;
-  guestHint: string;
-  closeLabel: string;
-  action: ButtonProps;
-  guestAction: ButtonProps;
-};
-
-export const CAROUSEL_CARDS: CarouselCard[] = [
+/** Короткие факты под кнопками первого экрана. */
+export const VTTG_HERO_FACTS: VttgHeroFact[] = [
   {
-    title: 'Интерактивные карты',
-    description:
-      'Создавайте подземелья, города и дикие земли прямо в браузере. Слои, туман войны, маркеры — всё под рукой.',
-    img: '/s3/vttgw/slides/image-1.png',
-    icon: 'tabler:map',
+    icon: 'tabler:gift',
+    label: 'Бесплатно, без ограничений на число игроков',
   },
   {
-    title: 'Интеграция с ttg.club',
-    description:
-      'Все заклинания, существа и предметы из базы ttg.club доступны прямо во время игры — без переключения вкладок.',
-    img: '/s3/vttgw/slides/image-2.png',
-    icon: 'tabler:book-2',
+    icon: 'tabler:browser',
+    label: 'Игрокам нужен только браузер',
   },
   {
-    title: 'Управление персонажами',
-    description:
-      'Листы персонажей синхронизируются в реальном времени. HP, ресурсы, инвентарь — всё обновляется автоматически.',
-    img: '/s3/vttgw/slides/image-3.png',
-    icon: 'tabler:user-shield',
+    icon: 'tabler:devices',
+    label: 'Windows, macOS и Linux',
   },
 ];
+
+export const VTTG_DOWNLOAD_HEADING: VttgHeading = {
+  title: 'Скачать Virtual TTG Club',
+  subtitle:
+    'Приложение бесплатное. Ставит его только Мастер — игроки заходят по ссылке в браузере.',
+};
+
+/** Тексты блока загрузок на лендинге. */
+export const VTTG_DOWNLOAD_TEXT = {
+  recommendedTitlePrefix: 'Virtual TTG Club для',
+  detectedBadge: 'Ваша система',
+  unknownTitle: 'Выберите сборку для своей системы',
+  unknownIcon: 'tabler:device-desktop-down',
+  unknownDescription:
+    'Приложение Мастера работает на компьютере: Windows, macOS или Linux. Все сборки — в списке ниже.',
+  comingSoonDescription:
+    'Сборка для этой системы скоро появится. А пока можно открыть демо-стол в браузере.',
+  eulaNote:
+    'При первом запуске приложение попросит принять лицензионное соглашение.',
+} as const;
 
 export const FEATURE_ITEMS: FeatureItem[] = [
   {
@@ -276,10 +296,6 @@ export const FEATURE_ITEMS: FeatureItem[] = [
     icon: 'tabler:wand',
   },
 ];
-
-export const VTTG_CAROUSEL_HEADING: VttgHeading = {
-  title: 'Всё для идеальной игровой сессии',
-};
 
 export const VTTG_FEATURES_HEADING: VttgHeading = {
   title: 'Богатый инструментарий',

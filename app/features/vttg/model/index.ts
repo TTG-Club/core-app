@@ -1,6 +1,7 @@
 export * from './authorize';
 export * from './constants';
 export * from './faq';
+export * from './landing';
 export * from './navigation';
 export * from './passwordReset';
 export * from './payment';
