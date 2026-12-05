@@ -63,6 +63,8 @@ import {
   VTTG_EULA_MENU_LABEL,
 } from '~vttg-docs/model/constants';
 import {
+  VTTG_FAQ_ICON,
+  VTTG_FAQ_PAGE,
   VTTG_LANDING_PATH,
   VTTG_MODULES_CATALOG_ICON,
   VTTG_MODULES_CATALOG_NAVIGATION_LABEL,
@@ -253,6 +255,11 @@ export const MENU_SECTIONS: Array<MenuSection> = [
         href: VTTG_LANDING_PATH,
         label: 'Информация',
         icon: 'tabler:info-circle',
+      },
+      {
+        href: VTTG_FAQ_PAGE.path,
+        label: VTTG_FAQ_PAGE.title,
+        icon: VTTG_FAQ_ICON,
       },
       {
         href: VTTG_DOCS_ROUTE,

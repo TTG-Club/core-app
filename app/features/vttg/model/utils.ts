@@ -1,7 +1,19 @@
-import type { VttgBuild, VttgBuildFile } from '#shared/types';
+import type { ButtonProps } from '@nuxt/ui';
 
-import type { VttgSubscriptionLimitValue } from './types';
+import type { VttgBuild, VttgBuildFile, VttgDocsHeading } from '#shared/types';
 
+import type {
+  VttgFaqGroup,
+  VttgFaqLink,
+  VttgSubscriptionLimitValue,
+} from './types';
+
+import {
+  VTTG_FAQ_EXTERNAL_LINK_REL,
+  VTTG_FAQ_EXTERNAL_LINK_TARGET,
+  VTTG_FAQ_GROUP_HEADING_DEPTH,
+  VTTG_FAQ_LINK_BUTTON,
+} from './faq';
 import { VTTG_SUBSCRIPTION_LIMIT_LABELS } from './subscription';
 
 /** Подписи форматов файлов — как их называют сами платформы. */
@@ -104,4 +116,42 @@ export function formatSubscriptionLimitValue(
   }
 
   return VTTG_SUBSCRIPTION_LIMIT_LABELS.none;
+}
+
+/**
+ * Кнопки ссылок под ответом: внешний адрес открывается в новой вкладке.
+ *
+ * @param faqLinks ссылки вопроса
+ * @returns свойства кнопок `UButton`
+ */
+export function getVttgFaqLinkButtons(
+  faqLinks: readonly VttgFaqLink[],
+): Array<ButtonProps & { to: string }> {
+  return faqLinks.map((faqLink) => ({
+    ...VTTG_FAQ_LINK_BUTTON,
+    label: faqLink.label,
+    to: faqLink.to,
+    ...(faqLink.isExternal
+      ? {
+          target: VTTG_FAQ_EXTERNAL_LINK_TARGET,
+          rel: VTTG_FAQ_EXTERNAL_LINK_REL,
+        }
+      : {}),
+  }));
+}
+
+/**
+ * Пункты оглавления страницы частых вопросов — по одному на раздел.
+ *
+ * @param faqGroups разделы страницы
+ * @returns заголовки в формате оглавления документации
+ */
+export function getVttgFaqHeadings(
+  faqGroups: readonly VttgFaqGroup[],
+): VttgDocsHeading[] {
+  return faqGroups.map((faqGroup) => ({
+    id: faqGroup.id,
+    text: faqGroup.title,
+    depth: VTTG_FAQ_GROUP_HEADING_DEPTH,
+  }));
 }

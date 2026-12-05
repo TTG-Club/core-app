@@ -32,3 +32,13 @@ export const VTTG_MODULES_CATALOG_NAVIGATION_LABEL = 'Модули';
 
 /** Значок пункта меню каталога модулей. */
 export const VTTG_MODULES_CATALOG_ICON = 'tabler:puzzle';
+
+/** Страница частых вопросов: адрес, заголовок (он же пункт меню) и подзаголовок. */
+export const VTTG_FAQ_PAGE = {
+  path: '/vttg/faq',
+  title: 'Частые вопросы',
+  subtitle: 'Virtual TTG Club',
+} as const;
+
+/** Значок пункта меню частых вопросов. */
+export const VTTG_FAQ_ICON = 'tabler:help-circle';

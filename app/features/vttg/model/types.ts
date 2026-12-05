@@ -143,3 +143,35 @@ export interface SubscriptionPaymentParams {
   /** Отметил ли пользователь согласия, которых у аккаунта ещё нет. */
   acceptConsents: boolean;
 }
+
+/** Ссылка под ответом на странице частых вопросов. */
+export interface VttgFaqLink {
+  label: string;
+  to: string;
+  /** Ведёт за пределы сайта — открывается в новой вкладке. */
+  isExternal?: boolean;
+}
+
+/** Вопрос на странице частых вопросов. */
+export interface VttgFaqEntry {
+  /** Ключ вопроса — он же значение пункта аккордеона. */
+  value: string;
+  /** Вопрос. */
+  label: string;
+  /** Ответ по абзацам. */
+  paragraphs: string[];
+  /** Список после абзацев — варианты или шаги. */
+  points?: string[];
+  links?: VttgFaqLink[];
+  /** Вопрос показывается и в коротком списке на лендинге. */
+  isFeatured?: boolean;
+}
+
+/** Раздел страницы частых вопросов. */
+export interface VttgFaqGroup {
+  /** Якорь раздела. */
+  id: string;
+  title: string;
+  icon: string;
+  entries: VttgFaqEntry[];
+}
