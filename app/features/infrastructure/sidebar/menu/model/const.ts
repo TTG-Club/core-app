@@ -3,7 +3,7 @@ import type { MenuSection } from './types';
 // Разделы подключены файлами с адресами и подписями, а не barrel-файлами
 // моделей: меню стоит на каждой странице, и barrel положил бы в стартовый
 // скрипт модель раздела целиком (схемы, запросы, тексты страниц).
-import { VTTG_DOCS_ROUTE } from '#shared/consts';
+import { VTTG_DOCS_ROUTE, VTTG_EULA_ROUTE } from '#shared/consts';
 import { Role } from '~/shared/types';
 import {
   DICE_CALCULATOR_ICON,
@@ -59,6 +59,8 @@ import {
 import {
   VTTG_DOCS_ICON,
   VTTG_DOCS_MENU_LABEL,
+  VTTG_EULA_ICON,
+  VTTG_EULA_MENU_LABEL,
 } from '~vttg-docs/model/constants';
 import {
   VTTG_LANDING_PATH,
@@ -267,6 +269,11 @@ export const MENU_SECTIONS: Array<MenuSection> = [
         href: VTTG_PASSWORD_RESET_PATH,
         label: VTTG_PASSWORD_RESET_PAGE.title,
         icon: 'tabler:key',
+      },
+      {
+        href: VTTG_EULA_ROUTE,
+        label: VTTG_EULA_MENU_LABEL,
+        icon: VTTG_EULA_ICON,
       },
     ],
   },

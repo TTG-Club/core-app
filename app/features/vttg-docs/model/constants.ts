@@ -149,3 +149,25 @@ export const VTTG_DOCS_NEW_TAB_TARGET = '_blank';
 
 /** Сколько строк-заглушек показывать, пока грузится страница. */
 export const VTTG_DOCS_SKELETON_COUNT = 6;
+
+/** Подпись лицензионного соглашения в меню и подзаголовок страницы. */
+export const VTTG_EULA_MENU_LABEL = 'Лицензионное соглашение';
+
+export const VTTG_EULA_ICON = 'tabler:license';
+
+export const VTTG_EULA_SUBTITLE = 'Virtual TTG';
+
+export const VTTG_EULA_DESCRIPTION =
+  'Условия использования VTTG — тот же текст, который приложение просит принять при первом запуске.';
+
+export const VTTG_EULA_EMPTY_TITLE = 'Соглашение ещё не опубликовано';
+
+export const VTTG_EULA_EMPTY_DESCRIPTION =
+  'Оно появится здесь после ближайшей выкладки VTTG.';
+
+/** Подсказка над соглашением из канала разработки. */
+export const VTTG_EULA_DEV_NOTICE =
+  'Это редакция соглашения из ветки разработки: она может отличаться от той, что действует в выпущенном приложении.';
+
+/** Префикс ключа данных соглашения. */
+export const VTTG_EULA_DATA_KEY = 'vttg-eula';

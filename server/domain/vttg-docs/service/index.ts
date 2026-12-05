@@ -6,3 +6,4 @@ export {
 } from './vttgDocsSettingsService';
 
 export { getVttgDocsIndex, getVttgDocsPage } from './vttgDocsChannelService';
+export { getVttgEula } from './vttgEulaService';
