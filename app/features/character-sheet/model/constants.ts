@@ -178,6 +178,14 @@ export const SHEET_COPY_SUCCESS_TITLE = 'Копия листа создана';
 /** Имя файла экспорта листа, когда у персонажа пустое имя. */
 export const CHARACTER_FILE_NAME_FALLBACK = 'персонаж';
 
+/**
+ * Предельный вес изображения, которое экспорт листа встраивает в JSON. Портрет
+ * сжимается при загрузке до сотни-другой килобайт, а в base64 файл прибавляет
+ * ещё треть; крупнее — экспорт обходится без картинки, чтобы файл влез в
+ * собственный импорт ({@link SHEET_IMPORT_MAX_WEIGHT}).
+ */
+export const SHEET_EXPORT_AVATAR_MAX_WEIGHT = bytes('1MB')!;
+
 /** Подпись кнопки импорта листа из файла. */
 export const SHEET_IMPORT_LABEL = 'Импорт JSON';
 
