@@ -2,15 +2,12 @@
   import { VttgDocsToc } from '~vttg-docs/ui';
   import {
     getVttgFaqHeadings,
-    VTTG_FAQ_EXTERNAL_LINK_REL,
-    VTTG_FAQ_EXTERNAL_LINK_TARGET,
     VTTG_FAQ_GROUPS,
     VTTG_FAQ_INTRO,
     VTTG_FAQ_PAGE,
     VTTG_FAQ_SEO,
-    VTTG_FAQ_SUPPORT_LABEL,
+    VTTG_FAQ_SUPPORT_BUTTONS,
     VTTG_LANDING_PATH,
-    VTTG_SUPPORT_LINK,
   } from '~vttg/model';
   import { VttgFaqGroupSection } from '~vttg/ui';
 
@@ -41,16 +38,11 @@
             {{ VTTG_FAQ_INTRO }}
           </p>
 
-          <div v-if="VTTG_SUPPORT_LINK">
+          <div class="flex flex-wrap gap-2">
             <UButton
-              :to="VTTG_SUPPORT_LINK.url"
-              :icon="VTTG_SUPPORT_LINK.icon"
-              :label="VTTG_FAQ_SUPPORT_LABEL"
-              :target="VTTG_FAQ_EXTERNAL_LINK_TARGET"
-              :rel="VTTG_FAQ_EXTERNAL_LINK_REL"
-              color="neutral"
-              variant="subtle"
-              size="sm"
+              v-for="supportButton in VTTG_FAQ_SUPPORT_BUTTONS"
+              :key="supportButton.label"
+              v-bind="supportButton"
             />
           </div>
         </div>

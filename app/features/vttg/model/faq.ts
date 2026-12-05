@@ -19,6 +19,7 @@ import {
   VTTG_PASSWORD_RESET_PATH,
   VTTG_SUBSCRIPTION_PATH,
 } from './navigation';
+import { VTTG_SUPPORT_LINK } from './passwordReset';
 
 /** Заголовок и описание страницы для поисковиков и вкладки браузера. */
 export const VTTG_FAQ_SEO = {
@@ -29,10 +30,54 @@ export const VTTG_FAQ_SEO = {
 
 /** Вступление над разделами. */
 export const VTTG_FAQ_INTRO =
-  'Собрали ответы на вопросы, которые чаще всего задают о виртуальном столе. Не нашли свой — спросите в нашем Discord.';
+  'Собрали ответы на вопросы, которые чаще всего задают о виртуальном столе. Не нашли свой — спросите в нашем Discord или Telegram.';
 
-/** Подпись кнопки поддержки под вступлением. */
-export const VTTG_FAQ_SUPPORT_LABEL = 'Спросить в Discord';
+/** Заголовки столбцов таблицы требований. */
+export const VTTG_FAQ_REQUIREMENT_COLUMNS = {
+  label: 'Что нужно',
+  minimum: 'Минимальные',
+  recommended: 'Рекомендуемые',
+} as const;
+
+/** Внешняя ссылка открывается в новой вкладке без доступа к сайту. */
+export const VTTG_FAQ_EXTERNAL_LINK_TARGET = '_blank';
+
+export const VTTG_FAQ_EXTERNAL_LINK_REL = 'noopener noreferrer';
+
+/** Канал VTTG в Telegram. */
+export const VTTG_TELEGRAM_URL = 'https://t.me/vttgclub';
+
+/** Вид кнопок сообществ под вступлением. */
+const SUPPORT_BUTTON: ButtonProps = {
+  target: VTTG_FAQ_EXTERNAL_LINK_TARGET,
+  rel: VTTG_FAQ_EXTERNAL_LINK_REL,
+  color: 'neutral',
+  variant: 'subtle',
+  size: 'md',
+};
+
+/**
+ * Кнопки сообществ под вступлением: Discord TTG Club и Telegram VTTG. Discord
+ * берётся из общих ссылок сайта — если его там нет, остаётся только Telegram.
+ */
+export const VTTG_FAQ_SUPPORT_BUTTONS: ButtonProps[] = [
+  ...(VTTG_SUPPORT_LINK
+    ? [
+        {
+          ...SUPPORT_BUTTON,
+          label: 'Спросить в Discord',
+          icon: VTTG_SUPPORT_LINK.icon,
+          to: VTTG_SUPPORT_LINK.url,
+        },
+      ]
+    : []),
+  {
+    ...SUPPORT_BUTTON,
+    label: 'Спросить в Telegram',
+    icon: 'ttg:telegram',
+    to: VTTG_TELEGRAM_URL,
+  },
+];
 
 /** Уровень заголовка раздела в оглавлении. */
 export const VTTG_FAQ_GROUP_HEADING_DEPTH = 2;
@@ -44,11 +89,6 @@ export const VTTG_FAQ_LINK_BUTTON: ButtonProps = {
   size: 'sm',
   trailingIcon: 'tabler:arrow-right',
 };
-
-/** Внешняя ссылка открывается в новой вкладке без доступа к сайту. */
-export const VTTG_FAQ_EXTERNAL_LINK_TARGET = '_blank';
-
-export const VTTG_FAQ_EXTERNAL_LINK_REL = 'noopener noreferrer';
 
 /** Кнопка под коротким списком на лендинге. */
 export const VTTG_FAQ_ALL_QUESTIONS_LINK: ButtonProps = {
@@ -224,15 +264,126 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
         value: 'platforms',
         label: 'На каких системах работает VTTG?',
         paragraphs: [
-          'Приложение мастера — на Windows, macOS (Apple Silicon) и Linux (x64 и ARM64). Сервер для постоянной игры — на Linux x64 и ARM64 или в Docker.',
-          'Игрокам нужен только современный браузер.',
+          'Приложение мастера — на Windows 10 и 11 (64-бит), macOS 12 и новее на Apple Silicon и Linux (x64 и ARM64). Сервер для постоянной игры — на Linux x64 и ARM64 или в Docker.',
+          'Игрокам нужен только современный браузер с WebGL 2: Chrome, Edge, Firefox или Safari 16.4 и новее.',
         ],
       },
       {
         value: 'requirements',
-        label: 'Какой нужен компьютер?',
+        label: 'Какие системные требования?',
         paragraphs: [
-          'Точных системных требований пока нет. Главное — чтобы браузер рисовал игру видеокартой. Если он переключится на отрисовку процессором, стол предупредит об этом: в таком режиме игра сильно тормозит.',
+          'Требования предварительные: мы уточним их после проверки на слабых компьютерах.',
+        ],
+        requirementTables: [
+          {
+            title: 'Приложение мастера',
+            rows: [
+              {
+                label: 'Windows',
+                minimum: 'Windows 10 (64-бит)',
+                recommended: 'Windows 11',
+              },
+              {
+                label: 'macOS',
+                minimum: 'macOS 12 Monterey, Apple Silicon (M1 и новее)',
+                recommended: 'macOS 14 и новее',
+              },
+              {
+                label: 'Linux',
+                minimum: 'Ubuntu 22.04 или Debian 12, x64 или ARM64',
+                recommended: 'Ubuntu 24.04',
+              },
+              {
+                label: 'Процессор',
+                minimum:
+                  '4 ядра, около 2017 года (Core i5 7-го поколения, Ryzen 3 1200)',
+                recommended:
+                  '6 ядер и больше (Core i5 10-го поколения, Ryzen 5 3600 и новее)',
+              },
+              { label: 'Память', minimum: '8 ГБ', recommended: '16 ГБ' },
+              {
+                label: 'Видеокарта',
+                minimum:
+                  'встроенная с WebGL 2 и свежим драйвером (Intel UHD 620, Vega 8)',
+                recommended: 'отдельная от 2 ГБ (GTX 1050, RX 560 и выше)',
+              },
+              {
+                label: 'Диск',
+                minimum: '2 ГБ свободного места и место под миры, лучше SSD',
+                recommended: 'SSD, от 10 ГБ под миры и компендиумы',
+              },
+              {
+                label: 'Экран',
+                minimum: '1366×768',
+                recommended: '1920×1080 и больше',
+              },
+              {
+                label: 'Интернет',
+                minimum: 'исходящая скорость 10 Мбит/с',
+                recommended: 'исходящая скорость от 50 Мбит/с',
+              },
+            ],
+          },
+          {
+            title: 'Игрок в браузере',
+            rows: [
+              {
+                label: 'Браузер',
+                minimum:
+                  'свежий Chrome, Edge, Firefox или Safari 16.4 и новее с WebGL 2',
+                recommended: 'Chrome или Edge последней версии',
+              },
+              {
+                label: 'Процессор',
+                minimum: '2–4 ядра, около 2016 года',
+                recommended: '4 ядра и больше',
+              },
+              { label: 'Память', minimum: '4 ГБ', recommended: '8 ГБ' },
+              {
+                label: 'Видеокарта',
+                minimum: 'встроенная с WebGL 2',
+                recommended: 'любая отдельная или современная встроенная',
+              },
+              {
+                label: 'Интернет',
+                minimum: 'входящая скорость 5 Мбит/с',
+                recommended: 'входящая скорость от 20 Мбит/с',
+              },
+            ],
+          },
+          {
+            title: 'Сервер на VDS или в Docker',
+            rows: [
+              {
+                label: 'Система',
+                minimum:
+                  'Linux x64 или ARM64 (Ubuntu 22.04, Debian 12 и новее) или Docker',
+                recommended: 'Ubuntu 24.04',
+              },
+              {
+                label: 'Процессор',
+                minimum: '1 виртуальное ядро',
+                recommended: '2 виртуальных ядра',
+              },
+              { label: 'Память', minimum: '1 ГБ', recommended: '2 ГБ' },
+              {
+                label: 'Диск',
+                minimum: '5 ГБ',
+                recommended: 'от 20 ГБ на SSD',
+              },
+              {
+                label: 'Канал',
+                minimum: '50 Мбит/с',
+                recommended: 'от 100 Мбит/с',
+              },
+            ],
+          },
+        ],
+        points: [
+          'Важнее всего видеокарта. Без рабочего драйвера сцена рисуется процессором и тормозит на любом компьютере — стол сам предупредит об этом.',
+          'Компьютер мастера раздаёт игрокам карты, токены и музыку, поэтому мастеру важна исходящая скорость интернета.',
+          'Игроков сильнее всего нагружают сцены с большим числом стен и источников света и с включённым туманом войны.',
+          'Windows 7 и 8, 32-битные системы и Mac на процессорах Intel не поддерживаются.',
         ],
       },
       {

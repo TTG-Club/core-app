@@ -152,6 +152,19 @@ export interface VttgFaqLink {
   isExternal?: boolean;
 }
 
+/** Строка таблицы требований: что требуется, минимум и рекомендация. */
+export interface VttgFaqRequirementRow {
+  label: string;
+  minimum: string;
+  recommended: string;
+}
+
+/** Таблица требований под ответом — для мастера, игрока или сервера. */
+export interface VttgFaqRequirementTable {
+  title: string;
+  rows: VttgFaqRequirementRow[];
+}
+
 /** Вопрос на странице частых вопросов. */
 export interface VttgFaqEntry {
   /** Ключ вопроса — он же значение пункта аккордеона. */
@@ -160,7 +173,9 @@ export interface VttgFaqEntry {
   label: string;
   /** Ответ по абзацам. */
   paragraphs: string[];
-  /** Список после абзацев — варианты или шаги. */
+  /** Таблицы после абзацев — например, системные требования. */
+  requirementTables?: VttgFaqRequirementTable[];
+  /** Список после абзацев и таблиц — варианты, шаги или оговорки. */
   points?: string[];
   links?: VttgFaqLink[];
   /** Вопрос показывается и в коротком списке на лендинге. */

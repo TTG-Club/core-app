@@ -1,7 +1,10 @@
 <script setup lang="ts">
   import type { VttgFaqGroup } from '../model';
 
-  import { getVttgFaqLinkButtons } from '../model';
+  import {
+    getVttgFaqLinkButtons,
+    VTTG_FAQ_REQUIREMENT_COLUMNS,
+  } from '../model';
 
   /**
    * Раздел страницы частых вопросов: заголовок с якорем для оглавления и
@@ -52,6 +55,59 @@
         >
           {{ paragraph }}
         </p>
+
+        <div
+          v-for="requirementTable in item.requirementTables"
+          :key="requirementTable.title"
+          class="flex flex-col gap-2"
+        >
+          <h3 class="text-sm font-semibold text-highlighted">
+            {{ requirementTable.title }}
+          </h3>
+
+          <!-- На узком экране таблица прокручивается вбок, текст не сжимается. -->
+          <div class="overflow-x-auto rounded-md border border-default">
+            <table class="w-full min-w-xl table-fixed text-left text-sm">
+              <thead class="bg-elevated text-highlighted">
+                <tr>
+                  <th class="w-28 px-3 py-2 font-medium">
+                    {{ VTTG_FAQ_REQUIREMENT_COLUMNS.label }}
+                  </th>
+
+                  <th class="px-3 py-2 font-medium">
+                    {{ VTTG_FAQ_REQUIREMENT_COLUMNS.minimum }}
+                  </th>
+
+                  <th class="px-3 py-2 font-medium">
+                    {{ VTTG_FAQ_REQUIREMENT_COLUMNS.recommended }}
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody class="divide-y divide-default">
+                <tr
+                  v-for="requirementRow in requirementTable.rows"
+                  :key="requirementRow.label"
+                >
+                  <th
+                    scope="row"
+                    class="px-3 py-2 align-top font-medium text-highlighted"
+                  >
+                    {{ requirementRow.label }}
+                  </th>
+
+                  <td class="px-3 py-2 align-top">
+                    {{ requirementRow.minimum }}
+                  </td>
+
+                  <td class="px-3 py-2 align-top">
+                    {{ requirementRow.recommended }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
 
         <ul
           v-if="item.points"

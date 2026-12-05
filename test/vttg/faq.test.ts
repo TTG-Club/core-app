@@ -27,6 +27,24 @@ describe('страница частых вопросов VTTG', () => {
     }
   });
 
+  it('в таблицах требований заполнены все ячейки', () => {
+    const requirementRows = VTTG_FAQ_GROUPS.flatMap((faqGroup) =>
+      faqGroup.entries.flatMap((faqEntry) =>
+        (faqEntry.requirementTables ?? []).flatMap(
+          (requirementTable) => requirementTable.rows,
+        ),
+      ),
+    );
+
+    expect(requirementRows.length).toBeGreaterThan(0);
+
+    for (const requirementRow of requirementRows) {
+      expect(requirementRow.label).not.toBe('');
+      expect(requirementRow.minimum).not.toBe('');
+      expect(requirementRow.recommended).not.toBe('');
+    }
+  });
+
   it('оглавление — по пункту на раздел', () => {
     expect(getVttgFaqHeadings(VTTG_FAQ_GROUPS)).toEqual(
       VTTG_FAQ_GROUPS.map((faqGroup) => ({
