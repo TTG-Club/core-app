@@ -209,8 +209,6 @@ export const VTTG_DOWNLOAD_TEXT = {
     'Приложение Мастера работает на компьютере: Windows, macOS или Linux. Все сборки — в списке ниже.',
   comingSoonDescription:
     'Сборка для этой системы скоро появится. А пока можно открыть демо-стол в браузере.',
-  eulaNote:
-    'При первом запуске приложение попросит принять лицензионное соглашение.',
 } as const;
 
 export const FEATURE_ITEMS: FeatureItem[] = [

@@ -55,8 +55,6 @@ export interface VttgResourceLink {
 export interface VttgCommunityBanner {
   text: string;
   icon: string;
-  /** Стрелка перехода в конце плашки. */
-  actionIcon: string;
   url: string;
   /** Фирменный цвет площадки. */
   color: string;

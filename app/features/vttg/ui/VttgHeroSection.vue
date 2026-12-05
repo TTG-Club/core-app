@@ -50,7 +50,7 @@
         :to="VTTG_TELEGRAM_BANNER.url"
         :target="VTTG_FAQ_EXTERNAL_LINK_TARGET"
         :rel="VTTG_FAQ_EXTERNAL_LINK_REL"
-        class="vttg-hero__anim vttg-hero__anim--1 group mb-5 flex items-center gap-2 rounded-full border border-default bg-default/60 py-1.5 pr-3 pl-2 text-sm text-default backdrop-blur-sm transition-colors hover:border-accented hover:text-highlighted"
+        class="vttg-hero__anim vttg-hero__anim--1 mb-5 flex items-center gap-2 rounded-full border border-default bg-default/60 py-1.5 pr-3 pl-2 text-sm text-default backdrop-blur-sm transition-colors hover:border-accented hover:text-highlighted"
         :style="{ '--community-color': VTTG_TELEGRAM_BANNER.color }"
       >
         <span
@@ -64,12 +64,6 @@
         </span>
 
         {{ VTTG_TELEGRAM_BANNER.text }}
-
-        <UIcon
-          :name="VTTG_TELEGRAM_BANNER.actionIcon"
-          class="size-4 text-muted transition-transform duration-200 group-hover:translate-x-0.5"
-          aria-hidden="true"
-        />
       </NuxtLink>
 
       <h1

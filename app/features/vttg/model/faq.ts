@@ -37,7 +37,7 @@ export const VTTG_FAQ_REQUIREMENT_COLUMNS = {
   recommended: 'Рекомендуемые',
 } as const;
 
-/** Стрелка перехода — у ссылок под ответами и у плашки сообщества. */
+/** Стрелка перехода у ссылок под ответами. */
 const VTTG_FAQ_LINK_ICON = 'tabler:arrow-right';
 
 /** Внешняя ссылка открывается в новой вкладке без доступа к сайту. */
@@ -89,7 +89,6 @@ export const VTTG_TELEGRAM_BANNER: VttgCommunityBanner | undefined =
     (socialLink) => ({
       text: 'Новости и обновления стола — в Telegram',
       icon: socialLink.icon,
-      actionIcon: VTTG_FAQ_LINK_ICON,
       url: VTTG_TELEGRAM_URL,
       color: socialLink.color,
     }),

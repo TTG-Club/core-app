@@ -10,12 +10,7 @@ import {
   VTTG_EULA_MENU_LABEL,
 } from '~vttg-docs/model';
 
-import { VTTG_DEMO_ICON, VTTG_DEMO_URL } from './constants';
-import {
-  VTTG_FAQ_APP_GROUP_ID,
-  VTTG_FAQ_EXTERNAL_LINK_REL,
-  VTTG_FAQ_EXTERNAL_LINK_TARGET,
-} from './faq';
+import { VTTG_FAQ_APP_GROUP_ID } from './faq';
 import {
   VTTG_FAQ_ICON,
   VTTG_FAQ_PAGE,
@@ -29,36 +24,18 @@ import {
   VTTG_SUBSCRIPTION_PATH,
 } from './navigation';
 
-/** Вид ссылок под списком сборок. */
-const DOWNLOAD_LINK_BUTTON: ButtonProps = {
+/**
+ * Ссылка на системные требования рядом с кнопкой «Скачать»: ведёт к разделу
+ * о приложении на странице частых вопросов.
+ */
+export const VTTG_DOWNLOAD_REQUIREMENTS_LINK: ButtonProps = {
+  label: 'Системные требования',
+  icon: 'tabler:cpu',
+  to: `${VTTG_FAQ_PAGE.path}#${VTTG_FAQ_APP_GROUP_ID}`,
   color: 'neutral',
-  variant: 'link',
-  size: 'md',
+  variant: 'ghost',
+  size: 'xl',
 };
-
-/** Ссылки под списком сборок: требования, соглашение и демо-стол. */
-export const VTTG_DOWNLOAD_LINKS: ButtonProps[] = [
-  {
-    ...DOWNLOAD_LINK_BUTTON,
-    label: 'Системные требования',
-    icon: 'tabler:cpu',
-    to: `${VTTG_FAQ_PAGE.path}#${VTTG_FAQ_APP_GROUP_ID}`,
-  },
-  {
-    ...DOWNLOAD_LINK_BUTTON,
-    label: VTTG_EULA_MENU_LABEL,
-    icon: VTTG_EULA_ICON,
-    to: VTTG_EULA_ROUTE,
-  },
-  {
-    ...DOWNLOAD_LINK_BUTTON,
-    label: 'Демо-стол в браузере',
-    icon: VTTG_DEMO_ICON,
-    to: VTTG_DEMO_URL,
-    target: VTTG_FAQ_EXTERNAL_LINK_TARGET,
-    rel: VTTG_FAQ_EXTERNAL_LINK_REL,
-  },
-];
 
 export const VTTG_RESOURCES_HEADING: VttgHeading = {
   title: 'Полезные страницы',

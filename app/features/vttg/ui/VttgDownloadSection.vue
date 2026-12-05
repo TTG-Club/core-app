@@ -7,9 +7,8 @@
     VTTG_BUILDS_TEXT,
     VTTG_DOWNLOAD_ART,
     VTTG_DOWNLOAD_HEADING,
-    VTTG_DOWNLOAD_LINKS,
+    VTTG_DOWNLOAD_REQUIREMENTS_LINK,
     VTTG_DOWNLOAD_SECTION_ID,
-    VTTG_DOWNLOAD_TEXT,
     VTTG_FAQ_EXTERNAL_LINK_REL,
     VTTG_FAQ_EXTERNAL_LINK_TARGET,
     VTTG_HERO_DEMO_LINK,
@@ -118,6 +117,8 @@
                   {{ action.size }}
                 </span>
               </UButton>
+
+              <UButton v-bind="VTTG_DOWNLOAD_REQUIREMENTS_LINK" />
             </div>
 
             <div v-else-if="panel.hasDemoLink">
@@ -186,20 +187,6 @@
               size="regular"
             />
           </ul>
-        </div>
-      </div>
-
-      <div class="mt-10 flex flex-col items-center gap-2 text-center">
-        <p class="text-sm text-muted">
-          {{ VTTG_DOWNLOAD_TEXT.eulaNote }}
-        </p>
-
-        <div class="flex flex-wrap justify-center gap-x-4 gap-y-1">
-          <UButton
-            v-for="downloadLink in VTTG_DOWNLOAD_LINKS"
-            :key="downloadLink.label"
-            v-bind="downloadLink"
-          />
         </div>
       </div>
     </div>
