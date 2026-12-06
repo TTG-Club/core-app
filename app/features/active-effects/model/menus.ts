@@ -28,7 +28,10 @@ import {
   EFFECT_STRENGTH_ATTACK_CONDITION,
   EFFECT_TARGET_KEY_SUGGESTIONS,
   EFFECT_TARGET_TYPE_CONDITION_PREFIX,
+  EMPOWERED_STRIKES_DAMAGE_TYPES,
   JUMP_COST_KEY,
+  MARTIAL_ARTS_DICE_FORMULA,
+  MARTIAL_ARTS_WEAPON_CONDITION,
   POISONERS_KIT_CONDITION,
   RAGE_DAMAGE_BONUS_FORMULA,
   SAVE_VS_CONDITION_FLAG_KEYS,
@@ -47,7 +50,10 @@ import {
   SNEAK_ATTACK_SAVE_DOUBLE_KEY,
   SPELL_DAMAGE_TYPE_DEFAULT,
   SPELL_DAMAGE_TYPE_KEY,
+  STRENGTH_OR_DEXTERITY_VALUE,
+  TAVERN_BRAWLER_DICE,
   THROWN_WEAPON_CONDITION,
+  UNARMED_STRIKE_WEAPON_CONDITION,
   WEAPON_ATTACK_ABILITY_KEY,
   WEAPON_DAMAGE_DICE_KEY,
   WEAPON_DAMAGE_TYPE_KEY,
@@ -642,6 +648,37 @@ const EFFECT_MODIFIER_READY_PRESETS: EffectModifierPreset[] = [
     mode: 'override',
     value: SHILLELAGH_DAMAGE_TYPE,
     condition: SHILLELAGH_WEAPON_CONDITION,
+  },
+  // Безоружный удар: кость «Повысить до» — из нескольких источников
+  // («Боевые искусства» и «Драчун в таверне») берётся большая
+  {
+    key: WEAPON_DAMAGE_DICE_KEY,
+    label: 'Безоружный удар: кость Боевых искусств к6 → к12 по уровню монаха',
+    mode: 'upgrade',
+    value: MARTIAL_ARTS_DICE_FORMULA,
+    condition: MARTIAL_ARTS_WEAPON_CONDITION,
+  },
+  {
+    key: WEAPON_DAMAGE_DICE_KEY,
+    label: 'Безоружный удар: кость не меньше к4 (Драчун в таверне)',
+    mode: 'upgrade',
+    value: TAVERN_BRAWLER_DICE,
+    condition: UNARMED_STRIKE_WEAPON_CONDITION,
+  },
+  {
+    key: WEAPON_ATTACK_ABILITY_KEY,
+    label: 'Безоружный удар: лучшая из Силы и Ловкости',
+    mode: 'override',
+    value: STRENGTH_OR_DEXTERITY_VALUE,
+    condition: MARTIAL_ARTS_WEAPON_CONDITION,
+  },
+  {
+    key: WEAPON_DAMAGE_TYPE_KEY,
+    label:
+      'Безоружный удар: силовой урон или свой — на выбор (Усиленные удары)',
+    mode: 'override',
+    value: EMPOWERED_STRIKES_DAMAGE_TYPES,
+    condition: UNARMED_STRIKE_WEAPON_CONDITION,
   },
 ];
 

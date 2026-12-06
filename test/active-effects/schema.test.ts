@@ -278,6 +278,94 @@ describe('сохранение эффектов', () => {
     expect(stripUndefinedKeys(savedEffects)).toEqual([legacyStoredEffect]);
   });
 
+  it('«Боевые искусства» переживают «открыл и сохранил»: режим, список, составное условие, флаг', () => {
+    const martialArtsCondition =
+      'weapon.baseType === "unarmed-strike" && self.armor === "none" && self.armor === "noShield"';
+
+    const unarmedStrikeCondition = 'weapon.baseType === "unarmed-strike"';
+
+    const storedEffects = [
+      {
+        id: 'monk-martial-arts',
+        name: 'Боевые искусства',
+        description:
+          'Безоружный удар: кость к6 → к12 по уровню монаха, лучшая из Силы и '
+          + 'Ловкости — без доспеха и без щита. Безоружный удар бонусным '
+          + 'действием в свой ход.',
+        disabled: false,
+        origin: 'feature',
+        transfer: false,
+        duration: { type: 'permanent' },
+        effectTarget: 'self',
+        changes: [
+          {
+            key: 'weapon.damageDice',
+            mode: 'upgrade',
+            value: '1к(6 + 2 * steps(@classLevel, 5, 11, 17))',
+            condition: martialArtsCondition,
+            priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+          },
+          {
+            key: 'weapon.attackAbility',
+            mode: 'override',
+            value: 'strength, dexterity',
+            condition: martialArtsCondition,
+            priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+          },
+        ],
+        flags: ['unarmed.bonusAction'],
+      },
+      {
+        id: 'monk-empowered-strikes',
+        name: 'Усиленные удары',
+        description:
+          'Безоружный удар наносит силовой урон или урон своего типа — на выбор.',
+        disabled: false,
+        origin: 'feature',
+        transfer: false,
+        duration: { type: 'permanent' },
+        effectTarget: 'self',
+        changes: [
+          {
+            key: 'weapon.damageType',
+            mode: 'override',
+            value: 'force, weapon',
+            condition: unarmedStrikeCondition,
+            priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+          },
+        ],
+        flags: [],
+      },
+      {
+        id: 'effect-tavern-brawler-phb-dice',
+        name: 'Драчун в таверне: кость к4',
+        description: 'Кость безоружного удара не меньше к4.',
+        disabled: false,
+        origin: 'feature',
+        transfer: false,
+        duration: { type: 'permanent' },
+        effectTarget: 'self',
+        changes: [
+          {
+            key: 'weapon.damageDice',
+            mode: 'upgrade',
+            value: '1к4',
+            condition: unarmedStrikeCondition,
+            priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+          },
+        ],
+        flags: [],
+      },
+    ];
+
+    const savedEffects = normalizeActiveEffects(
+      normalizeLoadedActiveEffects(storedEffects),
+      'feature',
+    );
+
+    expect(stripUndefinedKeys(savedEffects)).toEqual(storedEffects);
+  });
+
   it('поля применения, варианта и новых срабатываний переживают «открыл и сохранил»', () => {
     const storedEffect = createRawEffect({
       activation: { mode: 'toggle', counter: 'rage' },

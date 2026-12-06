@@ -22,6 +22,7 @@ import {
   renderReadableFormula,
   splitConditionParts,
   validateFormula,
+  WEAPON_BASE_TYPE_CONDITION_PREFIX,
 } from '~active-effects/model';
 import { buildLibraryMenuGroups } from '~ui/input';
 
@@ -196,11 +197,13 @@ describe('библиотеки условий, ключей и правил', ()
   });
 
   it('составное условие без доспеха и щита читается подписью', () => {
-    // Условие Скрытой атаки тоже с «и», но собрано группами «или»
+    // Условие Скрытой атаки тоже с «и», но собрано группами «или»; условие
+    // «Боевых искусств» начинается с вида оружия, а не с листа носителя
     const compositeCondition = EFFECT_CONDITION_EXPR_SUGGESTIONS.find(
       (suggestion) =>
         suggestion.value.includes(EFFECT_CONDITION_AND_SEPARATOR)
-        && !suggestion.value.includes(EFFECT_CONDITION_OR_SEPARATOR),
+        && !suggestion.value.includes(EFFECT_CONDITION_OR_SEPARATOR)
+        && !suggestion.value.startsWith(WEAPON_BASE_TYPE_CONDITION_PREFIX),
     );
 
     expect(compositeCondition?.label).toBe(COMPOSITE_CONDITION_LABEL);

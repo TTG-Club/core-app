@@ -102,7 +102,7 @@ import {
 } from './triggerTypes';
 
 /** Версия системы dnd5e-2024, с которой снят порт справочников и подписей. */
-export const EFFECT_SYSTEM_VERSION = '0.10.3';
+export const EFFECT_SYSTEM_VERSION = '0.12.15';
 
 /** Язык сортировки пунктов меню «Готовые»: навыки ищут по русскому названию. */
 export const EFFECT_MENU_SORT_LOCALE = 'ru';
@@ -498,12 +498,65 @@ export const WEAPON_DAMAGE_DICE_KEY = 'weapon.damageDice';
 
 /**
  * Ключ замены характеристики атаки и урона оружия. Значение — ключ
- * характеристики либо `WEAPON_SPELL_ABILITY_VALUE`.
+ * характеристики либо `WEAPON_SPELL_ABILITY_VALUE`. Список через запятую
+ * (`strength, dexterity`) — «лучшая из перечисленных»: берётся та, у которой
+ * модификатор больше, своя характеристика оружия тоже участвует. Одно слово в
+ * режиме «Повысить до» — то же сравнение со своей.
  */
 export const WEAPON_ATTACK_ABILITY_KEY = 'weapon.attackAbility';
 
-/** Ключ замены типа урона оружия — ключ типа урона (`force`). */
+/**
+ * Ключ замены типа урона оружия — ключ типа урона (`force`). Список через
+ * запятую (`force, weapon`) — тип на выбор бьющего в окне броска;
+ * `WEAPON_OWN_DAMAGE_TYPE_VALUE` в списке — свой тип оружия.
+ */
 export const WEAPON_DAMAGE_TYPE_KEY = 'weapon.damageType';
+
+/** Значение «свой тип урона оружия» в списке `WEAPON_DAMAGE_TYPE_KEY`. */
+export const WEAPON_OWN_DAMAGE_TYPE_VALUE = 'weapon';
+
+/** Подпись значения `WEAPON_OWN_DAMAGE_TYPE_VALUE`. */
+export const WEAPON_OWN_DAMAGE_TYPE_LABEL = 'Свой тип оружия';
+
+/** Разделитель значений-списков у замен оружия. */
+export const WEAPON_OVERRIDE_LIST_SEPARATOR = ',';
+
+/**
+ * Значения списка замены оружия: `strength, dexterity` → два ключа. Одно
+ * слово — список из одного.
+ *
+ * @param changeValue значение строки.
+ * @returns непустые значения по порядку, без повторов.
+ */
+export function splitWeaponOverrideList(changeValue: string): string[] {
+  const entries = changeValue
+    .split(WEAPON_OVERRIDE_LIST_SEPARATOR)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+
+  return [...new Set(entries)];
+}
+
+/**
+ * Собирает значение-список замены оружия — так его пишет окно эффекта.
+ *
+ * @param values выбранные значения.
+ * @returns строка значения (`strength, dexterity`).
+ */
+export function joinWeaponOverrideList(values: readonly string[]): string {
+  return values.join(`${WEAPON_OVERRIDE_LIST_SEPARATOR} `);
+}
+
+/**
+ * Выбирает ли окно эффекта значение строки несколькими пунктами списка:
+ * характеристика оружия («лучшая из») и тип урона оружия («на выбор»).
+ *
+ * @param key ключ строки эффекта.
+ * @returns `true`, если поле значения — множественный выбор.
+ */
+export function isMultiOptionValueKey(key: string): boolean {
+  return key === WEAPON_ATTACK_ABILITY_KEY || key === WEAPON_DAMAGE_TYPE_KEY;
+}
 
 /**
  * Значение «заклинательная характеристика наложившего». VTTG при сотворении
@@ -516,6 +569,22 @@ export const WEAPON_SPELL_ABILITY_LABEL = 'Заклинательная хара
 
 /** Тип урона «Дубинки» во втором варианте. */
 export const SHILLELAGH_DAMAGE_TYPE = 'force';
+
+/**
+ * Кость безоружного удара «Боевых искусств» монаха по уровню в классе: к6,
+ * к8 с 5-го, к10 с 11-го, к12 с 17-го. Режим строки — «Повысить до».
+ */
+export const MARTIAL_ARTS_DICE_FORMULA =
+  '1к(6 + 2 * steps(@classLevel, 5, 11, 17))';
+
+/** Кость безоружного удара «Драчуна в таверне». */
+export const TAVERN_BRAWLER_DICE = '1к4';
+
+/** Значение «лучшая из Силы и Ловкости» у характеристики оружия. */
+export const STRENGTH_OR_DEXTERITY_VALUE = 'strength, dexterity';
+
+/** Тип урона «Усиленных ударов»: силовой или свой тип удара — на выбор. */
+export const EMPOWERED_STRIKES_DAMAGE_TYPES = `force${WEAPON_OVERRIDE_LIST_SEPARATOR} ${WEAPON_OWN_DAMAGE_TYPE_VALUE}`;
 
 /** Ключи, которые заменяют свойства оружия, а не прибавляют число. */
 const WEAPON_OVERRIDE_KEYS: ReadonlySet<string> = new Set([
@@ -1322,6 +1391,37 @@ export function parseWeaponBaseTypeCondition(
 export const SHILLELAGH_WEAPON_CONDITION = `${WEAPON_BASE_TYPE_CONDITION_PREFIX}"club, quarterstaff"`;
 
 /**
+ * Вид оружия «Безоружный удар». Он есть только у удара, который собирает
+ * движок VTTG: в справочник видов оружия и во владения не входит.
+ */
+export const UNARMED_STRIKE_BASE_TYPE = 'unarmed-strike';
+
+/**
+ * Условие «оружие — безоружный удар» для замен свойств оружия: кость,
+ * характеристика и тип урона кулака («Боевые искусства», «Драчун в таверне»).
+ */
+export const UNARMED_STRIKE_WEAPON_CONDITION = `${WEAPON_BASE_TYPE_CONDITION_PREFIX}"${UNARMED_STRIKE_BASE_TYPE}"`;
+
+/**
+ * Условие «атака — безоружный удар» у бонусов и флагов броска: бонус по
+ * `attack.melee` / `damage.melee` с ним ложится только на кулак. VTTG
+ * проверяет его в броске.
+ */
+export const UNARMED_ATTACK_CONDITION = 'attack.unarmed === true';
+
+/** Условие «атака — не безоружный удар»: оружием или действием существа. */
+export const NOT_UNARMED_ATTACK_CONDITION = 'attack.unarmed === false';
+
+/** Условие листа «без доспеха и без щита» — монах, «Защита без доспехов». */
+export const NO_ARMOR_NO_SHIELD_CONDITION = `${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"none" ${EFFECT_CONDITION_AND_SEPARATOR} ${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"noShield"`;
+
+/**
+ * Условие замен «Боевых искусств»: безоружный удар носителя без доспеха и
+ * без щита. Часть о листе VTTG считает при сборке замены.
+ */
+export const MARTIAL_ARTS_WEAPON_CONDITION = `${UNARMED_STRIKE_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${NO_ARMOR_NO_SHIELD_CONDITION}`;
+
+/**
  * Приставка условия «у оружия броска есть свойство»: `weapon.property === "thrown"`.
  * Ключи свойств — листа VTTG. Проверяется в броске: у атаки не оружием свойств
  * нет, и условие не выполняется.
@@ -1725,12 +1825,33 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
           label: 'Оружие: дальнобойное',
           hint: 'По самому оружию: лук и дротик — да, брошенный кинжал — нет.',
         },
+        {
+          value: UNARMED_ATTACK_CONDITION,
+          label: 'Атака: безоружный удар',
+          hint: 'Бонус к рукопашной атаке или урону — только кулаку.',
+        },
+        {
+          value: NOT_UNARMED_ATTACK_CONDITION,
+          label: 'Атака: не безоружный удар',
+          hint: 'Оружием или действием существа — но не кулаком.',
+        },
         // Только для замен свойств оружия (`weapon.*`): каждое оружие листа
         // сверяется со списком видов само
         {
           value: SHILLELAGH_WEAPON_CONDITION,
           label: 'Оружие: дубинка или боевой посох (Дубинка)',
           hint: 'Для замен «Оружие: …». Виды — ключами через запятую в кавычках.',
+        },
+        {
+          value: UNARMED_STRIKE_WEAPON_CONDITION,
+          label: 'Оружие: безоружный удар',
+          hint: 'Для замен «Оружие: …»: кость, характеристика и тип урона кулака.',
+        },
+        {
+          value: MARTIAL_ARTS_WEAPON_CONDITION,
+          label:
+            'Оружие: безоружный удар без доспеха и без щита (Боевые искусства)',
+          hint: 'Для замен «Оружие: …». Доспех и щит считаются по листу.',
         },
       ],
       ROLL_CONDITION_HINT,
@@ -1754,7 +1875,7 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
           hint: 'Инструмент этого вида есть в снаряжении — «Отравить» Хитрого удара.',
         },
         {
-          value: `${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"none" ${EFFECT_CONDITION_AND_SEPARATOR} ${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"noShield"`,
+          value: NO_ARMOR_NO_SHIELD_CONDITION,
           label: 'Носитель: без доспеха и без щита',
           hint:
             `Условия соединяются «${EFFECT_CONDITION_AND_SEPARATOR}» — нужны все сразу. `
@@ -2155,6 +2276,10 @@ export const EFFECT_FLAG_LABELS: Record<string, string> = Object.fromEntries([
   [
     'hide.bonusAction',
     'Засада бонусным действием (Хитрое действие, Проворный побег)',
+  ],
+  [
+    'unarmed.bonusAction',
+    'Безоружный удар бонусным действием в свой ход (Боевые искусства)',
   ],
   ['spellcasting.blocked', 'Не может накладывать заклинания'],
   [
@@ -3199,6 +3324,14 @@ export const ACTIVE_EFFECT_LABELS = {
   changeDiceModeError:
     'Кость работает только в режимах «Добавить (+)» и «Вычесть (−)».',
   changeWeaponOptionError: 'Выберите значение из списка',
+  /** Подсказка поля значения с несколькими пунктами. */
+  changeMultiValueHint:
+    'Одно значение — замена. Несколько: характеристика — лучшая из выбранных '
+    + 'и своей, тип урона — на выбор при броске',
+  /** Начало подписи значения-списка характеристики оружия. */
+  changeWeaponListBestOf: 'лучшая из: ',
+  /** Начало подписи значения-списка типа урона оружия. */
+  changeWeaponListChoiceOf: 'на выбор: ',
   changeWeaponDiceError: 'Укажите кость, например 1к8',
   changePriority: 'Приоритет',
   changeCondition: 'Условие',

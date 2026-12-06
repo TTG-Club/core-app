@@ -23,10 +23,10 @@ import {
  * разошлись, показывает `node scripts/compare-effect-dictionaries.mjs`.
  */
 const SYSTEM_DICTIONARY_SIZES = {
-  version: '0.10.3',
-  flags: 234,
+  version: '0.12.15',
+  flags: 235,
   changeKeys: 78,
-  conditions: 121,
+  conditions: 125,
   values: 51,
 };
 
