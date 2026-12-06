@@ -1,10 +1,16 @@
 import type { EffectScope, Ref } from 'vue';
 
+import { createSharedComposable } from '@vueuse/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, onScopeDispose, ref } from 'vue';
 
-import { useAnalytics } from '~infrastructure/analytics/composables';
 import { useCookieNotice } from '~infrastructure/cookie-consent/composables';
+
+// Счётчик онлайна в том же barrel создаётся при импорте модуля: обёртка нужна
+// раньше, чем он загрузится.
+vi.stubGlobal('createSharedComposable', createSharedComposable);
+
+const { useAnalytics } = await import('~infrastructure/analytics/composables');
 
 const cookies = new Map<string, Ref<unknown>>();
 const removeScript = vi.fn();

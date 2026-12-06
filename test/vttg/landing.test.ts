@@ -7,7 +7,7 @@ import {
   findVttgDetectedBuildRow,
   getVttgBuildGroupRows,
   getVttgDownloadPanel,
-  VTTG_DOWNLOAD_LINKS,
+  VTTG_DOWNLOAD_REQUIREMENTS_LINK,
   VTTG_DOWNLOAD_TEXT,
   VTTG_FAQ_GROUPS,
   VTTG_FAQ_PAGE,
@@ -206,9 +206,7 @@ describe('ссылки лендинга', () => {
       (faqGroup) => `${VTTG_FAQ_PAGE.path}#${faqGroup.id}`,
     );
 
-    const [requirementsLink] = VTTG_DOWNLOAD_LINKS;
-
-    expect(faqAnchors).toContain(requirementsLink?.to);
+    expect(faqAnchors).toContain(VTTG_DOWNLOAD_REQUIREMENTS_LINK.to);
   });
 
   it('у страницы раздела есть адрес, у документации — только отметка', () => {

@@ -1,6 +1,6 @@
 import type { EffectScope } from 'vue';
 
-import { useIntervalFn } from '@vueuse/core';
+import { createSharedComposable, useIntervalFn } from '@vueuse/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computed,
@@ -11,12 +11,18 @@ import {
   watch,
 } from 'vue';
 
-import { useOnlineHeartbeat } from '~infrastructure/analytics/composables';
 import { useCookieNotice } from '~infrastructure/cookie-consent/composables';
 import {
   LIST_VIEW_DEFAULT,
   LIST_VIEW_STORAGE_KEY,
 } from '~infrastructure/list-presentation/model';
+
+// Посетитель онлайна создаётся при импорте модуля: обёртка нужна раньше, чем он
+// загрузится.
+vi.stubGlobal('createSharedComposable', createSharedComposable);
+
+const { useOnlineHeartbeat } =
+  await import('~infrastructure/analytics/composables');
 
 /** Вид списков, выбранный в тесте вместо вида по умолчанию */
 const STORED_LIST_VIEW = 'rows';
