@@ -159,4 +159,35 @@ describe('сброс форматирования выделения', () => {
       { type: 'paragraph', align: null },
     ]);
   });
+
+  it('заменяет маркеры, записанные текстом', () => {
+    const instance = createEditor([
+      {
+        type: 'text',
+        text:
+          'Цель {@glossary ослеплённый | url:blinded-phb} и '
+          + '{@b {@glossary оглушённый | url:stunned-phb}}, {@br} остаётся',
+      },
+    ]);
+
+    clearAll(instance);
+
+    expect(paragraphContent(instance)).toEqual([
+      { type: 'text', text: 'Цель ослеплённый и оглушённый, {@br} остаётся' },
+    ]);
+  });
+
+  it('разворачивает маркер-текст, задетый выделением частично', () => {
+    const instance = createEditor([
+      { type: 'text', text: 'а {@glossary ослеплённый | url:blinded-phb} б' },
+    ]);
+
+    // Выделено только слово «ослеплённый» внутри маркера.
+    instance.commands.setTextSelection({ from: 14, to: 25 });
+    clearFormatting(instance as unknown as VueEditor);
+
+    expect(paragraphContent(instance)).toEqual([
+      { type: 'text', text: 'а ослеплённый б' },
+    ]);
+  });
 });

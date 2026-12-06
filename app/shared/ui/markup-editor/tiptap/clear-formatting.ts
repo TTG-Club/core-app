@@ -63,6 +63,92 @@ function markerPlainText(raw: string): string | null {
   return text.trim() ? text : null;
 }
 
+/** Начало маркера `{@...}` в тексте. */
+const MARKER_OPEN = '{@';
+
+/** Конец маркера `{@...}` в тексте. */
+const MARKER_CLOSE = '}';
+
+/** Отрезок `[start, end)` строки, занятый маркером верхнего уровня. */
+interface TextSpan {
+  start: number;
+  end: number;
+}
+
+/**
+ * Находит в строке маркеры `{@...}` верхнего уровня, записанные обычным текстом
+ * (набраны вручную или вставлены как текст в визуальном режиме). Вложенные
+ * маркеры входят в отрезок внешнего; незакрытый маркер пропускается.
+ *
+ * @param text - Текст узла
+ * @returns Отрезки маркеров в порядке следования
+ */
+function findMarkerSpans(text: string): TextSpan[] {
+  const spans: TextSpan[] = [];
+
+  let start = -1;
+  let depth = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    if (text.startsWith(MARKER_OPEN, i)) {
+      if (depth === 0) {
+        start = i;
+      }
+
+      depth++;
+      i++;
+
+      continue;
+    }
+
+    if (text[i] === MARKER_CLOSE && depth > 0) {
+      depth--;
+
+      if (depth === 0) {
+        spans.push({ start, end: i + 1 });
+      }
+    }
+  }
+
+  return spans;
+}
+
+/**
+ * Замены для маркеров, записанных текстом и задетых диапазоном `[from, to]`:
+ * каждый такой маркер целиком становится своим простым текстом.
+ *
+ * @param node - Текстовый узел
+ * @param pos - Позиция узла в документе
+ * @param from - Начало выделения
+ * @param to - Конец выделения
+ */
+function literalMarkerReplacements(
+  node: PmNode,
+  pos: number,
+  from: number,
+  to: number,
+): PlainReplacement[] {
+  const replacements: PlainReplacement[] = [];
+  const source = node.text ?? '';
+
+  for (const span of findMarkerSpans(source)) {
+    const spanFrom = pos + span.start;
+    const spanTo = pos + span.end;
+
+    if (spanTo <= from || spanFrom >= to) {
+      continue;
+    }
+
+    const text = markerPlainText(source.slice(span.start, span.end));
+
+    if (text !== null) {
+      replacements.push({ from: spanFrom, to: spanTo, text });
+    }
+  }
+
+  return replacements;
+}
+
 /** Текст, которым заменяется инлайн-узел, либо null — узел не заменяется. */
 function plainTextOf(node: PmNode): string | null {
   if (node.type.name === SECTION_LINK_NODE) {
@@ -108,11 +194,12 @@ function resetBlocks(
 /**
  * Сбрасывает форматирование выделенного текста: снимает все марки
  * (жирный, курсив, выделение и т.д.), а ссылки, кубики и прочие инлайн-чипы
- * `{@...}` заменяет их простым текстом. Ссылку или чип, задетые выделением
- * частично, разворачивает целиком. Заголовки превращает в абзацы, выравнивание
- * абзацев, заголовков и ячеек таблицы возвращает к умолчанию. Списки, цитаты,
- * таблицы и мягкие переносы строки не трогает. После сброса выделяет тот же
- * текст.
+ * `{@...}` заменяет их простым текстом — в том числе маркеры, записанные
+ * прямо текстом (`{@glossary ослеплённый | url:…}` → `ослеплённый`). Ссылку
+ * или маркер, задетые выделением частично, разворачивает целиком. Заголовки
+ * превращает в абзацы, выравнивание абзацев, заголовков и ячеек таблицы
+ * возвращает к умолчанию. Списки, цитаты, таблицы и мягкие переносы строки не
+ * трогает. После сброса выделяет тот же текст.
  *
  * @param editor - Экземпляр редактора TipTap
  */
@@ -132,7 +219,13 @@ export function clearFormatting(editor: Editor): void {
       const replacements: PlainReplacement[] = [];
 
       state.doc.nodesBetween(from, to, (node, pos) => {
-        if (!node.isInline || node.isText) {
+        if (node.isText) {
+          replacements.push(...literalMarkerReplacements(node, pos, from, to));
+
+          return false;
+        }
+
+        if (!node.isInline) {
           return true;
         }
 
