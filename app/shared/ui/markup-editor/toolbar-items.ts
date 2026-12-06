@@ -23,6 +23,7 @@ import {
   INTERACTIVE_TAGS,
   SECTION_TAGS,
 } from './tags';
+import { clearFormatting } from './tiptap/clear-formatting';
 import {
   BLOCK_MARKER_NODE,
   LINE_BREAK_MARKER,
@@ -318,6 +319,25 @@ function markItem(editor: Editor, item: MarkButton): EditorToolbarItem {
     onClick: () => {
       editor.chain().focus().toggleMark(item.mark).run();
     },
+  };
+}
+
+/** Подпись кнопки сброса форматирования: текст подсказки и `aria-label`. */
+const CLEAR_FORMATTING_LABEL = 'Сбросить форматирование';
+
+/**
+ * Пункт сброса форматирования выделения: снимает все марки, превращает ссылки,
+ * кубики и прочие инлайн-чипы в простой текст, заголовки — в абзацы и
+ * возвращает выравнивание к умолчанию (см. clearFormatting). Без
+ * выделения неактивен — сбрасывать нечего.
+ */
+function clearFormattingItem(editor: Editor): EditorToolbarItem {
+  return {
+    'icon': 'tabler:clear-formatting',
+    'tooltip': kbdTooltip(CLEAR_FORMATTING_LABEL),
+    'aria-label': CLEAR_FORMATTING_LABEL,
+    'disabled': editor.state.selection.empty,
+    'onClick': () => clearFormatting(editor),
   };
 }
 
@@ -780,7 +800,8 @@ function blockItem(
 }
 
 /**
- * Собирает пункты тулбара визуального редактора группами: форматирование (марки) →
+ * Собирает пункты тулбара визуального редактора группами: форматирование (марки
+ * и сброс) →
  * тип блока (заголовок «H» + выравнивание) → блочные теги (списки/цитата/
  * разделитель/таблица) → перенос строки (только на сенсорном экране) и
  * инлайновые/интерактивные теги → ссылки на разделы.
@@ -810,9 +831,12 @@ export function buildToolbarItems(
 
   if (preset === 'basic') {
     return [
-      FORMAT_MARK_ITEMS.filter((item) => BASIC_TAG_KEYS.has(item.key)).map(
-        (item) => markItem(editor, item),
-      ),
+      [
+        ...FORMAT_MARK_ITEMS.filter((item) => BASIC_TAG_KEYS.has(item.key)).map(
+          (item) => markItem(editor, item),
+        ),
+        clearFormattingItem(editor),
+      ],
       [headingDropdown(editor)],
       [
         ...blockTags
@@ -830,7 +854,10 @@ export function buildToolbarItems(
   }
 
   return [
-    FORMAT_MARK_ITEMS.map((item) => markItem(editor, item)),
+    [
+      ...FORMAT_MARK_ITEMS.map((item) => markItem(editor, item)),
+      clearFormattingItem(editor),
+    ],
     [headingDropdown(editor), alignDropdown(editor)],
     [
       ...blockTags.map((tag) => blockItem(editor, tag, handlers)),
