@@ -138,20 +138,21 @@
   }
 
   /**
-   * Записывает характеристику группы. Селект отдаёт и массив — берётся первое
-   * значение: характеристика у группы одна, выбор из нескольких спрашивают
-   * отдельным блоком у заклинаний на выбор.
+   * Записывает характеристики группы. Одно поле на три случая, как у
+   * характеристики записи: пусто — от класса, одна — она и есть, несколько —
+   * игрок выбирает одну при взятии записи. Снять все отметки — и есть сброс:
+   * одиночный селект очистить выбор не даёт.
    *
    * @param group группа выдачи.
-   * @param keys выбранная характеристика.
+   * @param keys выбранные характеристики.
    */
-  function setAbility(
+  function setAbilities(
     group: FeatGrantedSpellGroupRow,
     keys: AbilityKey | Array<AbilityKey> | undefined,
   ) {
-    const [picked] = Array.isArray(keys) ? keys : [keys];
+    const picked = Array.isArray(keys) ? keys : [keys];
 
-    group.spellcastingAbility = picked;
+    group.spellcastingAbilities = picked.filter((key) => key !== undefined);
   }
 
   /** Заводит группу выдачи. */
@@ -303,9 +304,10 @@
             </template>
 
             <SelectAbilities
-              :model-value="group.spellcastingAbility"
+              :model-value="group.spellcastingAbilities"
+              multiple
               :placeholder="texts.grantedSpellGroupAbilityPlaceholder"
-              @update:model-value="setAbility(group, $event)"
+              @update:model-value="setAbilities(group, $event)"
             />
           </UFormField>
 

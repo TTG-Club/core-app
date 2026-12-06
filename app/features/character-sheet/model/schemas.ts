@@ -22,6 +22,7 @@ import type {
   FeatAbilityBonusOption,
   FeatCatalogItem,
   FeatCounter,
+  FeatGrantedSpellAbilityChoice,
   FeatSelectOption,
   FeatSummary,
   FeatureDescriptionNode,
@@ -89,6 +90,7 @@ import {
   CURRENCY_KEYS_BY_LABEL,
   DAMAGE_TYPE_NAMES,
   FEAT_SPELL_CLASS_CHOICE_KEY,
+  GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX,
   INVENTORY_QUANTITY_MAX,
   LANGUAGE_NAME_BY_API_KEY,
   OPTION_CHOICE_DEFAULT_COUNT,
@@ -447,6 +449,77 @@ function toGrantedSpellAbility(value: string | null | undefined): {
   return ability ? { spellcastingAbility: ability } : {};
 }
 
+/**
+ * Вопросы «какая характеристика» для групп выдачи, у которых их несколько на
+ * выбор: «Интеллект, Мудрость или Харизма (на ваш выбор)».
+ *
+ * Группы с одним и тем же набором вариантов спрашиваются одним вопросом: это
+ * одна и та же фраза книги, и отвечать на неё дважды игрок не должен. Набор,
+ * совпавший с выбором характеристики самой записи, своего вопроса не получает:
+ * его заклинания остаются без характеристики, и лист проставит им ответ на
+ * вопрос записи (см. `buildFeatFeature`).
+ *
+ * @param granted выданные заклинания из детали записи.
+ * @param ownerId владелец выборов: с него начинается id вопроса.
+ * @param ownChoices выборы самой записи — среди них ищется её характеристика.
+ * @returns вопросы для пикера и связь ключа вопроса с заклинаниями.
+ */
+function toGrantedSpellAbilityChoices(
+  granted: Array<z.infer<typeof featGrantedSpellSchema>>,
+  ownerId: string,
+  ownChoices: ClassChoice[],
+): {
+  choices: ClassChoice[];
+  links: FeatGrantedSpellAbilityChoice[];
+} {
+  const ownListed = ownChoices.find(
+    (choice) => choice.kind === 'spellcasting-ability',
+  )?.listed;
+
+  const ownSet = ownListed ? [...ownListed].sort().join(',') : null;
+  const linksByKey = new Map<string, FeatGrantedSpellAbilityChoice>();
+  const choices: ClassChoice[] = [];
+
+  for (const entry of granted) {
+    const options = ABILITY_ORDER.filter((key) =>
+      (entry.spellcastingAbilityOptions ?? []).some(
+        (value) => parseApiAbilityKey(value) === key,
+      ),
+    );
+
+    if (options.length < 2) {
+      continue;
+    }
+
+    const listed = options.map((key) => ABILITY_LABELS[key]);
+
+    if (ownSet !== null && [...listed].sort().join(',') === ownSet) {
+      continue;
+    }
+
+    const key = `${GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX}-${options.join('-')}`;
+
+    let link = linksByKey.get(key);
+
+    if (!link) {
+      link = { key, urls: [] };
+      linksByKey.set(key, link);
+
+      choices.push({
+        id: `${ownerId}:${key}`,
+        kind: 'spellcasting-ability',
+        label: SHEET_FEAT_CHOICE_LABELS['spellcasting-ability'] ?? '',
+        count: 1,
+        listed,
+      });
+    }
+
+    link.urls.push(entry.spell.url);
+  }
+
+  return { choices, links: [...linksByKey.values()] };
+}
+
 const speciesInnateSpellSchema = z.object({
   spell: catalogSpellSchema,
   requiredLevel: z.coerce.number().min(1).max(20).catch(1),
@@ -527,6 +600,9 @@ const featGrantedSpellSchema = z.union([
     // заклинание: один набор может считаться от одной характеристики, другой от
     // другой. Пусто — берутся у записи целиком
     spellcastingAbility: z.string().nullish().catch(null),
+    // Характеристики, из которых игрок выбирает одну при взятии записи; одна
+    // приезжает полем выше, и выбирать там нечего
+    spellcastingAbilityOptions: z.array(z.string()).nullish().catch(null),
     alwaysPrepared: z.boolean().nullish().catch(null),
   }),
   // Ответ до появления уровней: заклинание лежало в списке без обёртки. Разбор
@@ -538,6 +614,7 @@ const featGrantedSpellSchema = z.union([
     requiredLevel: null,
     limitedBySlots: null,
     spellcastingAbility: null,
+    spellcastingAbilityOptions: null,
     alwaysPrepared: null,
   })),
 ]);
@@ -1817,6 +1894,19 @@ export function parseFeatDetail(input: unknown): FeatSummary | null {
   // ключи разных записей не схлопнулись в один вопрос
   const featOwnerId = getCharacterFeatureId('feat', result.data.url);
 
+  const ownChoices = withSpellClassChoice(
+    choices ? toMechanicChoices(choices, featOwnerId) : [],
+    featOwnerId,
+  );
+
+  // Характеристика на выбор у группы выдачи спрашивается вместе с выборами
+  // записи и проставляется её заклинаниям по ответу
+  const grantedAbility = toGrantedSpellAbilityChoices(
+    granted,
+    featOwnerId,
+    ownChoices,
+  );
+
   const spellList = toSpellListSnapshot(
     result.data.spellListGroups ?? [],
     result.data.mechanics?.spellList?.requiresSpellcasting ?? false,
@@ -1845,11 +1935,12 @@ export function parseFeatDetail(input: unknown): FeatSummary | null {
     // после того, как игрок решил, что она поднимает.
     choices: [
       ...toFeatAbilityChoices(abilityBonuses, result.data.url),
-      ...withSpellClassChoice(
-        choices ? toMechanicChoices(choices, featOwnerId) : [],
-        featOwnerId,
-      ),
+      ...ownChoices,
+      ...grantedAbility.choices,
     ],
+    grantedSpellAbilityChoices: grantedAbility.links.length
+      ? grantedAbility.links
+      : undefined,
     abilityBonuses,
     counters: toMechanicCounters(result.data.mechanics?.counters ?? []),
   };
