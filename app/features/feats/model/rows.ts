@@ -361,10 +361,11 @@ export interface FeatGrantedSpellGroupRow {
   level: number | undefined;
 
   /**
-   * Характеристика, от которой считаются заклинания группы; не задана — берётся
-   * выше: ответом игрока, характеристикой записи либо характеристикой класса.
+   * Характеристики, от которых считаются заклинания группы. Пусто — берётся
+   * выше: ответом игрока, характеристикой записи либо характеристикой класса;
+   * одна — она и есть; несколько — игрок выбирает одну при взятии записи.
    */
-  spellcastingAbility: AbilityKey | undefined;
+  spellcastingAbilities: Array<AbilityKey>;
 
   /** Заклинания группы не занимают подготовку. */
   alwaysPrepared: boolean;
@@ -832,7 +833,7 @@ export function createGrantedSpellGroupRow(): FeatGrantedSpellGroupRow {
     classes: [],
     mode: 'ANY',
     level: undefined,
-    spellcastingAbility: undefined,
+    spellcastingAbilities: [],
     alwaysPrepared: false,
     limitedBySlots: false,
   };
@@ -1498,6 +1499,48 @@ function toPrerequisiteRows(
 }
 
 /**
+ * Характеристики группы выдачи одним списком: в механике одна лежит своим полем,
+ * а выбор из нескольких — отдельным.
+ *
+ * @param fields характеристика и варианты выбора группы из механики.
+ * @param fields.spellcastingAbility одна характеристика группы.
+ * @param fields.spellcastingAbilityOptions характеристики на выбор игрока.
+ * @returns характеристики группы; пусто — группа их не задаёт.
+ */
+function getGroupAbilities(fields: {
+  spellcastingAbility?: AbilityKey;
+  spellcastingAbilityOptions?: Array<AbilityKey>;
+}): Array<AbilityKey> {
+  if (fields.spellcastingAbilityOptions?.length) {
+    return [...fields.spellcastingAbilityOptions];
+  }
+
+  return fields.spellcastingAbility ? [fields.spellcastingAbility] : [];
+}
+
+/**
+ * Поля механики из характеристик группы: обратный ход {@link getGroupAbilities}.
+ *
+ * Одна характеристика пишется прежним полем — его читают все потребители, и
+ * запись без выбора не меняет формы. Выбор из нескольких уезжает своим полем, а
+ * прежнее остаётся пустым: иначе потребитель, не знающий о выборе, молча
+ * посчитал бы заклинания от первого варианта, не спросив игрока.
+ *
+ * @param abilities характеристики группы.
+ * @returns поля характеристики для механики.
+ */
+function toGroupAbilityFields(abilities: Array<AbilityKey>): {
+  spellcastingAbility: AbilityKey | undefined;
+  spellcastingAbilityOptions: Array<AbilityKey> | undefined;
+} {
+  return {
+    spellcastingAbility: abilities.length === 1 ? abilities[0] : undefined,
+    spellcastingAbilityOptions:
+      abilities.length > 1 ? [...abilities] : undefined,
+  };
+}
+
+/**
  * Группы выдачи из механики.
  *
  * Перечисленные ссылки группируются по уровню открытия: в механике они лежат плоским
@@ -1522,7 +1565,8 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     // Характеристика и подготовка входят в ключ: заклинания, которые считаются
     // от разных характеристик, — разные группы, даже если приходят на одном
     // уровне. Сложи их в одну — и настройка одного стёрла бы настройку другого
-    const ability = spell.spellcastingAbility ?? '';
+    const abilities = getGroupAbilities(spell);
+    const ability = abilities.join(',');
     const prepared = spell.alwaysPrepared ?? grant.alwaysPrepared;
     // Отметка «по ячейкам» — тоже: иначе заклинание с ней и без неё на одном
     // уровне слились бы, и отметка досталась бы обоим либо пропала у обоих
@@ -1534,7 +1578,7 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     if (!group) {
       group = createGrantedSpellGroupRow();
       group.requiredLevel = level > 1 ? level : undefined;
-      group.spellcastingAbility = spell.spellcastingAbility;
+      group.spellcastingAbilities = abilities;
       group.alwaysPrepared = prepared;
       group.limitedBySlots = limitedBySlots;
       listed.set(key, group);
@@ -1550,7 +1594,7 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     group.source = 'CLASS_LIST';
     group.requiredLevel = classList.requiredLevel;
     group.classes = classList.classes.map((reference) => ({ ...reference }));
-    group.spellcastingAbility = classList.spellcastingAbility;
+    group.spellcastingAbilities = getGroupAbilities(classList);
     group.alwaysPrepared = classList.alwaysPrepared ?? grant.alwaysPrepared;
 
     if (classList.maxLevelFromSlots) {
@@ -1596,7 +1640,7 @@ function fromGrantedSpellBlock(
         level: group.mode === 'EXACT' ? group.level : undefined,
         maxLevel: group.mode === 'UP_TO' ? group.level : undefined,
         maxLevelFromSlots: group.mode === 'SLOTS' ? true : undefined,
-        spellcastingAbility: group.spellcastingAbility,
+        ...toGroupAbilityFields(group.spellcastingAbilities),
         // Отметка пишется всегда, а не только взведённая: у записи есть своя,
         // прежняя, и пропуск снятой отметки означал бы «как у записи» — то есть
         // ровно обратное тому, что снял автор
@@ -1614,7 +1658,7 @@ function fromGrantedSpellBlock(
         // Пишется только взведённая: снятая отметка и её отсутствие значат одно
         // и то же, а старые записи остаются байт в байт прежними
         limitedBySlots: group.limitedBySlots ? true : undefined,
-        spellcastingAbility: group.spellcastingAbility,
+        ...toGroupAbilityFields(group.spellcastingAbilities),
         alwaysPrepared: group.alwaysPrepared,
       });
     }
