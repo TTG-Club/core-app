@@ -21,6 +21,7 @@ import {
   EFFECT_FLAG_LABELS,
   EFFECT_FLAG_MENU,
   EFFECT_MODIFIER_MENU,
+  EFFECT_TARGET_KEY_SUGGESTIONS,
   getChangeValueOptions,
   getEffectChangeModeChoice,
   getEffectChangeShownValue,
@@ -59,6 +60,12 @@ const WEAPON_GROUP_LABEL = 'Оружие: замены';
 
 /** Готовых строк «Дубинки» в разделе замен оружия. */
 const SHILLELAGH_PRESET_COUNT = 3;
+
+/** Готовых строк безоружного удара этапа 3 — следом за «Дубинкой». */
+const UNARMED_PRESET_COUNT = 4;
+
+/** Подпись раздела «Основное» в меню «Готовые». */
+const CORE_GROUP_LABEL = 'Основное';
 
 /** Условие «Оружие: безоружный удар». */
 const UNARMED_STRIKE_WEAPON = 'weapon.baseType === "unarmed-strike"';
@@ -692,39 +699,271 @@ describe('безоружный удар', () => {
   });
 
   it('четыре заготовки безоружного удара — после «Дубинки», как в системе', () => {
-    expect(listWeaponConditionPresets().slice(SHILLELAGH_PRESET_COUNT)).toEqual(
-      [
-        {
-          key: 'weapon.damageDice',
-          label:
-            'Безоружный удар: кость Боевых искусств к6 → к12 по уровню монаха',
-          mode: 'upgrade',
-          value: '1к(6 + 2 * steps(@classLevel, 5, 11, 17))',
-          condition: MARTIAL_ARTS_WEAPON,
-        },
-        {
-          key: 'weapon.damageDice',
-          label: 'Безоружный удар: кость не меньше к4 (Драчун в таверне)',
-          mode: 'upgrade',
-          value: '1к4',
-          condition: UNARMED_STRIKE_WEAPON,
-        },
-        {
-          key: 'weapon.attackAbility',
-          label: 'Безоружный удар: лучшая из Силы и Ловкости',
-          mode: 'override',
-          value: 'strength, dexterity',
-          condition: MARTIAL_ARTS_WEAPON,
-        },
-        {
-          key: 'weapon.damageType',
-          label:
-            'Безоружный удар: силовой урон или свой — на выбор (Усиленные удары)',
-          mode: 'override',
-          value: 'force, weapon',
-          condition: UNARMED_STRIKE_WEAPON,
-        },
-      ],
+    expect(
+      listWeaponConditionPresets().slice(
+        SHILLELAGH_PRESET_COUNT,
+        SHILLELAGH_PRESET_COUNT + UNARMED_PRESET_COUNT,
+      ),
+    ).toEqual([
+      {
+        key: 'weapon.damageDice',
+        label:
+          'Безоружный удар: кость Боевых искусств к6 → к12 по уровню монаха',
+        mode: 'upgrade',
+        value: '1к(6 + 2 * steps(@classLevel, 5, 11, 17))',
+        condition: MARTIAL_ARTS_WEAPON,
+      },
+      {
+        key: 'weapon.damageDice',
+        label: 'Безоружный удар: кость не меньше к4 (Драчун в таверне)',
+        mode: 'upgrade',
+        value: '1к4',
+        condition: UNARMED_STRIKE_WEAPON,
+      },
+      {
+        key: 'weapon.attackAbility',
+        label: 'Безоружный удар: лучшая из Силы и Ловкости',
+        mode: 'override',
+        value: 'strength, dexterity',
+        condition: MARTIAL_ARTS_WEAPON,
+      },
+      {
+        key: 'weapon.damageType',
+        label:
+          'Безоружный удар: силовой урон или свой — на выбор (Усиленные удары)',
+        mode: 'override',
+        value: 'force, weapon',
+        condition: UNARMED_STRIKE_WEAPON,
+      },
+    ]);
+  });
+});
+
+describe('безоружный удар, этапы 5–6', () => {
+  /** Условие листа «без доспеха и без щита». */
+  const noArmorNoShield = 'self.armor === "none" && self.armor === "noShield"';
+
+  /** Оружие монаха: простое рукопашное. */
+  const monkSimpleWeapon =
+    'weapon.category === "simple" && weapon.rangeType === "melee"';
+
+  /** Оружие монаха: воинское рукопашное лёгкое. */
+  const monkMartialLightWeapon =
+    'weapon.category === "martial" && weapon.rangeType === "melee" && weapon.property === "light"';
+
+  /** Стиль «Безоружный бой»: кулак, в руках нет оружия и щита. */
+  const freeHandsUnarmed = `${UNARMED_STRIKE_WEAPON} && self.weapon === "none" && self.armor === "noShield"`;
+
+  /** Кость «Боевых искусств». */
+  const martialArtsDice = '1к(6 + 2 * steps(@classLevel, 5, 11, 17))';
+
+  it('три новых ключа — в библиотеке «что меняется» с подписями системы', () => {
+    const keyLabels = new Map(
+      EFFECT_TARGET_KEY_SUGGESTIONS.map((suggestion) => [
+        suggestion.value,
+        suggestion.label,
+      ]),
     );
+
+    expect(keyLabels.get('damageDice.reroll')).toBe(
+      'Кости урона оружия: переброс до числа (один раз)',
+    );
+
+    expect(keyLabels.get('damageDice.minDie')).toBe(
+      'Кости урона оружия: наименьшее значение',
+    );
+
+    expect(keyLabels.get('unarmed.freeStrikes')).toBe(
+      'Безоружный удар: запас бесплатных ударов (Шквал ударов)',
+    );
+
+    // Порядок системы: сразу за заменами оружия, перед типом урона заклинаний
+    const keyOrder = EFFECT_TARGET_KEY_SUGGESTIONS.map(
+      (suggestion) => suggestion.value,
+    );
+
+    const weaponDamageTypeIndex = keyOrder.indexOf('weapon.damageType');
+
+    expect(
+      keyOrder.slice(weaponDamageTypeIndex + 1, weaponDamageTypeIndex + 5),
+    ).toEqual([
+      'damageDice.reroll',
+      'damageDice.minDie',
+      'unarmed.freeStrikes',
+      'spell.damageType',
+    ]);
+  });
+
+  it('значения новых строк — числа и формулы, без ошибки', () => {
+    for (const [changeKey, changeValue] of [
+      ['damageDice.reroll', '1'],
+      ['damageDice.minDie', '3'],
+      ['unarmed.freeStrikes', '2 + steps(@classLevel, 10)'],
+    ] as const) {
+      expect(
+        describeEffectChangeValueError({
+          key: changeKey,
+          mode: 'add',
+          value: changeValue,
+        }),
+        changeKey,
+      ).toBeUndefined();
+    }
+  });
+
+  it('одиннадцать новых условий — в библиотеке с подписями системы', () => {
+    const conditionLabels = new Map(
+      EFFECT_CONDITION_EXPR_SUGGESTIONS.map((suggestion) => [
+        suggestion.value,
+        suggestion.label,
+      ]),
+    );
+
+    for (const [condition, conditionLabel] of [
+      ['attack.flurry === true', 'Атака: удар из запаса (Шквал ударов)'],
+      ['weapon.category === "simple"', 'Оружие: простое'],
+      ['weapon.category === "martial"', 'Оружие: воинское'],
+      ['weapon.rangeType === "melee"', 'Оружие: рукопашное'],
+      ['weapon.property === "light"', 'Оружие: лёгкое'],
+      [monkSimpleWeapon, 'Оружие монаха: простое рукопашное'],
+      [monkMartialLightWeapon, 'Оружие монаха: воинское рукопашное лёгкое'],
+      [
+        freeHandsUnarmed,
+        'Оружие: безоружный удар, в руках нет оружия и щита (Безоружный бой)',
+      ],
+      ['self.weapon === "none"', 'Носитель: без оружия в руках'],
+      ['self.weapon === "any"', 'Носитель: с оружием в руках'],
+      ['target.grappledBySelf', 'Цель схвачена мной (Борец)'],
+    ] as const) {
+      expect(conditionLabels.get(condition), condition).toBe(conditionLabel);
+    }
+
+    // Составные условия читаются частями, как у системы
+    expect(describeEffectChangeCondition(monkSimpleWeapon)).toBe(
+      'Оружие: простое и Оружие: рукопашное',
+    );
+
+    expect(
+      describeEffectChangeCondition(
+        `${monkSimpleWeapon} && ${noArmorNoShield}`,
+      ),
+    ).toBe(
+      'Оружие: простое и Оружие: рукопашное и Носитель: без доспеха и Носитель: без щита',
+    );
+  });
+
+  it('порядок новых условий броска — как в библиотеке системы', () => {
+    const rollConditions = EFFECT_CONDITION_EXPR_SUGGESTIONS.filter(
+      (suggestion) => suggestion.section === 'Бросок и атака',
+    ).map((suggestion) => suggestion.value);
+
+    const firstIndex = rollConditions.indexOf('attack.unarmed === true');
+
+    expect(rollConditions.slice(firstIndex)).toEqual([
+      'attack.unarmed === true',
+      'attack.unarmed === false',
+      'attack.flurry === true',
+      'weapon.category === "simple"',
+      'weapon.category === "martial"',
+      'weapon.rangeType === "melee"',
+      'weapon.property === "light"',
+      monkSimpleWeapon,
+      monkMartialLightWeapon,
+      SHILLELAGH_WEAPONS,
+      UNARMED_STRIKE_WEAPON,
+      freeHandsUnarmed,
+      MARTIAL_ARTS_WEAPON,
+    ]);
+  });
+
+  it('заготовки оружия монаха и стиля «Безоружный бой» — после безоружного удара', () => {
+    expect(
+      listWeaponConditionPresets().slice(
+        SHILLELAGH_PRESET_COUNT + UNARMED_PRESET_COUNT,
+      ),
+    ).toEqual([
+      {
+        key: 'weapon.damageDice',
+        label: 'Оружие монаха (простое): кость Боевых искусств',
+        mode: 'upgrade',
+        value: martialArtsDice,
+        condition: `${monkSimpleWeapon} && ${noArmorNoShield}`,
+      },
+      {
+        key: 'weapon.attackAbility',
+        label: 'Оружие монаха (простое): лучшая из Силы и Ловкости',
+        mode: 'override',
+        value: 'strength, dexterity',
+        condition: `${monkSimpleWeapon} && ${noArmorNoShield}`,
+      },
+      {
+        key: 'weapon.damageDice',
+        label: 'Оружие монаха (воинское лёгкое): кость Боевых искусств',
+        mode: 'upgrade',
+        value: martialArtsDice,
+        condition: `${monkMartialLightWeapon} && ${noArmorNoShield}`,
+      },
+      {
+        key: 'weapon.attackAbility',
+        label: 'Оружие монаха (воинское лёгкое): лучшая из Силы и Ловкости',
+        mode: 'override',
+        value: 'strength, dexterity',
+        condition: `${monkMartialLightWeapon} && ${noArmorNoShield}`,
+      },
+      {
+        key: 'weapon.damageDice',
+        label: 'Безоружный бой: кость к6',
+        mode: 'upgrade',
+        value: '1к6',
+        condition: UNARMED_STRIKE_WEAPON,
+      },
+      {
+        key: 'weapon.damageDice',
+        label: 'Безоружный бой: кость к8, если в руках нет оружия и щита',
+        mode: 'upgrade',
+        value: '1к8',
+        condition: freeHandsUnarmed,
+      },
+    ]);
+  });
+
+  it('заготовки переброса, наименьшей кости и Шквала ударов — в «Основном»', () => {
+    const coreGroup = EFFECT_MODIFIER_MENU.find(
+      (group) => group.label === CORE_GROUP_LABEL,
+    );
+
+    const corePresets = (coreGroup?.items ?? []).filter(
+      (menuItem) =>
+        !isEffectModifierSubmenu(menuItem)
+        && [
+          'damageDice.reroll',
+          'damageDice.minDie',
+          'unarmed.freeStrikes',
+        ].includes(menuItem.key)
+        && menuItem.value !== undefined,
+    );
+
+    expect(corePresets).toEqual([
+      {
+        key: 'damageDice.reroll',
+        label:
+          'Безоружный удар: переброс единиц на костях урона (Драчун в таверне)',
+        mode: 'add',
+        value: '1',
+        condition: 'attack.unarmed === true',
+      },
+      {
+        key: 'damageDice.minDie',
+        label: 'Кости урона оружия: 1 и 2 считаются за 3',
+        mode: 'add',
+        value: '3',
+      },
+      {
+        key: 'unarmed.freeStrikes',
+        label: 'Шквал ударов: 2 бесплатных удара, 3 с 10-го уровня монаха',
+        mode: 'add',
+        value: '2 + steps(@classLevel, 10)',
+      },
+    ]);
   });
 });

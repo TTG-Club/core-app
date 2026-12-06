@@ -104,6 +104,7 @@ export const TRIGGER_CONDITION_KINDS = [
   'otherCreatureType',
   'otherCreatureTypeNot',
   'otherMarkedBySelf',
+  'otherGrappledBySelf',
   'selfHpAtMost',
   'selfHpAtLeast',
   'selfSizeAtMost',
@@ -129,6 +130,7 @@ export const TRIGGER_CONDITION_KINDS = [
   'attackLanded',
   'attackMissed',
   'attackSneakAttack',
+  'attackFlurry',
   'combatRoundIs',
   'combatRoundAtLeast',
   'movementOwn',
@@ -163,6 +165,7 @@ export const TRIGGER_CONDITION_KINDS = [
  * - `otherCreatureType` / `otherCreatureTypeNot` — тип другой стороны из
  *   списка / не из списка;
  * - `otherMarkedBySelf` — другая сторона помечена носителем;
+ * - `otherGrappledBySelf` — другая сторона схвачена носителем;
  * - `selfHpAtMost` / `selfHpAtLeast` — хитов у носителя не больше / не меньше N;
  * - `selfSizeAtMost` / `selfSizeAtLeast` — размер носителя не больше / не меньше;
  * - `selfCondition` / `selfConditionNot` — на носителе есть / нет состояния;
@@ -185,6 +188,7 @@ export const TRIGGER_CONDITION_KINDS = [
  * - `attackAbility` — атака считается этой характеристикой;
  * - `attackLanded` / `attackMissed` — атака попала / промахнулась;
  * - `attackSneakAttack` — кости Скрытой атаки вошли в урон этой атаки;
+ * - `attackFlurry` — удар из запаса бесплатных ударов («Шквал ударов»);
  * - `combatRoundIs` / `combatRoundAtLeast` — идёт раунд боя N / раунд не
  *   раньше N (расписание «на втором раунде», «с третьего раунда»);
  * - `movementOwn` / `movementForced` — носитель шёл сам / его переставили
@@ -264,6 +268,7 @@ const KIND_EVENTS: Record<
   otherCreatureType: OTHER_CONDITION_EVENTS,
   otherCreatureTypeNot: OTHER_CONDITION_EVENTS,
   otherMarkedBySelf: ['attackRoll'],
+  otherGrappledBySelf: OTHER_CONDITION_EVENTS,
   selfHpAtMost: undefined,
   selfHpAtLeast: undefined,
   selfSizeAtMost: undefined,
@@ -290,6 +295,8 @@ const KIND_EVENTS: Record<
   attackMissed: ATTACK_DATA_TRIGGER_EVENTS,
   // Скрытая атака известна только броску атаки: при наложении её нет
   attackSneakAttack: ['attackRoll'],
+  // Удар из запаса известен только броску атаки
+  attackFlurry: ['attackRoll'],
   combatRoundIs: COMBAT_ROUND_TRIGGER_EVENTS,
   combatRoundAtLeast: COMBAT_ROUND_TRIGGER_EVENTS,
   movementOwn: MOVEMENT_TRIGGER_EVENTS,

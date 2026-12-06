@@ -25,8 +25,8 @@ import {
 const SYSTEM_DICTIONARY_SIZES = {
   version: '0.12.15',
   flags: 235,
-  changeKeys: 78,
-  conditions: 125,
+  changeKeys: 81,
+  conditions: 136,
   values: 51,
 };
 

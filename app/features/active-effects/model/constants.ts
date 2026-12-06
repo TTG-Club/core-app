@@ -580,8 +580,26 @@ export const MARTIAL_ARTS_DICE_FORMULA =
 /** Кость безоружного удара «Драчуна в таверне». */
 export const TAVERN_BRAWLER_DICE = '1к4';
 
+/** Кости стиля «Безоружный бой»: к6, а без оружия и щита в руках — к8. */
+export const UNARMED_FIGHTING_DICE = {
+  armed: '1к6',
+  freeHands: '1к8',
+} as const;
+
 /** Значение «лучшая из Силы и Ловкости» у характеристики оружия. */
 export const STRENGTH_OR_DEXTERITY_VALUE = 'strength, dexterity';
+
+/**
+ * Ключ запаса бесплатных безоружных ударов носителя: «Шквал ударов» — два
+ * удара, три с 10-го уровня. Строка лежит на эффекте, который кнопка умения
+ * кладёт на носителя до конца хода; удар кулаком, пока запас есть, хода не
+ * тратит и не спрашивает цену, а списывает единицу запаса. Число листа VTTG —
+ * сумма строк, формулой.
+ */
+export const UNARMED_FREE_STRIKES_KEY = 'unarmed.freeStrikes';
+
+/** Запас «Шквала ударов» по уровню монаха: 2, с 10-го уровня — 3. */
+export const FLURRY_OF_BLOWS_STRIKES_FORMULA = '2 + steps(@classLevel, 10)';
 
 /** Тип урона «Усиленных ударов»: силовой или свой тип удара — на выбор. */
 export const EMPOWERED_STRIKES_DAMAGE_TYPES = `force${WEAPON_OVERRIDE_LIST_SEPARATOR} ${WEAPON_OWN_DAMAGE_TYPE_VALUE}`;
@@ -712,6 +730,22 @@ export const SNEAK_ATTACK_SAVE_DOUBLE_KEY = 'sneakAttack.saveDouble';
  */
 export const SNEAK_ATTACK_DICE_FORMULA =
   '(1 + steps(@classLevel, 3, 5, 7, 9, 11, 13, 15, 17, 19))к6';
+
+/**
+ * Ключ переброса костей урона оружия: значение — до какого числа кость
+ * перебрасывается, один раз, новое значение обязательно («Драчун в таверне» —
+ * `1`, при безоружном ударе). Из нескольких строк берётся наибольшее. Касается
+ * костей самого оружия (и кулака), не прибавок эффектов. Читает окно броска
+ * VTTG, а не лист; условие строки проверяется при открытии окна.
+ */
+export const DAMAGE_DICE_REROLL_KEY = 'damageDice.reroll';
+
+/**
+ * Ключ наименьшего значения костей урона оружия: «1 и 2 считайте за 3»
+ * («Сражение большим оружием» — `3`). Как `sneakAttack.minDie`, но для костей
+ * самого оружия. Из нескольких строк берётся наибольшее.
+ */
+export const DAMAGE_DICE_MIN_DIE_KEY = 'damageDice.minDie';
 
 /** Все ключи Скрытой атаки: их читает окно атаки VTTG, а не лист. */
 const SNEAK_ATTACK_KEYS: ReadonlySet<string> = new Set([
@@ -882,6 +916,18 @@ export const EFFECT_TARGET_KEY_SUGGESTIONS: Array<Option<string>> = [
   { value: WEAPON_DAMAGE_DICE_KEY, label: 'Оружие: кость урона' },
   { value: WEAPON_ATTACK_ABILITY_KEY, label: 'Оружие: характеристика атаки' },
   { value: WEAPON_DAMAGE_TYPE_KEY, label: 'Оружие: тип урона' },
+  {
+    value: DAMAGE_DICE_REROLL_KEY,
+    label: 'Кости урона оружия: переброс до числа (один раз)',
+  },
+  {
+    value: DAMAGE_DICE_MIN_DIE_KEY,
+    label: 'Кости урона оружия: наименьшее значение',
+  },
+  {
+    value: UNARMED_FREE_STRIKES_KEY,
+    label: 'Безоружный удар: запас бесплатных ударов (Шквал ударов)',
+  },
   {
     value: SPELL_DAMAGE_TYPE_KEY,
     label: 'Заклинания: тип урона на выбор при касте',
@@ -1332,6 +1378,19 @@ export const EFFECT_CARRIER_ARMOR_CONDITION_PREFIX = 'self.armor === ';
  */
 export const EFFECT_CARRIER_TOOL_CONDITION_PREFIX = 'self.tool === ';
 
+/**
+ * Приставка условия «оружие в руках носителя»: `self.weapon === "none"` — в
+ * руках нет оружия, `"any"` — есть. В руках — надетое оружие. Считает лист
+ * VTTG, как доспех; лист сайта его не считает.
+ */
+export const EFFECT_CARRIER_WEAPON_CONDITION_PREFIX = 'self.weapon === ';
+
+/** Условие «в руках нет оружия». */
+export const NO_HELD_WEAPON_CONDITION = `${EFFECT_CARRIER_WEAPON_CONDITION_PREFIX}"none"`;
+
+/** Условие «в руках есть оружие». */
+export const HELD_WEAPON_CONDITION = `${EFFECT_CARRIER_WEAPON_CONDITION_PREFIX}"any"`;
+
 /** Вид инструмента «набор отравителя» — для приёма «Отравить». */
 export const POISONERS_KIT_TOOL = 'poisoners-kit';
 
@@ -1412,6 +1471,13 @@ export const UNARMED_ATTACK_CONDITION = 'attack.unarmed === true';
 /** Условие «атака — не безоружный удар»: оружием или действием существа. */
 export const NOT_UNARMED_ATTACK_CONDITION = 'attack.unarmed === false';
 
+/**
+ * Условие «удар из запаса бесплатных ударов» («Шквал ударов»): бонусы броска
+ * и срабатывания «при попадании ударом Шквала» (приёмы «Открытой ладони»).
+ * VTTG проверяет его в броске и в событии броска атаки.
+ */
+export const FLURRY_STRIKE_CONDITION = 'attack.flurry === true';
+
 /** Условие листа «без доспеха и без щита» — монах, «Защита без доспехов». */
 export const NO_ARMOR_NO_SHIELD_CONDITION = `${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"none" ${EFFECT_CONDITION_AND_SEPARATOR} ${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"noShield"`;
 
@@ -1420,6 +1486,12 @@ export const NO_ARMOR_NO_SHIELD_CONDITION = `${EFFECT_CARRIER_ARMOR_CONDITION_PR
  * без щита. Часть о листе VTTG считает при сборке замены.
  */
 export const MARTIAL_ARTS_WEAPON_CONDITION = `${UNARMED_STRIKE_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${NO_ARMOR_NO_SHIELD_CONDITION}`;
+
+/**
+ * Условие к8 стиля «Безоружный бой»: безоружный удар, в руках нет оружия и
+ * щита. Части о листе VTTG считает при сборке замены.
+ */
+export const UNARMED_FIGHTING_FREE_HANDS_CONDITION = `${UNARMED_STRIKE_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${NO_HELD_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"noShield"`;
 
 /**
  * Приставка условия «у оружия броска есть свойство»: `weapon.property === "thrown"`.
@@ -1447,6 +1519,36 @@ export const WEAPON_RANGE_CONDITION_PREFIX = 'weapon.rangeType === ';
 
 /** Условие «оружие дальнобойное» (по самому оружию, не по виду атаки). */
 export const RANGED_WEAPON_CONDITION = `${WEAPON_RANGE_CONDITION_PREFIX}"ranged"`;
+
+/**
+ * Приставка условия «категория оружия»: `weapon.category === "simple"` —
+ * простое, воинское. У действия существа и у безоружного удара категории нет
+ * — условие не выполняется. Части о категории, свойстве и дальности понимают и
+ * бросок, и замены свойств оружия (`weapon.*`): каждое оружие листа VTTG
+ * сверяется с ними само.
+ */
+export const WEAPON_CATEGORY_CONDITION_PREFIX = 'weapon.category === ';
+
+/** Условие «оружие простое». */
+export const SIMPLE_WEAPON_CONDITION = `${WEAPON_CATEGORY_CONDITION_PREFIX}"simple"`;
+
+/** Условие «оружие воинское». */
+export const MARTIAL_WEAPON_CONDITION = `${WEAPON_CATEGORY_CONDITION_PREFIX}"martial"`;
+
+/** Условие «оружие рукопашное» (по самому оружию). */
+export const MELEE_WEAPON_CONDITION = `${WEAPON_RANGE_CONDITION_PREFIX}"melee"`;
+
+/** Условие «оружие лёгкое». */
+export const LIGHT_WEAPON_CONDITION = `${WEAPON_PROPERTY_CONDITION_PREFIX}"light"`;
+
+/** Оружие монаха 2024, первая строка: простое рукопашное. */
+export const MONK_SIMPLE_WEAPON_CONDITION = `${SIMPLE_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${MELEE_WEAPON_CONDITION}`;
+
+/**
+ * Оружие монаха 2024, вторая строка: воинское рукопашное со свойством
+ * «Лёгкое».
+ */
+export const MONK_MARTIAL_LIGHT_WEAPON_CONDITION = `${MARTIAL_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${MELEE_WEAPON_CONDITION} ${EFFECT_CONDITION_AND_SEPARATOR} ${LIGHT_WEAPON_CONDITION}`;
 
 /**
  * Условие «в этой атаке идёт Скрытая атака»: истинно, только когда кости
@@ -1482,6 +1584,12 @@ export const EFFECT_TARGET_NOT_ACTED_CONDITION = 'target.hasActed === false';
  * наложенный носителем условия (Метка охотника, Сглаз).
  */
 export const EFFECT_MARKED_BY_SELF_CONDITION = 'target.markedBySelf';
+
+/**
+ * Условие «цель схвачена мной»: на цели действующее «Схвачен», наложенное
+ * носителем условия (захват безоружного удара или срабатывание, «Борец»).
+ */
+export const EFFECT_GRAPPLED_BY_SELF_CONDITION = 'target.grappledBySelf';
 
 /** Условие «бросок с преимуществом» — у модификаторов и у срабатываний. */
 export const EFFECT_ROLL_ADVANTAGE_CONDITION = 'roll.hasAdvantage === true';
@@ -1563,6 +1671,7 @@ export const EFFECT_TRIGGER_FIXED_CONDITIONS: Partial<
   rollAdvantage: EFFECT_ROLL_ADVANTAGE_CONDITION,
   rollDisadvantage: EFFECT_ROLL_DISADVANTAGE_CONDITION,
   otherMarkedBySelf: EFFECT_MARKED_BY_SELF_CONDITION,
+  otherGrappledBySelf: EFFECT_GRAPPLED_BY_SELF_CONDITION,
   sourceWeaponMastery: 'source.weaponMastery === true',
   selfTempHpZero: 'self.hp.temp === 0',
   selfGrounded: 'self.grounded === true',
@@ -1572,6 +1681,7 @@ export const EFFECT_TRIGGER_FIXED_CONDITIONS: Partial<
   attackLanded: 'attack.landed === true',
   attackMissed: 'attack.landed === false',
   attackSneakAttack: SNEAK_ATTACK_APPLIED_CONDITION,
+  attackFlurry: FLURRY_STRIKE_CONDITION,
   movementOwn: 'move.forced === false',
   movementForced: 'move.forced === true',
   selfSeesOther: 'self.canSee === true',
@@ -1835,6 +1945,40 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
           label: 'Атака: не безоружный удар',
           hint: 'Оружием или действием существа — но не кулаком.',
         },
+        {
+          value: FLURRY_STRIKE_CONDITION,
+          label: 'Атака: удар из запаса (Шквал ударов)',
+          hint: 'Удар кулаком, который не стоил хода: его дал запас бесплатных ударов.',
+        },
+        // Категория, дальность и свойство оружия понимают и бросок, и замены
+        // свойств оружия (`weapon.*`)
+        {
+          value: SIMPLE_WEAPON_CONDITION,
+          label: 'Оружие: простое',
+        },
+        {
+          value: MARTIAL_WEAPON_CONDITION,
+          label: 'Оружие: воинское',
+        },
+        {
+          value: MELEE_WEAPON_CONDITION,
+          label: 'Оружие: рукопашное',
+          hint: 'По самому оружию: брошенный кинжал — тоже рукопашное.',
+        },
+        {
+          value: LIGHT_WEAPON_CONDITION,
+          label: 'Оружие: лёгкое',
+        },
+        {
+          value: MONK_SIMPLE_WEAPON_CONDITION,
+          label: 'Оружие монаха: простое рукопашное',
+          hint: 'Для замен «Оружие: …» Боевых искусств; вторая строка — воинское лёгкое.',
+        },
+        {
+          value: MONK_MARTIAL_LIGHT_WEAPON_CONDITION,
+          label: 'Оружие монаха: воинское рукопашное лёгкое',
+          hint: 'Для замен «Оружие: …» Боевых искусств; первая строка — простое рукопашное.',
+        },
         // Только для замен свойств оружия (`weapon.*`): каждое оружие листа
         // сверяется со списком видов само
         {
@@ -1846,6 +1990,12 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
           value: UNARMED_STRIKE_WEAPON_CONDITION,
           label: 'Оружие: безоружный удар',
           hint: 'Для замен «Оружие: …»: кость, характеристика и тип урона кулака.',
+        },
+        {
+          value: UNARMED_FIGHTING_FREE_HANDS_CONDITION,
+          label:
+            'Оружие: безоружный удар, в руках нет оружия и щита (Безоружный бой)',
+          hint: 'Для замен «Оружие: …». Оружие в руках — надетое; считается по листу.',
         },
         {
           value: MARTIAL_ARTS_WEAPON_CONDITION,
@@ -1873,6 +2023,16 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
           value: POISONERS_KIT_CONDITION,
           label: 'Носитель: с набором отравителя',
           hint: 'Инструмент этого вида есть в снаряжении — «Отравить» Хитрого удара.',
+        },
+        // Оружие в руках лист сайта не считает: строку проверяет лист VTTG
+        {
+          value: NO_HELD_WEAPON_CONDITION,
+          label: 'Носитель: без оружия в руках',
+          hint: 'В руках — надетое оружие. Стиль «Безоружный бой»: вместе с «без щита».',
+        },
+        {
+          value: HELD_WEAPON_CONDITION,
+          label: 'Носитель: с оружием в руках',
         },
         {
           value: NO_ARMOR_NO_SHIELD_CONDITION,
@@ -1910,6 +2070,11 @@ export const EFFECT_CONDITION_EXPR_SUGGESTIONS: ReadonlyArray<EffectLibrarySugge
         {
           value: EFFECT_MARKED_BY_SELF_CONDITION,
           label: 'Цель помечена мной (Метка охотника, Сглаз)',
+        },
+        {
+          value: EFFECT_GRAPPLED_BY_SELF_CONDITION,
+          label: 'Цель схвачена мной (Борец)',
+          hint: 'Состояние «Схвачен» на цели наложено носителем: захватом безоружного удара или срабатыванием.',
         },
       ],
       ROLL_CONDITION_HINT,
@@ -3145,6 +3310,7 @@ export const EFFECT_TRIGGER_CONDITION_PHRASES: Record<
   otherCreatureTypeNot: (creatureTypeLabel) =>
     `другая сторона — ${creatureTypeLabel}`,
   otherMarkedBySelf: () => 'другая сторона помечена носителем',
+  otherGrappledBySelf: () => 'другая сторона схвачена носителем',
   selfHpAtMost: (hitPoints) => `у носителя не больше ${hitPoints} хитов`,
   selfHpAtLeast: (hitPoints) => `у носителя не меньше ${hitPoints} хитов`,
   selfHpMaxAtMost: (hitPoints) =>
@@ -3186,6 +3352,7 @@ export const EFFECT_TRIGGER_CONDITION_PHRASES: Record<
   attackLanded: () => 'атака попала',
   attackMissed: () => 'атака промахнулась',
   attackSneakAttack: () => 'урон нанесён Скрытой атакой',
+  attackFlurry: () => 'удар из запаса «Шквала ударов»',
   combatRoundIs: (round) => `на ${round}-м раунде боя`,
   combatRoundAtLeast: (round) => `с ${round}-го раунда боя`,
   movementOwn: () => 'носитель шёл сам',
@@ -5084,6 +5251,7 @@ export const EFFECT_TRIGGER_CONDITION_KIND_LABELS: Record<
   otherCreatureType: 'Другая сторона — существо типа',
   otherCreatureTypeNot: 'Другая сторона — не существо типа',
   otherMarkedBySelf: 'Другая сторона помечена носителем',
+  otherGrappledBySelf: 'Другая сторона схвачена носителем',
   selfHpAtMost: 'У носителя хитов не больше',
   selfHpAtLeast: 'У носителя хитов не меньше',
   selfHpMaxAtMost: 'Максимум хитов носителя не больше',
@@ -5117,6 +5285,7 @@ export const EFFECT_TRIGGER_CONDITION_KIND_LABELS: Record<
   attackLanded: 'Атака попала',
   attackMissed: 'Атака промахнулась',
   attackSneakAttack: 'Атака нанесла урон Скрытой атакой',
+  attackFlurry: 'Удар из запаса (Шквал ударов)',
   combatRoundIs: 'Идёт раунд боя',
   combatRoundAtLeast: 'Раунд боя не раньше',
   movementOwn: 'Носитель шёл сам',
