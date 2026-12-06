@@ -371,6 +371,7 @@ import {
   FILTER_CHIP_IDLE_CLASS,
   FILTER_CHIP_SELECTED_CLASS,
   GENERAL_FEAT_CATEGORY,
+  GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX,
   HEAVY_WEAPON_ABILITY_MINIMUM,
   HEAVY_WEAPON_RIDER_EFFECT_IDS,
   HIT_DICE_ROLL_COUNT,
@@ -11504,11 +11505,15 @@ export function buildFeatFeature(
   // Заклинание, у которого характеристика уже своя, её и оставляет: её назвала
   // группа выдачи, а группа старше записи — ради того она и заводится, чтобы
   // один набор заклинаний считался не так, как другой.
+  //
+  // Характеристику на выбор у группы выдачи игрок назвал своим ответом: она
+  // ложится до характеристики черты, потому что группа старше записи.
   const featureSpells = uniqBy(
-    [...(summary.spells ?? []), ...spells].map((spell) =>
-      spellcastingAbility && !spell.spellcastingAbility
-        ? { ...spell, spellcastingAbility }
-        : spell,
+    [...withGrantedSpellAbilities(summary, choiceAnswers), ...spells].map(
+      (spell) =>
+        spellcastingAbility && !spell.spellcastingAbility
+          ? { ...spell, spellcastingAbility }
+          : spell,
     ),
     (spell) => spell.url,
   );
@@ -16127,6 +16132,68 @@ function isSpellChoiceReady(
 }
 
 /**
+ * Вопрос «какая характеристика» у группы выдачи, а не у черты целиком.
+ *
+ * @param id id выбора.
+ * @returns `true` — вопрос группы выдачи.
+ */
+function isGrantedSpellAbilityChoiceId(id: string): boolean {
+  return (id.split(':').at(-1) ?? '').startsWith(
+    GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX,
+  );
+}
+
+/**
+ * Характеристика по подписи — так ответ хранит пикер.
+ *
+ * @param label подпись характеристики.
+ * @returns ключ характеристики; undefined — подпись не узнана.
+ */
+function findAbilityByLabel(label: string | undefined): AbilityKey | undefined {
+  return label
+    ? ABILITY_ORDER.find((key) => ABILITY_LABELS[key] === label)
+    : undefined;
+}
+
+/**
+ * Заклинания черты с характеристикой, которую игрок назвал у их группы выдачи
+ * («Интеллект, Мудрость или Харизма — на ваш выбор»).
+ *
+ * @param summary деталь черты.
+ * @param answers ответы игрока по ключу выбора.
+ * @returns заклинания черты; без вопросов у групп — как есть.
+ */
+function withGrantedSpellAbilities(
+  summary: FeatSummary,
+  answers: Record<string, string[]>,
+): CharacterSpell[] {
+  const spells = summary.spells ?? [];
+  const byUrl = new Map<string, AbilityKey>();
+
+  for (const link of summary.grantedSpellAbilityChoices ?? []) {
+    const ability = findAbilityByLabel(answers[link.key]?.[0]);
+
+    if (ability) {
+      for (const url of link.urls) {
+        byUrl.set(url, ability);
+      }
+    }
+  }
+
+  if (!byUrl.size) {
+    return spells;
+  }
+
+  return spells.map((spell) => {
+    const ability = byUrl.get(spell.url);
+
+    return ability && !spell.spellcastingAbility
+      ? { ...spell, spellcastingAbility: ability }
+      : spell;
+  });
+}
+
+/**
  * Заклинательная характеристика черты: названная игроком либо заданная самой
  * чертой. От неё считаются атака и Сл спасброска её заклинаний.
  *
@@ -16142,17 +16209,17 @@ export function getFeatSpellcastingAbility(
   summary: FeatSummary,
   answers: Record<string, string[]>,
 ): AbilityKey | null {
+  // Вопрос группы выдачи сюда не идёт: его ответ ложится только на заклинания
+  // своей группы, а не на все заклинания черты
   const choice = summary.choices.find(
-    (candidate) => candidate.kind === 'spellcasting-ability',
+    (candidate) =>
+      candidate.kind === 'spellcasting-ability'
+      && !isGrantedSpellAbilityChoiceId(candidate.id),
   );
 
   const named = choice ? answers[choice.id]?.[0] : undefined;
 
-  const chosen = named
-    ? ABILITY_ORDER.find((key) => ABILITY_LABELS[key] === named)
-    : undefined;
-
-  return chosen ?? summary.spellcastingAbility;
+  return findAbilityByLabel(named) ?? summary.spellcastingAbility;
 }
 
 /**

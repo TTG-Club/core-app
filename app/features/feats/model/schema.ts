@@ -222,6 +222,8 @@ const grantedSpellRefSchema = entityRefSchema.extend({
   // набор заклинаний записи может считаться от одной характеристики, другой — от
   // другой. Пусто — берётся у записи целиком
   spellcastingAbility: abilityKeySchema.optional(),
+  // Выбор игрока из нескольких характеристик; одна — в поле выше
+  spellcastingAbilityOptions: z.array(abilityKeySchema).optional(),
   alwaysPrepared: z.boolean().optional(),
 });
 
@@ -235,6 +237,8 @@ const classSpellListGrantSchema = z.object({
   maxLevel: z.number().optional(),
   maxLevelFromSlots: z.boolean().optional(),
   spellcastingAbility: abilityKeySchema.optional(),
+  // Выбор игрока из нескольких характеристик; одна — в поле выше
+  spellcastingAbilityOptions: z.array(abilityKeySchema).optional(),
   alwaysPrepared: z.boolean().optional(),
 });
 
@@ -443,6 +447,7 @@ function toFeatMechanicsState(
         requiredLevel: spell.requiredLevel,
         limitedBySlots: spell.limitedBySlots,
         spellcastingAbility: spell.spellcastingAbility,
+        spellcastingAbilityOptions: spell.spellcastingAbilityOptions,
         alwaysPrepared: spell.alwaysPrepared,
       })),
       classLists: (parsed.spells?.classLists ?? []).map((classList) => ({
@@ -452,6 +457,7 @@ function toFeatMechanicsState(
         maxLevel: classList.maxLevel,
         maxLevelFromSlots: classList.maxLevelFromSlots,
         spellcastingAbility: classList.spellcastingAbility,
+        spellcastingAbilityOptions: classList.spellcastingAbilityOptions,
         alwaysPrepared: classList.alwaysPrepared,
       })),
       spellcastingAbility: parsed.spells?.spellcastingAbility,

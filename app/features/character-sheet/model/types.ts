@@ -1894,6 +1894,13 @@ export interface FeatSummary {
   spellcastingAbility: AbilityKey | null;
 
   /**
+   * Группы выдачи с характеристикой на выбор игрока: ключ вопроса из
+   * {@link FeatSummary.choices} и заклинания, которым ложится ответ на него. Нет
+   * поля — у групп характеристики на выбор нет.
+   */
+  grantedSpellAbilityChoices?: FeatGrantedSpellAbilityChoice[];
+
+  /**
    * Выборы из `mechanics.choices`, которые лист умеет применить: владение и
    * компетентность в навыке, инструмент, язык, заклинательная характеристика,
    * заклинание или заговор, список заклинаний, тип урона, владение спасброском,
@@ -1914,6 +1921,18 @@ export interface FeatSummary {
    * единицы смерти рыцаря смерти. Пусто — черта ресурсов не даёт.
    */
   counters: FeatCounter[];
+}
+
+/**
+ * Вопрос «какая характеристика» у группы выдачи заклинаний и заклинания, которые
+ * от ответа на него считаются.
+ */
+export interface FeatGrantedSpellAbilityChoice {
+  /** Ключ вопроса — последний сегмент id выбора в {@link FeatSummary.choices}. */
+  key: string;
+
+  /** Url заклинаний группы, которым ложится ответ. */
+  urls: string[];
 }
 
 /**

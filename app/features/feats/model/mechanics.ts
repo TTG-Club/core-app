@@ -423,6 +423,14 @@ export interface FeatGrantedSpellRef extends FeatEntityRef {
   spellcastingAbility?: AbilityKey;
 
   /**
+   * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+   * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+   * больше, — одна характеристика лежит в {@link spellcastingAbility}, и выбирать
+   * там нечего.
+   */
+  spellcastingAbilityOptions?: Array<AbilityKey>;
+
+  /**
    * ЭТИ заклинания не нужно готовить. `undefined` — группа отметку не задаёт, и её
    * берут у записи.
    *
@@ -484,6 +492,14 @@ export interface FeatClassSpellListGrant {
    * заставило бы заводить ради этого вторую запись.
    */
   spellcastingAbility?: AbilityKey;
+
+  /**
+   * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+   * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+   * больше, — одна характеристика лежит в {@link spellcastingAbility}, и выбирать
+   * там нечего.
+   */
+  spellcastingAbilityOptions?: Array<AbilityKey>;
 
   /**
    * ЭТИ заклинания не нужно готовить. `undefined` — группа отметку не задаёт, и её
