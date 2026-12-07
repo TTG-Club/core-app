@@ -269,9 +269,16 @@ export interface FeatSpellPickRow {
   /** Машинный ключ выбора: по нему лист помнит ответ игрока. Автору не виден. */
   key: string;
 
-  mode: FeatSpellLevelMode;
+  /**
+   * Как задан круг. `SLOTS` — не выше доступных персонажу ячеек, заговоры
+   * всегда: «Магические открытия» барда.
+   */
+  mode: FeatGrantedSpellLevelMode;
 
-  /** Круг: точный при `EXACT`, наибольший при `UP_TO`; у `ANY` не задан. */
+  /**
+   * Круг: точный при `EXACT`, наибольший при `UP_TO`; у `ANY` и `SLOTS` не
+   * задан.
+   */
   level: number | undefined;
 
   count: number | undefined;
@@ -309,6 +316,12 @@ export interface FeatSpellPickRow {
    * заговор «Чудотворца» жреца идёт сверх колонки «Заговоры» таблицы класса.
    */
   alwaysPrepared: boolean;
+
+  /**
+   * Получая уровень класса, игрок может заменить одно из выбранных заклинаний
+   * другим, подходящим под ту же порцию: «Магические открытия» барда.
+   */
+  rechooseOnLevelUp: boolean;
 }
 
 /**
@@ -318,11 +331,11 @@ export interface FeatSpellPickRow {
 export type FeatGrantedSpellSource = 'LIST' | 'CLASS_LIST';
 
 /**
- * Как задан круг у группы «весь список класса».
+ * Как задан круг у группы «весь список класса» и у порции выбора.
  *
- * `SLOTS` есть только здесь, а не у порции выбора: выбирает игрок сам и видит круг
- * в списке, а выдача сыплется на лист молча — и «все заклинания друида» без границы
- * дали бы девятый круг на первом уровне.
+ * `SLOTS` — круг растёт вместе с ячейками персонажа: «все заклинания друида» без
+ * границы дали бы девятый круг на первом уровне, а «Магические открытия» барда
+ * разрешают только то, для чего у персонажа есть ячейки.
  */
 export type FeatGrantedSpellLevelMode = FeatSpellLevelMode | 'SLOTS';
 
@@ -817,6 +830,7 @@ export function createSpellPickRow(takenKeys: Array<string>): FeatSpellPickRow {
     source: 'FILTER',
     spells: [],
     alwaysPrepared: false,
+    rechooseOnLevelUp: false,
   };
 }
 
@@ -1059,10 +1073,12 @@ function toSpellPickRow(choice: FeatChoice): FeatSpellPickRow {
 
   const level = exactLevel ?? filter?.maxLevel;
 
-  let mode: FeatSpellLevelMode = 'ANY';
+  let mode: FeatGrantedSpellLevelMode = 'ANY';
 
   if (exactLevel !== undefined) {
     mode = 'EXACT';
+  } else if (filter?.maxLevelFromSlots) {
+    mode = 'SLOTS';
   } else if (filter?.maxLevel !== undefined) {
     mode = 'UP_TO';
   }
@@ -1089,6 +1105,7 @@ function toSpellPickRow(choice: FeatChoice): FeatSpellPickRow {
     source: spells.length ? 'LIST' : 'FILTER',
     spells,
     alwaysPrepared: choice.alwaysPrepared ?? false,
+    rechooseOnLevelUp: choice.rechooseOnLevelUp ?? false,
   };
 }
 
@@ -1796,6 +1813,8 @@ function toBaseChoice(
     grants: undefined,
     expertiseIfProficient: false,
     rechooseOnLongRest: row.rechooseOnLongRest,
+    // Замена при повышении уровня есть только у порций заклинаний
+    rechooseOnLevelUp: undefined,
     requiredLevel: row.requiredLevel,
     scaling: scaling.length ? scaling : undefined,
     // Колонка выводится из ступеней: без них показывать в таблице нечего
@@ -1826,6 +1845,7 @@ function createEmptyChoice(key: string, type: FeatChoiceType): FeatChoice {
     showInTable: undefined,
     shortName: undefined,
     rechooseOnLongRest: false,
+    rechooseOnLevelUp: undefined,
     requiredLevel: undefined,
     alwaysPrepared: undefined,
   };
@@ -1940,6 +1960,8 @@ function toSpellChoices(
       scaling: scaling.length ? scaling : undefined,
       // Снятая отметка не пишется: её отсутствие и значит «готовить нужно»
       alwaysPrepared: pick.alwaysPrepared || undefined,
+      // Снятая отметка не пишется: её отсутствие и значит «замены нет»
+      rechooseOnLevelUp: pick.rechooseOnLevelUp || undefined,
       options: isList ? listed : [],
       // Фильтра у перечисленного пула нет: круг и класс берутся из записей
       spellFilter: isList
@@ -1947,6 +1969,7 @@ function toSpellChoices(
         : {
             level: pick.mode === 'EXACT' ? pick.level : undefined,
             maxLevel: pick.mode === 'UP_TO' ? pick.level : undefined,
+            maxLevelFromSlots: pick.mode === 'SLOTS' ? true : undefined,
             classes,
             classesFromChoiceKey: classChoiceKey,
           },

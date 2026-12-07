@@ -8,6 +8,7 @@ import type {
   CharacterClassResource,
   CharacterFeature,
   CharacterSpell,
+  ChoiceSpellSwap,
   ClassChoice,
   ClassFeatureRow,
   ClassOption,
@@ -58,7 +59,9 @@ import {
   fetchFeatDetail,
   filterClassOptionsBySources,
   getAbilityImprovementSpent,
+  getCasterMaxSpellLevel,
   getCharacterClasses,
+  getCharacterMaxSpellLevel,
   getCharacterProficiencyBonus,
   getChosenProficientSkills,
   getEffectiveAbilities,
@@ -67,6 +70,7 @@ import {
   getHitDieFormula,
   getHitDieLabel,
   getHitPointsGainForMode,
+  getLevelChoiceSpellReplacements,
   getLevelClassSpellListPicks,
   getLevelFeatureRows,
   getLevelHitPointsGain,
@@ -78,6 +82,7 @@ import {
   getVisibleFeatChoices,
   isAbilityImprovementComplete,
   isAbilityImprovementFeatChoice,
+  isChoiceSpellSwapRemoveId,
   isClassSpellListPickId,
   LANGUAGE_PROFICIENCY_GROUPS,
   LEVEL_UP_WIZARD_LABELS,
@@ -94,6 +99,7 @@ import {
   withChosenFeatureSpells,
   withPendingAbilityIncreases,
   withStoredFeatureAnswers,
+  withSwappedChoiceSpells,
 } from '../model';
 import { useLazyCatalogSourceQuery } from './useCatalogSourceQuery';
 import { useCharacterSheet } from './useCharacterSheet';
@@ -114,6 +120,23 @@ function getTakenClassSpellListNames(drafts: LevelUpStepDraft[]): Set<string> {
     drafts.flatMap((draft) =>
       Object.entries(draft.selections).flatMap(([choiceId, names]) =>
         isClassSpellListPickId(choiceId) ? names : [],
+      ),
+    ),
+  );
+}
+
+/**
+ * Заклинания, убранные заменой на шагах мастера: следующий шаг их уже не
+ * предлагает убрать.
+ *
+ * @param drafts черновики шагов.
+ * @returns названия убранных заклинаний.
+ */
+function getSwapRemovedNames(drafts: LevelUpStepDraft[]): Set<string> {
+  return new Set(
+    drafts.flatMap((draft) =>
+      Object.entries(draft.selections).flatMap(([choiceId, names]) =>
+        isChoiceSpellSwapRemoveId(choiceId) ? names : [],
       ),
     ),
   );
@@ -594,6 +617,16 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
               ),
             })
           : [],
+        choiceSpellReplacements: loaded
+          ? getLevelChoiceSpellReplacements({
+              base: loaded.detail,
+              subclass: loaded.subclass,
+              classUrl: draft.classUrl,
+              classLevel: draft.classLevel,
+              features: character.value.features,
+              removedNames: getSwapRemovedNames(drafts.value.slice(0, index)),
+            })
+          : [],
         hitPointsGain:
           hitDie > 0
             ? getHitPointsGainForMode(
@@ -692,6 +725,43 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
   ]);
 
   /**
+   * Выборы «что взять взамен» у замен заклинаний: пул у них тот же, что у
+   * исходного выбора, и грузится вместе с остальными.
+   */
+  const swapTakeChoices = computed<ClassChoice[]>(() =>
+    steps.value.flatMap((step) =>
+      step.choiceSpellReplacements.map((replacement) => replacement.takeChoice),
+    ),
+  );
+
+  /**
+   * Старший круг заклинаний по выборам: у каждого шага свой — заклинание «не
+   * выше доступных ячеек» на 6 уровне барда ограничено 3 кругом, а на 7 — уже
+   * четвёртым.
+   */
+  const maxSpellLevelByChoiceId = computed<Record<string, number>>(() =>
+    Object.fromEntries(
+      steps.value.flatMap((step) => {
+        const loaded = loadedClasses.value[step.classUrl];
+
+        const maxSpellLevel = loaded
+          ? getCasterMaxSpellLevel(
+              getSelectedCasterType(loaded.detail, loaded.subclass),
+              step.classLevel,
+            )
+          : 0;
+
+        return [
+          ...step.features.flatMap((row) => row.choices),
+          ...step.choiceSpellReplacements.map(
+            (replacement) => replacement.takeChoice,
+          ),
+        ].map((choice) => [choice.id, maxSpellLevel]);
+      }),
+    ),
+  );
+
+  /**
    * Ответы пикеров одним словарём: пулы заклинаний их и читают, и чистят, а
    * лежат ответы по черновикам шагов — каждый со своими ключами. Ключей, за
    * которыми нет ни одного шага, запись не заводит: ответ без своего шага
@@ -725,12 +795,16 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
     retry: retrySpellPool,
   } = useChoiceSpellPools({
     sources: () => [
-      { choices: stepChoices.value },
+      { choices: [...stepChoices.value, ...swapTakeChoices.value] },
       // Черта — своей записью: заговоры «Посвящённого в магию» сужаются ответом
       // на её же выбор списка, а ищется он среди выборов той же записи
       ...Object.values(pickedFeatChoices.value).map((choices) => ({ choices })),
     ],
     answers: spellAnswers,
+    // Выборы взятых черт к шагу не привязаны: им круг считается по листу
+    maxSpellLevel: (choice) =>
+      maxSpellLevelByChoiceId.value[choice.id]
+      ?? getCharacterMaxSpellLevel(character.value),
   });
 
   /**
@@ -750,7 +824,9 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
    * подклассом, взятым прямо здесь, — поэтому пул догружается по её смене, а не
    * один раз на загрузке.
    */
-  const spellChoicesKey = computed(() => getSpellChoicesKey(allChoices.value));
+  const spellChoicesKey = computed(() =>
+    getSpellChoicesKey([...allChoices.value, ...swapTakeChoices.value]),
+  );
 
   // Цикла нет: обработчик правит только пулы заклинаний, а примета считается по
   // выборам мастера — от загруженного пула она не меняется.
@@ -1380,6 +1456,14 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
       ...steps.value.flatMap((step) =>
         step.classSpellListPicks.map((pick) => pick.id),
       ),
+      // Замена заклинаний тоже лежит среди ответов пикеров, а выбором умения
+      // не значится
+      ...steps.value.flatMap((step) =>
+        step.choiceSpellReplacements.flatMap((replacement) => [
+          replacement.removeId,
+          replacement.takeChoice.id,
+        ]),
+      ),
     ]);
 
     drafts.value = drafts.value.map((draft) => ({
@@ -1723,11 +1807,20 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
         ? 1
         : 0;
 
+    // Замена необязательна, но наполовину сделанная — это недоделка: убранное
+    // без взятого взамен лист потерял бы молча
+    const swapsPending = step.choiceSpellReplacements.filter(
+      (replacement) =>
+        !draft.selections[replacement.removeId]?.length
+        !== !draft.selections[replacement.takeChoice.id]?.length,
+    ).length;
+
     return (
       rollPending
       + choicesPending
       + getIncompleteFeatChoiceCount(step, draft)
       + subclassPending
+      + swapsPending
     );
   }
 
@@ -2099,9 +2192,38 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
         .map((pick) => pick.featureId),
     );
 
+    // Замены заклинаний: берутся только целые — убранное и взятое взамен.
+    // Взятое приходит записью пула с отметками исходного выбора
+    const swaps = steps.value.flatMap((step) =>
+      step.choiceSpellReplacements.flatMap<ChoiceSpellSwap>((replacement) => {
+        const selections = drafts.value[step.index]?.selections ?? {};
+        const removeName = selections[replacement.removeId]?.[0];
+
+        const [spell] = collectChosenSpells({
+          choices: [replacement.takeChoice],
+        });
+
+        return removeName && spell
+          ? [
+              {
+                featureId: replacement.featureId,
+                choiceKey: replacement.choiceKey,
+                removeName,
+                spell,
+              },
+            ]
+          : [];
+      }),
+    );
+
+    // Умение, которое этот уровень не пересобирает, в итог не попало бы вовсе,
+    // и менять было бы не на чём: оно идёт своей записью с листа
+    const swappedFeatureIds = new Set(swaps.map((swap) => swap.featureId));
+
     const pickedStoredFeatures = character.value.features.filter(
       (feature) =>
-        pickedFeatureIds.has(feature.id) && !rebuiltFeatureIds.has(feature.id),
+        (pickedFeatureIds.has(feature.id) || swappedFeatureIds.has(feature.id))
+        && !rebuiltFeatureIds.has(feature.id),
     );
 
     return {
@@ -2112,18 +2234,21 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
         amount: step.hitPointsGain,
       })),
       classPatches,
-      features: withChosenFeatureSpells(
-        [
-          ...classFeatures.map((feature) =>
-            chosenListFeatureIds.has(feature.id)
-              ? withChosenClassSpellList(feature)
-              : feature,
-          ),
-          ...pickedStoredFeatures,
-          ...featFeatures,
-          ...buildAbilityImprovementFeatures(),
-        ],
-        chosenSpellsByFeature,
+      features: withSwappedChoiceSpells(
+        withChosenFeatureSpells(
+          [
+            ...classFeatures.map((feature) =>
+              chosenListFeatureIds.has(feature.id)
+                ? withChosenClassSpellList(feature)
+                : feature,
+            ),
+            ...pickedStoredFeatures,
+            ...featFeatures,
+            ...buildAbilityImprovementFeatures(),
+          ],
+          chosenSpellsByFeature,
+        ),
+        swaps,
       ),
       classResources,
       // Навыки и языки, названные в умениях, приходят снимком самой записи

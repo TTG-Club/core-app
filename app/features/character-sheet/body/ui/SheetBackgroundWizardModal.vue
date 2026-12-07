@@ -55,6 +55,7 @@
     FEATS_DETAIL_BASE_PATH,
     FEATURE_ORIGIN_LABELS,
     getBackgroundUnnamedFeatUrls,
+    getCharacterMaxSpellLevel,
     getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChoiceSpellClassUrls,
@@ -658,6 +659,7 @@
         (summary): summary is FeatSummary => !!summary,
       ),
     answers: selections,
+    maxSpellLevel: () => getCharacterMaxSpellLevel(character.value),
     resolveClassUrls: (choice) => getChoiceClassUrls(choice),
   });
 

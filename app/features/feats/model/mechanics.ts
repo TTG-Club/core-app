@@ -104,12 +104,21 @@ export interface FeatChoiceScaling {
 /**
  * Чем ограничен выбор заклинания или заговора.
  *
- * Круг задан одним из двух полей: `level` — ровно этот круг, `maxLevel` — этот
- * и ниже. Оба пусты — круг не ограничен.
+ * Круг задан одним из трёх полей: `level` — ровно этот круг, `maxLevel` — этот
+ * и ниже, `maxLevelFromSlots` — не выше доступных персонажу ячеек. Все пусты —
+ * круг не ограничен.
  */
 export interface FeatSpellFilter {
   level: number | undefined;
   maxLevel: number | undefined;
+
+  /**
+   * Круг ограничен ячейками заклинаний персонажа и растёт вместе с ними:
+   * «заговор или заклинание, для которого у вас есть ячейки» у «Магических
+   * открытий» барда. Заговоры подходят всегда. Взведён — `level` и `maxLevel`
+   * не заполняются.
+   */
+  maxLevelFromSlots: boolean | undefined;
 
   /** Классы, из списков заклинаний которых можно выбирать. */
   classes: Array<FeatEntityRef>;
@@ -183,6 +192,17 @@ export interface FeatChoice {
 
   expertiseIfProficient: boolean;
   rechooseOnLongRest: boolean;
+
+  /**
+   * Получая уровень класса (у черты — уровень персонажа), игрок может заменить
+   * ОДНО из выбранных значений другим, подходящим под те же условия:
+   * «Магические открытия» барда. Пересматривается не весь выбор, как на отдыхе,
+   * а по одному значению за уровень.
+   *
+   * `undefined` — замены нет: так поле уходит из отправляемой механики, когда
+   * отметка снята, и так же читаются записи, сделанные до её появления.
+   */
+  rechooseOnLevelUp: boolean | undefined;
 
   /**
    * Уровень персонажа, с которого выбор открывается; `undefined` — сразу.
@@ -807,6 +827,7 @@ export function createFeatChoice(): FeatChoice {
     grants: 'PROFICIENCY',
     expertiseIfProficient: false,
     rechooseOnLongRest: false,
+    rechooseOnLevelUp: undefined,
     requiredLevel: undefined,
     scaling: undefined,
     showInTable: undefined,
