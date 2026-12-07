@@ -21,6 +21,8 @@
  *
  * Запуск после правки любого `hero-map-ТЕМА.svg`:
  *   node scripts/render-hero-map.mjs
+ * Только зимние копии (`hero-map-ТЕМА-winter.svg` → `hero-map-ТЕМА-winter.webp`):
+ *   node scripts/render-hero-map.mjs winter
  * Путь к Chrome или Edge, если он не на стандартном месте:
  *   CHROME_PATH=/path/to/chrome node scripts/render-hero-map.mjs
  */
@@ -32,8 +34,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import sharp from 'sharp';
 
-/** Темы сайта — у каждой свой рисунок карты */
-const THEMES = ['light', 'dark', 'svifty7'];
+/**
+ * Темы сайта — у каждой свой рисунок карты. С аргументом `winter` — зимние
+ * варианты тех же рисунков (их шапка показывает в зимний сезон)
+ */
+const THEMES = ['light', 'dark', 'svifty7'].map((theme) =>
+  process.argv[2] === 'winter' ? `${theme}-winter` : theme,
+);
 
 /** Холст карты — `viewBox` в `hero-map-ТЕМА.svg` */
 const CANVAS = { width: 3200, height: 1100 };

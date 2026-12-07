@@ -228,6 +228,11 @@ html.svifty7 {
      Растровые копии hero-map-svifty7.svg (scripts/render-hero-map.mjs) */
   --hero-map-image: url('/img/home/hero-map-svifty7.webp');
   --hero-map-image-sm: url('/img/home/hero-map-svifty7-sm.webp');
+  /* Зимняя карта (декабрь–февраль, класс .winter в HomeHero) */
+  --hero-map-image-winter: url('/img/home/hero-map-svifty7-winter.webp');
+  --hero-map-image-winter-sm: url('/img/home/hero-map-svifty7-winter-sm.webp');
+  /* Зимний дым из труб: белый, как морозный пар */
+  --hero-map-smoke-winter: oklch(0.98 0.006 240);
   --hero-map-opacity: 0.6;
   /* Бумага и тушь карты — ими нарисованы повозка и дым поверх неё (HomeHeroMotion) */
   --hero-map-paper: oklch(0.5 0.01 75);

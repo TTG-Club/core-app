@@ -5,7 +5,12 @@
   import { HomeTools } from '~home/tools';
   import { SearchPanel } from '~infrastructure/search';
 
-  import { useHomeHeroMotion, useHomeHeroSettings } from './composables';
+  import {
+    useHomeHeroMotion,
+    useHomeHeroSettings,
+    useHomeHeroWinter,
+  } from './composables';
+  import HomeHeroLights from './HomeHeroLights.vue';
   import HomeHeroMotion from './HomeHeroMotion.vue';
   import {
     HOME_HERO_MOTION_PAUSE_ICON,
@@ -49,9 +54,16 @@
     toggle: toggleMotion,
   } = useHomeHeroMotion(heroRef);
 
-  const heroClass = computed(() =>
+  // Зимой деревня под снегом: класс подменяет картинку карты на зимнюю
+  const isWinter = useHomeHeroWinter();
+
+  const heroClass = computed(() => [
     isHeroVisible.value ? undefined : styles.offscreen,
-  );
+    isWinter.value ? styles.winter : undefined,
+  ]);
+
+  // Огоньки ёлок — только на зимней карте: свой фон из админки ёлок не имеет
+  const isFestiveLightsShown = computed(() => isWinter.value && !media.value);
 
   // Повозка с дымом живут только на карте: свой фон из админки их не получает
   const isMotionToggleVisible = computed(
@@ -136,6 +148,14 @@
 
       <!-- Тёплое свечение по центру — «очаг», к которому стягивается взгляд -->
       <div :class="$style.glow" />
+
+      <!-- Зимой на карте наряженные ёлки: их огоньки горят поверх бледной
+        карты и свечения. На узком экране ёлки за краем — слоя нет -->
+      <HomeHeroLights
+        v-if="isFestiveLightsShown"
+        :state="motionState"
+        :class="[$style.mapMotion, $style.mapLights]"
+      />
     </div>
 
     <div
@@ -201,6 +221,16 @@
     --home-hero-play-state: paused;
   }
 
+  /* Зимняя карта — тот же рисунок под снегом (`hero-map-ТЕМА-winter.webp`).
+     Подменяется только адрес фона, поэтому грузится одна картинка */
+  .winter {
+    /* Морозный дым из труб — белый и гуще летнего (HomeHeroMotion) */
+    --hero-map-smoke: var(--hero-map-smoke-winter);
+    --hero-map-smoke-density: 1.9;
+    --hero-map-image: var(--hero-map-image-winter);
+    --hero-map-image-sm: var(--hero-map-image-winter-sm);
+  }
+
   .map {
     position: absolute;
     inset: 0;
@@ -263,6 +293,13 @@
     aspect-ratio: 3200 / 1100;
     width: max(100%, $mapMinWidth);
     height: auto;
+  }
+
+  /* На узком экране видна только середина карты, ёлки за её краями */
+  .mapLights {
+    @include media-max($md) {
+      display: none;
+    }
   }
 
   /* Свой фон масштабируется так же, как карта: по ширине и по центру. Свою

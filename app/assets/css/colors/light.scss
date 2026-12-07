@@ -212,6 +212,11 @@ html.light {
      Растровые копии hero-map-light.svg (scripts/render-hero-map.mjs) */
   --hero-map-image: url('/img/home/hero-map-light.webp');
   --hero-map-image-sm: url('/img/home/hero-map-light-sm.webp');
+  /* Зимняя карта (декабрь–февраль, класс .winter в HomeHero) */
+  --hero-map-image-winter: url('/img/home/hero-map-light-winter.webp');
+  --hero-map-image-winter-sm: url('/img/home/hero-map-light-winter-sm.webp');
+  /* Зимний дым из труб: на снегу белый не виден — серо-голубой пар */
+  --hero-map-smoke-winter: oklch(0.8 0.025 250);
   --hero-map-opacity: 0.45;
   /* Бумага и тушь карты — ими нарисованы повозка и дым поверх неё (HomeHeroMotion) */
   --hero-map-paper: oklch(0.985 0.008 75);
