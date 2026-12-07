@@ -102,13 +102,28 @@ import {
 } from './triggerTypes';
 
 /** Версия системы dnd5e-2024, с которой снят порт справочников и подписей. */
-export const EFFECT_SYSTEM_VERSION = '0.12.15';
+export const EFFECT_SYSTEM_VERSION = '0.12.18';
 
 /** Язык сортировки пунктов меню «Готовые»: навыки ищут по русскому названию. */
 export const EFFECT_MENU_SORT_LOCALE = 'ru';
 
 /** Переменная урона события в формулах срабатывания. */
 export const EVENT_DAMAGE_VARIABLE = 'damage';
+
+/** Переменная Сл заклинаний владельца — только в Сл формулой. */
+export const SPELL_SAVE_DC_VARIABLE = 'spellDc';
+
+/**
+ * Переменная Сл захвата и толчка безоружным ударом владельца — только в Сл
+ * формулой («Борец»: удар и захват).
+ */
+export const UNARMED_MANEUVER_DC_VARIABLE = 'unarmedDc';
+
+/**
+ * Приставка переменной итога навыка (`@skill.athletics`): её знают только
+ * свои бонусы листа, в формуле эффекта VTTG строку не считает.
+ */
+export const SKILL_TOTAL_VARIABLE_PREFIX = 'skill.';
 
 /** «На сколько» нового действия «Уменьшить максимум хитов». */
 export const DEFAULT_MAX_HP_REDUCTION = `@${EVENT_DAMAGE_VARIABLE}`;
@@ -769,8 +784,22 @@ export function isSneakAttackKey(key: string): boolean {
   return SNEAK_ATTACK_KEYS.has(key);
 }
 
+/** Ключ типа существа: значение — ключ типа (`undead`), не число. */
+const CREATURE_TYPE_KEY = 'creatureType';
+
 /** Ключ второго типа существа: добавляется к своему, а не заменяет его. */
 const EXTRA_CREATURE_TYPE_KEY = 'creatureType.extra';
+
+/**
+ * Значение строки — ключ типа существа, а не формула: `creatureType`
+ * и `creatureType.extra`.
+ *
+ * @param key ключ изменения.
+ * @returns `true`, если значение формулой не проверяют.
+ */
+export function isCreatureTypeChangeKey(key: string): boolean {
+  return key === CREATURE_TYPE_KEY || key === EXTRA_CREATURE_TYPE_KEY;
+}
 
 /**
  * Задаётся ли значение строки словом из списка или костью, а не формулой:
@@ -819,7 +848,7 @@ export const EFFECT_TARGET_KEY_SUGGESTIONS: Array<Option<string>> = [
   },
 
   // Тип существа: его читают гейты урона «только по нежити» и условия
-  { value: 'creatureType', label: 'Тип существа' },
+  { value: CREATURE_TYPE_KEY, label: 'Тип существа' },
   {
     value: EXTRA_CREATURE_TYPE_KEY,
     label: 'Тип существа: ещё один, в дополнение к своему',
@@ -1107,6 +1136,21 @@ export const EFFECT_VALUE_SUGGESTIONS: ReadonlyArray<EffectLibrarySuggestion> =
         hint:
           'У умения класса — уровень в этом классе: у мультиклассера он меньше '
           + 'общего. У своего эффекта — общий уровень.',
+      },
+      {
+        value: '@classLevel.fighter',
+        label: 'Уровень в названном классе',
+        hint:
+          'После точки — ключ класса; дефис в ключе пишется как _ '
+          + '(@classLevel.psi_warrior). Класса у листа нет — 0.',
+      },
+      { value: '@hp.value', label: 'Текущие хиты' },
+      {
+        value: '@hp.max',
+        label: 'Максимум хитов',
+        hint:
+          'По записи листа, без прибавок эффектов: эффект на максимум хитов '
+          + 'иначе зависел бы от самого себя.',
       },
     ]),
 
@@ -1478,6 +1522,14 @@ export const NOT_UNARMED_ATTACK_CONDITION = 'attack.unarmed === false';
  */
 export const FLURRY_STRIKE_CONDITION = 'attack.flurry === true';
 
+/**
+ * Часть условия срабатываний «идёт ход носителя»: в бою — его ход, вне боя —
+ * всегда. «Только в свой ход» («удар и захват» Борца) — провоцированная атака
+ * в чужой ход его не включает. Чей ход, VTTG узнаёт от инициатора события;
+ * неизвестно — часть не выполняется.
+ */
+export const SELF_TURN_CONDITION = 'self.turn === true';
+
 /** Условие листа «без доспеха и без щита» — монах, «Защита без доспехов». */
 export const NO_ARMOR_NO_SHIELD_CONDITION = `${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"none" ${EFFECT_CONDITION_AND_SEPARATOR} ${EFFECT_CARRIER_ARMOR_CONDITION_PREFIX}"noShield"`;
 
@@ -1693,6 +1745,7 @@ export const EFFECT_TRIGGER_FIXED_CONDITIONS: Partial<
   otherInDarkness: 'target.light === "dark"',
   otherInLight: 'target.light !== "dark"',
   spellVerbal: 'spell.verbal === true',
+  selfTurn: SELF_TURN_CONDITION,
 };
 
 /**
@@ -3366,6 +3419,7 @@ export const EFFECT_TRIGGER_CONDITION_PHRASES: Record<
   otherInDarkness: () => 'другая сторона в темноте',
   otherInLight: () => 'другая сторона на свету',
   spellVerbal: () => 'у заклинания вербальный компонент',
+  selfTurn: () => 'в ход носителя',
 };
 
 /** Сообщения об ошибках разбора формулы — те же, что у системы. */
@@ -3386,6 +3440,10 @@ export const EFFECT_FORMULA_ERRORS = {
   unclosedParen: 'Незакрытая скобка',
   unexpectedToken: (tokenValue: string) => `Неожиданный токен: "${tokenValue}"`,
   extraToken: (tokenValue: string) => `Лишний токен: "${tokenValue}"`,
+  ownerDcOnly: (variablePath: string) =>
+    `@${variablePath} есть только в Сл, которую считают по владельцу`,
+  skillTotalNotReady: (variablePath: string) =>
+    `@${variablePath}: итог навыка здесь ещё не посчитан`,
 } as const;
 
 /** Типографский минус формулы словами: и у вычитания, и у унарного минуса. */
@@ -3975,7 +4033,8 @@ export const EFFECT_SAVE_DC_FORMULA_LABELS = {
   placeholder: '8 + @prof + @mod.str',
   hint:
     'По владельцу эффекта: @prof, @mod.str … @mod.cha, @spellDc — Сл его '
-    + 'заклинаний. Кому эффект достаётся, числа не меняет.',
+    + 'заклинаний, @unarmedDc — Сл его захвата и толчка безоружным ударом. '
+    + 'Кому эффект достаётся, числа не меняет.',
   damageHint: ' @damage — урон события.',
 } as const;
 
@@ -5299,6 +5358,7 @@ export const EFFECT_TRIGGER_CONDITION_KIND_LABELS: Record<
   otherInDarkness: 'Другая сторона в темноте',
   otherInLight: 'Другая сторона на свету',
   spellVerbal: 'Заклинание с вербальным компонентом',
+  selfTurn: 'Идёт ход носителя (вне боя — всегда)',
 };
 
 /** Значение новой части условия с выбором. */

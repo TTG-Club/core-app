@@ -19,6 +19,9 @@ import {
   EFFECT_FORMULA_READABLE_FUNCTIONS,
   EFFECT_FORMULA_READABLE_LABELS,
   EFFECT_FORMULA_READABLE_OPERATORS,
+  SKILL_TOTAL_VARIABLE_PREFIX,
+  SPELL_SAVE_DC_VARIABLE,
+  UNARMED_MANEUVER_DC_VARIABLE,
 } from './constants';
 
 /** Результат проверки формулы. */
@@ -449,6 +452,53 @@ export function validateFormula(formula: string): FormulaValidationResult {
           : EFFECT_FORMULA_ERRORS.invalid,
     };
   }
+}
+
+/**
+ * Где стоит формула: значение строки модификатора или поле «Сл формулой».
+ * От места зависит, какие переменные VTTG вообще посчитает.
+ */
+export type FormulaPlace = 'change' | 'saveDc';
+
+/**
+ * Переменные Сл владельца: VTTG знает их только в Сл формулой — в значении
+ * модификатора формула с ними бросает ошибку, и строка не считается.
+ */
+const OWNER_DC_ONLY_VARIABLES: ReadonlySet<string> = new Set([
+  SPELL_SAVE_DC_VARIABLE,
+  UNARMED_MANEUVER_DC_VARIABLE,
+]);
+
+/** Переменная формулы без `@`: `prof`, `mod.wis`, `classLevel.fighter`. */
+const FORMULA_VARIABLE_PATTERN = /@([a-z][\w.]*)/gi;
+
+/**
+ * Ошибка переменной не на своём месте. Проверка синтаксиса VTTG переменных не
+ * смотрит, но считает их движок по месту: `@unarmedDc` в значении модификатора
+ * и `@skill.<навык>` в любой формуле эффекта бросают ошибку при расчёте, и
+ * строка молча не действует. Сообщения — те же, что у движка при расчёте.
+ *
+ * @param formula формула или значение с костью.
+ * @param place где стоит формула.
+ * @returns текст ошибки либо `undefined`, если все переменные на месте.
+ */
+export function findFormulaVariablePlaceError(
+  formula: string,
+  place: FormulaPlace,
+): string | undefined {
+  for (const [, variablePath = ''] of formula.matchAll(
+    FORMULA_VARIABLE_PATTERN,
+  )) {
+    if (variablePath.startsWith(SKILL_TOTAL_VARIABLE_PREFIX)) {
+      return EFFECT_FORMULA_ERRORS.skillTotalNotReady(variablePath);
+    }
+
+    if (place === 'change' && OWNER_DC_ONLY_VARIABLES.has(variablePath)) {
+      return EFFECT_FORMULA_ERRORS.ownerDcOnly(variablePath);
+    }
+  }
+
+  return undefined;
 }
 
 /**

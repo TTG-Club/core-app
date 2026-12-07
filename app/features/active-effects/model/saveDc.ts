@@ -25,7 +25,7 @@ import {
   EFFECT_SAVE_DC_FORMULA_LABELS,
   EVENT_DAMAGE_VARIABLE,
 } from './constants';
-import { validateFormula } from './formula';
+import { findFormulaVariablePlaceError, validateFormula } from './formula';
 
 /** Сл спасброска: число и необязательная формула. */
 export interface SaveDcSource {
@@ -49,6 +49,9 @@ export interface SaveDcFormulaRules {
 
 /**
  * Ошибка формулы Сл для поля формы: синтаксис и `@damage` вне события урона.
+ * Сверх VTTG — `@skill.<навык>`: синтаксис верный, но итога навыка у Сл нет,
+ * и VTTG бросает против запасного числа. `@spellDc` и `@unarmedDc` здесь на
+ * своём месте.
  *
  * @param formula формула из поля.
  * @param rules что допускает место.
@@ -66,7 +69,7 @@ export function describeSaveDcFormulaError(
 
   return !rules.acceptsDamage && formula.includes(EVENT_DAMAGE_TOKEN)
     ? EFFECT_SAVE_DC_FORMULA_ERRORS.damageOutsideEvent
-    : undefined;
+    : findFormulaVariablePlaceError(formula, 'saveDc');
 }
 
 /**

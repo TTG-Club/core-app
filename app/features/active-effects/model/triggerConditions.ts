@@ -151,6 +151,7 @@ export const TRIGGER_CONDITION_KINDS = [
   'otherInDarkness',
   'otherInLight',
   'spellVerbal',
+  'selfTurn',
 ] as const;
 
 /**
@@ -212,7 +213,10 @@ export const TRIGGER_CONDITION_KINDS = [
  * - `selfInDarkness` / `selfInLight` — носитель в темноте / на свету (ярком
  *   или тусклом);
  * - `otherInDarkness` / `otherInLight` — другая сторона в темноте / на свету;
- * - `spellVerbal` — заклинание события с вербальным компонентом.
+ * - `spellVerbal` — заклинание события с вербальным компонентом;
+ * - `selfTurn` — идёт ход носителя: в бою — его ход, вне боя — всегда
+ *   («только в свой ход» — «удар и захват» Борца не срабатывает на
+ *   провоцированную атаку).
  */
 export type TriggerConditionKind = (typeof TRIGGER_CONDITION_KINDS)[number];
 
@@ -317,6 +321,8 @@ const KIND_EVENTS: Record<
   otherInDarkness: OTHER_CONDITION_EVENTS,
   otherInLight: OTHER_CONDITION_EVENTS,
   spellVerbal: SPELL_CAST_TRIGGER_EVENTS,
+  // Чей ход, VTTG передаёт с событием: часть доступна на любом событии
+  selfTurn: undefined,
 };
 
 /** Части условия со значением: приставка строки и что выбирается. */
