@@ -10,7 +10,6 @@ import type { EffectChange } from './types';
 import {
   ACTIVE_EFFECT_LABELS,
   hasConditionAlternatives,
-  isCreatureTypeChangeKey,
   isOptionValueKey,
   isSneakAttackKey,
   SNEAK_ATTACK_CUNNING_STRIKE_COUNT_KEY,
@@ -143,15 +142,15 @@ export function describeEffectChangeValueNote(
 /**
  * Ошибка значения строки модификатора — зеркало `findEffectChangeValueError`
  * VTTG: значение читается по ключу строки. Замена свойства оружия, тип урона
- * заклинаний и характеристика «Смертельного удара» — кость или слово из
- * списка. Кость числом не считается: её катает бросок — если он у ключа
+ * заклинаний, характеристика «Смертельного удара» и тип существа — кость или
+ * слово из списка, и пустое значение у них — «не выбрано» тем же текстом, что
+ * неверное. Кость числом не считается: её катает бросок — если он у ключа
  * вообще есть; кость в «Классе доспеха» VTTG молча пропустил бы. Остальное —
  * формула тем же разбором, что у VTTG.
  *
  * Сверх VTTG проверяются переменные не на своём месте (`@unarmedDc`,
  * `@skill.<навык>`): синтаксис у них верный, но движок такую строку не
- * считает. Тип существа — ключ типа, а не формула: его VTTG формулой
- * подсветил бы зря.
+ * считает.
  * Строку без ключа не проверяем: о ней говорит поле ключа.
  *
  * @param change строка модификатора.
@@ -160,17 +159,18 @@ export function describeEffectChangeValueNote(
 export function describeEffectChangeValueError(
   change: Pick<EffectChange, 'key' | 'mode' | 'value'>,
 ): string | undefined {
-  if (!change.value.trim()) {
-    return ACTIVE_EFFECT_LABELS.changeValueRequired;
-  }
-
-  // Замена свойства оружия и тип урона заклинаний — не формула: кость или
-  // слово из списка
+  // Замена свойства оружия, тип урона заклинаний, характеристика спасброска,
+  // тип существа — не формула: кость или слово из списка. Раньше проверки на
+  // пустое: у поля-списка пустое значение — «не выбрано», как в VTTG
   if (isOptionValueKey(change.key)) {
     return validateChangeOptionValue(change.key, change.value);
   }
 
-  if (!change.key.trim() || isCreatureTypeChangeKey(change.key)) {
+  if (!change.value.trim()) {
+    return ACTIVE_EFFECT_LABELS.changeValueRequired;
+  }
+
+  if (!change.key.trim()) {
     return undefined;
   }
 
