@@ -27,6 +27,7 @@
   import { WorkshopEditorFormControls } from '~workshop/revision/ui';
 
   import {
+    buildClassCounterOptions,
     CLASS_EDITOR_LABELS,
     CLASS_EDITOR_TABS,
     CLASS_LEVEL_BOUNDS,
@@ -152,6 +153,14 @@
       state.value.editorRows = value;
     },
   });
+
+  /**
+   * Ресурсы класса для «без ячейки за счёт ресурса» у выдачи заклинаний:
+   * счётчики класса и ресурсы его умений и вариантов.
+   */
+  const classCounterOptions = computed(() =>
+    buildClassCounterOptions(state.value.editorRows, state.value.features),
+  );
 
   /**
    * Механика класса: из неё редактируются заклинания и расширение списка
@@ -348,6 +357,7 @@
             <FeatGrantedSpells
               v-model="editorRows.grantedSpells"
               :labels="CLASS_MECHANICS_LABELS"
+              :counter-options="classCounterOptions"
             />
           </UCard>
 
@@ -435,6 +445,7 @@
         <FeaturesEditor
           v-model="state.features"
           :is-subclass="!!state.parentUrl"
+          :counter-options="classCounterOptions"
         />
       </template>
 

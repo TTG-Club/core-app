@@ -2,6 +2,7 @@
   import type { AbilityKey } from '~/shared/types';
 
   import type {
+    FeatCounterOption,
     FeatEditorLabelOverrides,
     FeatGrantedSpellBlock,
     FeatGrantedSpellGroupRow,
@@ -16,6 +17,7 @@
     createGrantedSpellGroupRow,
     FEAT_GRANTED_SPELL_LEVEL_OPTIONS,
     FEAT_GRANTED_SPELL_SOURCE_OPTIONS,
+    FREE_CAST_COUNTER_NONE,
     getFeatEditorLabels,
     getFeatGrantedSpellLevelValue,
     parseFeatGrantedSpellLevelValue,
@@ -42,6 +44,7 @@
     labels = {},
     title = undefined,
     canLimitBySlots = false,
+    counterOptions = [],
   } = defineProps<{
     /**
      * Подписи формы-владельца: чертой источник даров называет только форма
@@ -61,6 +64,13 @@
      * правила нет, и лишний переключатель лишь путал бы автора.
      */
     canLimitBySlots?: boolean;
+
+    /**
+     * Ресурсы этой же записи (свои, умений, вариантов): из них выбирается «без
+     * ячейки за счёт ресурса» у перечисленных. Пусто — поле не показывается,
+     * пока у группы нет выбранного ресурса.
+     */
+    counterOptions?: ReadonlyArray<FeatCounterOption>;
   }>();
 
   const model = defineModel<FeatGrantedSpellBlock>({ required: true });
@@ -153,6 +163,93 @@
     const picked = Array.isArray(keys) ? keys : [keys];
 
     group.spellcastingAbilities = picked.filter((key) => key !== undefined);
+  }
+
+  /**
+   * Показывать ли у группы выбор «без ячейки за счёт ресурса»: только у
+   * перечисленных, и только когда выбирать есть из чего или выбор уже сделан.
+   *
+   * @param group группа выдачи.
+   * @returns `true` — поле нужно.
+   */
+  function showsFreeCast(group: FeatGrantedSpellGroupRow): boolean {
+    return (
+      !isClassList(group)
+      && (counterOptions.length > 0 || Boolean(group.freeCastCounter))
+    );
+  }
+
+  /**
+   * Есть ли ресурс, на который ссылается группа, среди ресурсов записи.
+   *
+   * @param group группа выдачи.
+   * @returns `true` — ресурса нет: его удалили или переименовали.
+   */
+  function isFreeCastCounterMissing(group: FeatGrantedSpellGroupRow): boolean {
+    return (
+      Boolean(group.freeCastCounter)
+      && !counterOptions.some(
+        (option) => option.value === group.freeCastCounter,
+      )
+    );
+  }
+
+  /**
+   * Пункты выбора ресурса группы: «только ячейками» и ресурсы записи. Ресурс,
+   * которого среди них нет (ключ записан раньше), остаётся пунктом с ключом:
+   * иначе «открыл → сохранил» потерял бы его, а поле показывает ошибку.
+   *
+   * @param group группа выдачи.
+   * @returns пункты селекта.
+   */
+  function getFreeCastItems(
+    group: FeatGrantedSpellGroupRow,
+  ): Array<FeatCounterOption> {
+    return [
+      {
+        value: FREE_CAST_COUNTER_NONE,
+        label: texts.value.grantedSpellFreeCastNone,
+      },
+      ...counterOptions,
+      ...(group.freeCastCounter && isFreeCastCounterMissing(group)
+        ? [{ value: group.freeCastCounter, label: group.freeCastCounter }]
+        : []),
+    ];
+  }
+
+  /**
+   * Ошибка поля ресурса: ссылка на ресурс, которого в записи больше нет.
+   *
+   * @param group группа выдачи.
+   * @returns текст ошибки либо `undefined`.
+   */
+  function getFreeCastError(
+    group: FeatGrantedSpellGroupRow,
+  ): string | undefined {
+    return isFreeCastCounterMissing(group)
+      ? `${texts.value.grantedSpellFreeCastMissingPrefix}«${group.freeCastCounter}»${texts.value.grantedSpellFreeCastMissingSuffix}`
+      : undefined;
+  }
+
+  /**
+   * Значение селекта ресурса группы.
+   *
+   * @param group группа выдачи.
+   * @returns ключ ресурса либо «только ячейками».
+   */
+  function getFreeCastValue(group: FeatGrantedSpellGroupRow): string {
+    return group.freeCastCounter ?? FREE_CAST_COUNTER_NONE;
+  }
+
+  /**
+   * Записывает ресурс группы; «только ячейками» поле снимает.
+   *
+   * @param group группа выдачи.
+   * @param value значение селекта.
+   */
+  function setFreeCastCounter(group: FeatGrantedSpellGroupRow, value: string) {
+    group.freeCastCounter =
+      value === FREE_CAST_COUNTER_NONE ? undefined : value;
   }
 
   /** Заводит группу выдачи. */
@@ -290,6 +387,32 @@
               />
             </InfoTooltip>
           </div>
+
+          <!-- «Раз в долгий отдых без ячейки»: связь с ресурсом этой же записи,
+            сколько раз — задаёт сам ресурс -->
+          <UFormField
+            v-if="showsFreeCast(group)"
+            class="md:col-span-24"
+            :error="getFreeCastError(group)"
+          >
+            <template #label>
+              <InfoTooltip
+                :text="texts.grantedSpellFreeCastHint"
+                icon="tabler:info-circle-filled"
+              >
+                <span>{{ texts.grantedSpellFreeCast }}</span>
+              </InfoTooltip>
+            </template>
+
+            <USelect
+              :model-value="getFreeCastValue(group)"
+              :items="getFreeCastItems(group)"
+              value-key="value"
+              label-key="label"
+              class="w-full md:w-80"
+              @update:model-value="setFreeCastCounter(group, $event)"
+            />
+          </UFormField>
 
           <!-- Характеристика у группы, а не у записи: один набор заклинаний
             может считаться от одной характеристики, другой — от другой -->

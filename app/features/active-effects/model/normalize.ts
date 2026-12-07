@@ -23,6 +23,7 @@ import {
   upgradeEffectDraft,
   writeEffectSuccessOutcome,
 } from './layout';
+import { mapTriggerBranchActions } from './triggerTypes';
 import { DEFAULT_EFFECT_DAMAGE_PART_TARGET } from './types';
 
 /**
@@ -154,14 +155,14 @@ function normalizeEffectDuration(duration: EffectDuration): EffectDuration {
 function normalizeTriggerDamageParts(
   triggers: EffectTrigger[] | undefined,
 ): EffectTrigger[] | undefined {
-  return triggers?.map((trigger) => ({
-    ...trigger,
-    actions: trigger.actions.map((action) =>
+  // Варианты «на выбор» несут свои действия урона — те же правила
+  return triggers?.map((trigger) =>
+    mapTriggerBranchActions(trigger, (action) =>
       action.type === 'damage'
         ? { ...action, parts: normalizeEffectDamageParts(action.parts) ?? [] }
         : action,
     ),
-  }));
+  );
 }
 
 /**

@@ -1,4 +1,8 @@
-import type { FeatEditorRows, FeatGrantRow } from '~feats/model';
+import type {
+  FeatCounterOption,
+  FeatEditorRows,
+  FeatGrantRow,
+} from '~feats/model';
 
 import type {
   ClassFeatureCreate,
@@ -6,7 +10,11 @@ import type {
   ClassMechanicsHolderCreate,
 } from './create';
 
-import { createGrantRow, getTakenChoiceKeys } from '~feats/model';
+import {
+  buildFeatCounterOptions,
+  createGrantRow,
+  getTakenChoiceKeys,
+} from '~feats/model';
 
 import {
   ABILITY_IMPROVEMENT_FEAT_CATEGORIES,
@@ -276,4 +284,26 @@ export function getClassFeatureOptionRemoveDescription(name: string): string {
  */
 export function getClassFeatureLevelBadge(level: number): string {
   return `${level} ${CLASS_FEATURES_EDITOR.levelSuffix}`;
+}
+
+/**
+ * Ресурсы класса для «без ячейки за счёт ресурса» у выдачи заклинаний:
+ * счётчики самого класса и ресурсы его умений и их вариантов. Ссылка идёт на
+ * ресурс этой же записи, а лист собирает ресурсы записи в одно место.
+ *
+ * @param classRows строки редактора даров класса.
+ * @param features умения класса.
+ * @returns пункты выбора в порядке первого появления ключа.
+ */
+export function buildClassCounterOptions(
+  classRows: FeatEditorRows | undefined,
+  features: ReadonlyArray<ClassFeatureCreate>,
+): Array<FeatCounterOption> {
+  return buildFeatCounterOptions(
+    classRows?.counters ?? [],
+    ...features.flatMap((feature) => [
+      feature.editorRows?.counters ?? [],
+      ...feature.options.map((option) => option.editorRows?.counters ?? []),
+    ]),
+  );
 }

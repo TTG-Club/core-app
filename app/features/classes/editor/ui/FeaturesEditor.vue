@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import type { FeatCounterOption } from '~feats/model';
+
   import type { ClassFeatureCreate } from '../../model';
 
   import { createFeatEditorRows, createFeatMechanics } from '~feats/model';
@@ -39,8 +41,11 @@
    * Выбор боевого стиля и черты за повышение характеристик там же, строками
    * даров: отдельных галочек у умения больше нет.
    */
-  const { isSubclass = false } = defineProps<{
+  const { isSubclass = false, counterOptions = [] } = defineProps<{
     isSubclass?: boolean;
+
+    /** Ресурсы записи — для «без ячейки за счёт ресурса» у выдачи заклинаний. */
+    counterOptions?: ReadonlyArray<FeatCounterOption>;
   }>();
 
   const model = defineModel<Array<ClassFeatureCreate>>({ required: true });
@@ -438,12 +443,14 @@
               v-model="feature.options"
               v-model:choice="feature.optionsChoice"
               :is-subclass="isSubclass"
+              :counter-options="counterOptions"
             />
 
             <FeatureMechanics
               v-model="model[index]!"
               :titles="CLASS_FEATURE_MECHANICS_TITLES"
               :labels="CLASS_FEATURE_MECHANICS_LABELS"
+              :counter-options="counterOptions"
             />
 
             <FeatureAbilityBonus

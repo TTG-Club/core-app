@@ -102,7 +102,7 @@ import {
 } from './triggerTypes';
 
 /** Версия системы dnd5e-2024, с которой снят порт справочников и подписей. */
-export const EFFECT_SYSTEM_VERSION = '0.12.20';
+export const EFFECT_SYSTEM_VERSION = '0.12.22';
 
 /** Язык сортировки пунктов меню «Готовые»: навыки ищут по русскому названию. */
 export const EFFECT_MENU_SORT_LOCALE = 'ru';
@@ -3279,6 +3279,8 @@ export const EFFECT_TRIGGER_PHRASE_PARTS = {
   maxHpPrefix: 'максимум хитов −',
   saveModeAdvantage: ' с преимуществом',
   saveModeDisadvantage: ' с помехой',
+  variantsPrefix: 'на выбор: ',
+  variantLabelJoiner: ' — ',
 } as const;
 
 /** Кого задевает «всем в радиусе» — в фразе. */
@@ -4828,6 +4830,33 @@ export const EFFECT_TRIGGERS_STEP_LABELS = {
   chargesEndsWhenEmpty: 'Последний заряд снимает эффект',
 } as const;
 
+/** Подписи раздела «Варианты на выбор» строки срабатывания. */
+export const EFFECT_TRIGGER_VARIANT_LABELS = {
+  title: 'Варианты на выбор',
+  icon: 'tabler:arrows-split-2',
+  hint:
+    'Владельцу уйдёт один вопрос «Какой вариант применить?» с пунктом «Не '
+    + 'применять». Спасбросок, действия, цена и своё условие — у каждого '
+    + 'варианта; событие, получатель, общее условие и предел — общие.',
+  empty:
+    'Вариантов нет: срабатывание выполняет свои действия. Добавьте варианты, '
+    + 'если владелец выбирает ОДИН из эффектов.',
+  add: 'Добавить вариант',
+  label: 'Подпись',
+  edit: 'Настроить',
+  editing: 'Настраивается',
+  moveUp: 'Выше',
+  moveDown: 'Ниже',
+  remove: 'Убрать вариант',
+  condition: 'Условие варианта',
+  conditionEmpty: 'вариант предлагается всегда',
+  ownFieldsHint:
+    'Спасбросок, действия и цена ниже — выбранного варианта: у срабатывания с '
+    + 'вариантами своих нет.',
+  titleJoiner: ' — ',
+  payHint: 'Цена варианта',
+} as const;
+
 /** Подписи строки срабатывания. */
 export const EFFECT_TRIGGER_ROW_LABELS = {
   event: 'Когда',
@@ -4953,6 +4982,11 @@ export const EFFECT_TRIGGER_ROW_LABELS = {
   recurringSaveTiming: 'Когда',
   tagStack: 'Счётчик',
   tagStackHint: 'Повторная отметка прибавляет ступень, а не заменяет прежнюю',
+  tagFlags: 'Правила, пока отметка лежит',
+  tagFlagsHint:
+    'Особые правила на носителе отметки: «цель не может совершать '
+    + 'провоцированные атаки до начала своего следующего хода». Снимаются '
+    + 'вместе с отметкой.',
   maxHpAmount: 'На сколько',
   maxHpAmountPlaceholder: DEFAULT_MAX_HP_REDUCTION,
   maxHpAmountHint: '@damage — урон события; можно число или кости',
