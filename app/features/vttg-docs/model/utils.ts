@@ -18,6 +18,7 @@ import {
   VTTG_DOCS_TOC_TOP_DEPTH,
   VTTG_DOCS_UPDATED_PREFIX,
   VTTG_DOCS_VERSION_PREFIX,
+  VTTG_EULA_DATA_KEY,
 } from './constants';
 
 /** Что сделать по клику на ссылку внутри статьи. */
@@ -71,6 +72,15 @@ export function toVttgDocsRouteParam(
  */
 export function getVttgDocsIndexDataKey(channel: VttgDocsChannel): string {
   return [VTTG_DOCS_INDEX_DATA_KEY, channel].join(VTTG_DOCS_DATA_KEY_SEPARATOR);
+}
+
+/**
+ * Ключ данных лицензионного соглашения: свой у каждого канала.
+ *
+ * @param channel канал документации
+ */
+export function getVttgEulaDataKey(channel: VttgDocsChannel): string {
+  return [VTTG_EULA_DATA_KEY, channel].join(VTTG_DOCS_DATA_KEY_SEPARATOR);
 }
 
 /**

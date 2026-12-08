@@ -3,6 +3,7 @@ import type {
   VttgDocsAccess,
   VttgDocsIndexResponse,
   VttgDocsPage,
+  VttgEulaResponse,
 } from '#shared/types';
 
 import { StatusCodes } from 'http-status-codes';
@@ -11,10 +12,15 @@ import {
   VTTG_DOCS_ACCESS_API_PATH,
   VTTG_DOCS_API_PATH,
   VTTG_DOCS_PAGES_API_PATH,
+  VTTG_EULA_API_PATH,
 } from '#shared/consts';
 import { vttgDocsAccessSchema } from '#shared/utils';
 
-import { vttgDocsIndexResponseSchema, vttgDocsPageSchema } from './schemas';
+import {
+  vttgDocsIndexResponseSchema,
+  vttgDocsPageSchema,
+  vttgEulaResponseSchema,
+} from './schemas';
 
 type Fetcher = ReturnType<typeof useRequestFetch>;
 
@@ -68,6 +74,21 @@ export async function fetchVttgDocsPage(
       `${VTTG_DOCS_PAGES_API_PATH}/${encodeURIComponent(groupSlug)}/${encodeURIComponent(pageSlug)}`,
       { query: { channel } },
     ),
+  );
+}
+
+/**
+ * Читает лицензионное соглашение VTTG из канала.
+ *
+ * @param requestFetch `$fetch` с куками запроса — на сервере нужен для прав
+ * @param channel канал документации
+ */
+export async function fetchVttgEula(
+  requestFetch: Fetcher,
+  channel: VttgDocsChannel,
+): Promise<VttgEulaResponse> {
+  return vttgEulaResponseSchema.parse(
+    await requestFetch<unknown>(VTTG_EULA_API_PATH, { query: { channel } }),
   );
 }
 

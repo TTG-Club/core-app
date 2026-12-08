@@ -750,6 +750,13 @@ export interface EffectTriggerApplyTagAction {
    * `self.tagCount["ключ"] >= N` читает число ступеней.
    */
   stack?: true;
+  /**
+   * Флаги, пока отметка лежит: «цель не может совершать провоцированные атаки
+   * до начала своего следующего хода» — `actions.noOpportunityAttack` без
+   * всякого состояния. Срок отметки по умолчанию — как раз до начала
+   * следующего хода носителя отметки.
+   */
+  flags?: string[];
   on?: EffectTriggerActionGate;
 }
 
@@ -1207,6 +1214,201 @@ export interface EffectTrigger extends EffectActionCostSettings {
    * Потраченное подставляется в формулы действий токенами `@paid.*`.
    */
   pay?: EffectPay;
+  /**
+   * Варианты на выбор: «при попадании наложи ОДИН из эффектов». Владельцу
+   * уходит один вопрос «какой вариант?» с пунктом отказа; у выбранного
+   * варианта свои спасбросок, действия и цена. У срабатывания с вариантами
+   * своих `save`, `actions` и `pay` нет — их несут варианты, а событие,
+   * получатель, условие, лимит и «у кого спрашивать» общие на все варианты
+   * (лимит «раз в ход» считается на срабатывание, а не на вариант).
+   */
+  variants?: EffectTriggerVariant[];
+}
+
+/**
+ * Вариант срабатывания «на выбор»: подпись в вопросе владельцу и то, что
+ * случится, если выбрать его. Поля те же, что у самого срабатывания, и после
+ * выбора вариант исполняется как обычное срабатывание
+ * ({@link resolveTriggerVariant}).
+ */
+export interface EffectTriggerVariant {
+  /** Стабильный id: по нему приходит ответ владельца. */
+  id: string;
+  /** Подпись в вопросе и в чате: «Сбить с ног». */
+  label: string;
+  /**
+   * Своё условие доступности строкой словаря срабатываний: не выполнено —
+   * варианта нет в вопросе. Общее условие срабатывания проверяется раньше.
+   */
+  condition?: string;
+  /** Свой спасбросок; нет — действия без спасброска. */
+  save?: EffectTriggerSave;
+  /** Что сделать, если выбран этот вариант. */
+  actions: EffectTriggerAction[];
+  /** Своя цена ресурсом; не хватает ресурса — варианта нет в вопросе. */
+  pay?: EffectPay;
+}
+
+/** Своё тело срабатывания: то, что у срабатывания с вариантами несут варианты. */
+export type EffectTriggerBranchFields = Pick<
+  EffectTriggerVariant,
+  'save' | 'actions' | 'pay'
+>;
+
+/** Больше вариантов в одном срабатывании не бывает: вопрос несёт ещё отказ. */
+export const MAX_TRIGGER_VARIANTS = 10;
+
+/** Подпись нового варианта, пока автор не назвал свой. */
+export const DEFAULT_TRIGGER_VARIANT_LABEL = 'Вариант';
+
+/** Самая длинная подпись варианта срабатывания. */
+export const MAX_TRIGGER_VARIANT_LABEL_LENGTH = 100;
+
+/**
+ * События, на которых варианты не работают: «При действии» выполняет клиент
+ * по нажатию кнопки — там вопрос не задаётся, а выбор одного из эффектов-
+ * кнопок уже даёт группа вариантов эффекта; «носитель накладывает
+ * заклинание» вопросов не задаёт вовсе (сервер о касте не узнаёт).
+ */
+export const VARIANT_UNSUPPORTED_TRIGGER_EVENTS: readonly EffectTriggerEvent[] =
+  ['activate', 'spellCast'];
+
+/**
+ * Есть ли у срабатывания варианты на выбор.
+ *
+ * @param trigger срабатывание.
+ * @param trigger.variants варианты.
+ * @returns `true`, если владельца спросят, какой вариант выполнить.
+ */
+export function triggerHasVariants(trigger: {
+  variants?: readonly EffectTriggerVariant[];
+}): boolean {
+  return (trigger.variants?.length ?? 0) > 0;
+}
+
+/**
+ * Срабатывание выбранного варианта: общие поля срабатывания, спасбросок,
+ * действия и цена варианта. Условие варианта сюда не входит: оно решает
+ * только, попадёт ли вариант в вопрос.
+ *
+ * @param trigger срабатывание с вариантами.
+ * @param variant выбранный вариант.
+ * @returns срабатывание без вариантов.
+ */
+export function resolveTriggerVariant(
+  trigger: EffectTrigger,
+  variant: EffectTriggerVariant,
+): EffectTrigger {
+  const { variants: _variants, save: _save, pay: _pay, ...common } = trigger;
+
+  return {
+    ...common,
+    actions: variant.actions,
+    ...(variant.save ? { save: variant.save } : {}),
+    ...(variant.pay ? { pay: variant.pay } : {}),
+  };
+}
+
+/** Почему срабатывание с вариантами записать нельзя — текстом для формы. */
+export const TRIGGER_VARIANT_ERRORS = {
+  noActions: 'Срабатыванию нужно хотя бы одно действие',
+  commonActions:
+    'У срабатывания с вариантами действия, спасбросок и цена задаются в каждом варианте',
+  event:
+    'Варианты на выбор не работают на этом событии: у «При действии» выбор даёт группа эффектов-кнопок, «накладывает заклинание» вопросов не задаёт',
+  duplicateId: 'Id вариантов срабатывания повторяются',
+  tooMany: `Вариантов не больше ${MAX_TRIGGER_VARIANTS}`,
+} as const;
+
+/**
+ * Что мешает записать срабатывание: нет действий, у срабатывания с вариантами
+ * — свои действия, спасбросок или цена рядом с вариантами, событие без
+ * вопроса владельцу, повтор id. Одно правило у схемы записи и у формы.
+ *
+ * @param trigger срабатывание.
+ * @param trigger.event событие.
+ * @param trigger.actions свои действия.
+ * @param trigger.save свой спасбросок.
+ * @param trigger.pay своя цена.
+ * @param trigger.variants варианты.
+ * @returns текст помехи либо `null`, если записать можно.
+ */
+export function explainTriggerVariantsIssue(trigger: {
+  event: EffectTriggerEvent;
+  actions: readonly unknown[];
+  save?: unknown;
+  pay?: unknown;
+  variants?: readonly { id: string }[];
+}): string | null {
+  const variants = trigger.variants ?? [];
+
+  if (variants.length === 0) {
+    return trigger.actions.length > 0 ? null : TRIGGER_VARIANT_ERRORS.noActions;
+  }
+
+  if (
+    trigger.actions.length > 0
+    || trigger.save !== undefined
+    || trigger.pay !== undefined
+  ) {
+    return TRIGGER_VARIANT_ERRORS.commonActions;
+  }
+
+  if (VARIANT_UNSUPPORTED_TRIGGER_EVENTS.includes(trigger.event)) {
+    return TRIGGER_VARIANT_ERRORS.event;
+  }
+
+  if (variants.length > MAX_TRIGGER_VARIANTS) {
+    return TRIGGER_VARIANT_ERRORS.tooMany;
+  }
+
+  return new Set(variants.map((variant) => variant.id)).size < variants.length
+    ? TRIGGER_VARIANT_ERRORS.duplicateId
+    : null;
+}
+
+/**
+ * Ветки срабатывания для проверок и сводок: само срабатывание, а у
+ * срабатывания с вариантами — каждый вариант как срабатывание. Так проверка
+ * «какие действия», «какие Сл», «какие отметки» видит действия всех вариантов.
+ *
+ * @param trigger срабатывание.
+ * @returns ветки.
+ */
+export function listTriggerBranches(trigger: EffectTrigger): EffectTrigger[] {
+  const { variants } = trigger;
+
+  if (!variants || variants.length === 0) {
+    return [trigger];
+  }
+
+  return variants.map((variant) => resolveTriggerVariant(trigger, variant));
+}
+
+/**
+ * Срабатывание, у которого одно и то же преобразование действия применено и
+ * к своим действиям, и к действиям каждого варианта.
+ *
+ * @param trigger срабатывание.
+ * @param mapAction преобразование действия.
+ * @returns срабатывание с преобразованными действиями.
+ */
+export function mapTriggerBranchActions(
+  trigger: EffectTrigger,
+  mapAction: (action: EffectTriggerAction) => EffectTriggerAction,
+): EffectTrigger {
+  return {
+    ...trigger,
+    actions: trigger.actions.map(mapAction),
+    ...(trigger.variants
+      ? {
+          variants: trigger.variants.map((variant) => ({
+            ...variant,
+            actions: variant.actions.map(mapAction),
+          })),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -1218,8 +1420,15 @@ export type NestedEffectTriggerAction =
   | Exclude<EffectTriggerAction, EffectTriggerApplyConditionAction>
   | Omit<EffectTriggerApplyConditionAction, 'triggers'>;
 
-/** Срабатывание, которое несёт на себе наложенное состояние. */
-export interface NestedEffectTrigger extends Omit<EffectTrigger, 'actions'> {
+/**
+ * Срабатывание, которое несёт на себе наложенное состояние. Вариантов на выбор
+ * у него нет: вложенность — на одну ступень, а действия варианта несли бы свои
+ * наложения состояний со своими срабатываниями.
+ */
+export interface NestedEffectTrigger extends Omit<
+  EffectTrigger,
+  'actions' | 'variants'
+> {
   actions: NestedEffectTriggerAction[];
 }
 
@@ -1250,11 +1459,13 @@ export type LegacyTriggerKind = Exclude<
  * @returns `true`, если перед срабатыванием спрашивают.
  */
 export function triggerAsksPermission(
-  trigger: Pick<EffectTrigger, 'ask' | 'cost' | 'pay'>,
+  trigger: Pick<EffectTrigger, 'ask' | 'cost' | 'pay' | 'variants'>,
 ): boolean {
+  // Варианты на выбор: вопрос «какой вариант?» служит и согласием
   return (
     trigger.ask === true
     || trigger.cost === 'reaction'
     || trigger.pay !== undefined
+    || triggerHasVariants(trigger)
   );
 }

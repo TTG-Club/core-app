@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import type { FeatCounterOption } from '~feats/model';
+
   import type {
     ClassFeatureOptionCreate,
     ClassFeatureOptionsChoiceCreate,
@@ -36,8 +38,11 @@
    * странице класса, выбираемый ещё и спрашивается листом персонажа: настройка
    * выбора лежит рядом со списком, потому что без вариантов выбирать нечего.
    */
-  const { isSubclass = false } = defineProps<{
+  const { isSubclass = false, counterOptions = [] } = defineProps<{
     isSubclass?: boolean;
+
+    /** Ресурсы записи — для «без ячейки за счёт ресурса» у выдачи заклинаний. */
+    counterOptions?: ReadonlyArray<FeatCounterOption>;
   }>();
 
   const model = defineModel<Array<ClassFeatureOptionCreate>>({
@@ -592,6 +597,7 @@
             v-model="model[index]!"
             :titles="CLASS_OPTION_MECHANICS_TITLES"
             :labels="CLASS_OPTION_MECHANICS_LABELS"
+            :counter-options="counterOptions"
           />
         </UForm>
       </div>

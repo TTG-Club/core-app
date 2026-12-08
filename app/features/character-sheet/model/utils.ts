@@ -371,6 +371,7 @@ import {
   FILTER_CHIP_IDLE_CLASS,
   FILTER_CHIP_SELECTED_CLASS,
   GENERAL_FEAT_CATEGORY,
+  GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX,
   HEAVY_WEAPON_ABILITY_MINIMUM,
   HEAVY_WEAPON_RIDER_EFFECT_IDS,
   HIT_DICE_ROLL_COUNT,
@@ -477,6 +478,7 @@ import {
   SHEET_DOWNLOAD_PDF_HINT,
   SHEET_DOWNLOAD_PDF_LABEL,
   SHEET_EDIT_ACCESS_LABELS,
+  SHEET_EXPORT_AVATAR_MAX_WEIGHT,
   SHEET_FEAT_CHOICE_LABELS,
   SHEET_MAGIC_ITEM_BASE_LABELS,
   SHEET_PDF_MIME_TYPE,
@@ -11503,11 +11505,15 @@ export function buildFeatFeature(
   // Заклинание, у которого характеристика уже своя, её и оставляет: её назвала
   // группа выдачи, а группа старше записи — ради того она и заводится, чтобы
   // один набор заклинаний считался не так, как другой.
+  //
+  // Характеристику на выбор у группы выдачи игрок назвал своим ответом: она
+  // ложится до характеристики черты, потому что группа старше записи.
   const featureSpells = uniqBy(
-    [...(summary.spells ?? []), ...spells].map((spell) =>
-      spellcastingAbility && !spell.spellcastingAbility
-        ? { ...spell, spellcastingAbility }
-        : spell,
+    [...withGrantedSpellAbilities(summary, choiceAnswers), ...spells].map(
+      (spell) =>
+        spellcastingAbility && !spell.spellcastingAbility
+          ? { ...spell, spellcastingAbility }
+          : spell,
     ),
     (spell) => spell.url,
   );
@@ -16126,6 +16132,68 @@ function isSpellChoiceReady(
 }
 
 /**
+ * Вопрос «какая характеристика» у группы выдачи, а не у черты целиком.
+ *
+ * @param id id выбора.
+ * @returns `true` — вопрос группы выдачи.
+ */
+function isGrantedSpellAbilityChoiceId(id: string): boolean {
+  return (id.split(':').at(-1) ?? '').startsWith(
+    GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX,
+  );
+}
+
+/**
+ * Характеристика по подписи — так ответ хранит пикер.
+ *
+ * @param label подпись характеристики.
+ * @returns ключ характеристики; undefined — подпись не узнана.
+ */
+function findAbilityByLabel(label: string | undefined): AbilityKey | undefined {
+  return label
+    ? ABILITY_ORDER.find((key) => ABILITY_LABELS[key] === label)
+    : undefined;
+}
+
+/**
+ * Заклинания черты с характеристикой, которую игрок назвал у их группы выдачи
+ * («Интеллект, Мудрость или Харизма — на ваш выбор»).
+ *
+ * @param summary деталь черты.
+ * @param answers ответы игрока по ключу выбора.
+ * @returns заклинания черты; без вопросов у групп — как есть.
+ */
+function withGrantedSpellAbilities(
+  summary: FeatSummary,
+  answers: Record<string, string[]>,
+): CharacterSpell[] {
+  const spells = summary.spells ?? [];
+  const byUrl = new Map<string, AbilityKey>();
+
+  for (const link of summary.grantedSpellAbilityChoices ?? []) {
+    const ability = findAbilityByLabel(answers[link.key]?.[0]);
+
+    if (ability) {
+      for (const url of link.urls) {
+        byUrl.set(url, ability);
+      }
+    }
+  }
+
+  if (!byUrl.size) {
+    return spells;
+  }
+
+  return spells.map((spell) => {
+    const ability = byUrl.get(spell.url);
+
+    return ability && !spell.spellcastingAbility
+      ? { ...spell, spellcastingAbility: ability }
+      : spell;
+  });
+}
+
+/**
  * Заклинательная характеристика черты: названная игроком либо заданная самой
  * чертой. От неё считаются атака и Сл спасброска её заклинаний.
  *
@@ -16141,17 +16209,17 @@ export function getFeatSpellcastingAbility(
   summary: FeatSummary,
   answers: Record<string, string[]>,
 ): AbilityKey | null {
+  // Вопрос группы выдачи сюда не идёт: его ответ ложится только на заклинания
+  // своей группы, а не на все заклинания черты
   const choice = summary.choices.find(
-    (candidate) => candidate.kind === 'spellcasting-ability',
+    (candidate) =>
+      candidate.kind === 'spellcasting-ability'
+      && !isGrantedSpellAbilityChoiceId(candidate.id),
   );
 
   const named = choice ? answers[choice.id]?.[0] : undefined;
 
-  const chosen = named
-    ? ABILITY_ORDER.find((key) => ABILITY_LABELS[key] === named)
-    : undefined;
-
-  return chosen ?? summary.spellcastingAbility;
+  return findAbilityByLabel(named) ?? summary.spellcastingAbility;
 }
 
 /**
@@ -18033,17 +18101,88 @@ function getCharacterFileName(name: string): string {
 }
 
 /**
- * Скачивание листа в виде JSON-файла: сериализует персонажа (та же форма, что
- * уходит в автосохранение).
+ * Читает файл в `data:`-ссылку.
  *
- * Ссылка на изображение в файл не попадает: она ведёт в наше хранилище и
- * действительна только для своего владельца — в чужом аккаунте или стороннем
- * сервисе картинка всё равно не откроется. Пустое поле честнее битой ссылки.
+ * @param blob файл изображения.
+ * @returns ссылка вида `data:image/webp;base64,…`.
+ */
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('FileReader вернул не строку'));
+      }
+    };
+
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Изображение листа для файла экспорта — сама картинка, встроенная
+ * `data:`-ссылкой.
+ *
+ * В листе лежит относительная ссылка на наше хранилище (`/s3/…`): вне сайта она
+ * никуда не ведёт, поэтому в файл кладётся не ссылка, а содержимое. Так файл
+ * самодостаточен: импорт в VTTG переносит портрет в файлы мира и на токен,
+ * даже если картинку на сайте уже заменили. Собственный импорт сайта такую
+ * ссылку не копирует (копирует только объекты хранилища) — лист из файла, как
+ * и раньше, создаётся без изображения.
+ *
+ * Не скачалось, не картинка или слишком тяжёлое — null: пустое поле честнее
+ * битой ссылки, а экспорт листа из-за картинки не срывается.
+ *
+ * @param avatarUrl ссылка на изображение из листа.
+ * @returns `data:`-ссылка или null.
+ */
+async function getExportAvatar(
+  avatarUrl: string | null,
+): Promise<string | null> {
+  if (!avatarUrl) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(avatarUrl);
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const blob = await response.blob();
+
+    if (
+      !blob.type.startsWith('image/')
+      || blob.size > SHEET_EXPORT_AVATAR_MAX_WEIGHT
+    ) {
+      return null;
+    }
+
+    return await readBlobAsDataUrl(blob);
+  } catch (error) {
+    consola.error(error);
+
+    return null;
+  }
+}
+
+/**
+ * Скачивание листа в виде JSON-файла: сериализует персонажа (та же форма, что
+ * уходит в автосохранение). Изображение встраивается в `avatarUrl`
+ * `data:`-ссылкой (см. {@link getExportAvatar}).
  *
  * @param character персонаж скачиваемого листа.
  */
-export function downloadCharacterJson(character: Character): void {
-  const json = JSON.stringify({ ...character, avatarUrl: null }, null, 2);
+export async function downloadCharacterJson(
+  character: Character,
+): Promise<void> {
+  const avatarUrl = await getExportAvatar(character.avatarUrl);
+  const json = JSON.stringify({ ...character, avatarUrl }, null, 2);
 
   downloadBlob(
     new Blob([json], { type: 'application/json' }),

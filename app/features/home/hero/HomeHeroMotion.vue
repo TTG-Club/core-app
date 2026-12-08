@@ -352,8 +352,10 @@
 
     opacity: 0;
 
-    fill: $paper;
-    stroke: color-mix(in oklab, $paper, $ink 25%);
+    /* Цвет и густота дыма — по умолчанию из палитры карты; зимой шапка
+       подменяет их (класс `.winter` в HomeHero): дым белее и заметнее */
+    fill: var(--hero-map-smoke, $paper);
+    stroke: color-mix(in oklab, var(--hero-map-smoke, $paper), $ink 25%);
     stroke-width: 0.8;
 
     animation: smoke-drift 8s linear infinite;
@@ -382,19 +384,19 @@
     12% {
       translate: 4px -8px;
       scale: 0.65;
-      opacity: 0.55;
+      opacity: calc(0.55 * var(--hero-map-smoke-density, 1));
     }
 
     40% {
       translate: 21px -22px;
       scale: 1.15;
-      opacity: 0.42;
+      opacity: calc(0.42 * var(--hero-map-smoke-density, 1));
     }
 
     70% {
       translate: 49px -32px;
       scale: 1.8;
-      opacity: 0.22;
+      opacity: calc(0.22 * var(--hero-map-smoke-density, 1));
     }
 
     100% {

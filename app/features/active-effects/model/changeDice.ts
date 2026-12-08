@@ -1,7 +1,8 @@
 /**
  * Кость в значении строки модификатора: где её бросают, а где она не значит
  * ничего. Зеркало `isRollTimeDiceKey` и `isDiceFormulaValue` из
- * `effectPipeline.ts` VTTG и проверки значения из `EffectChangeRows.vue`.
+ * `effectPipeline.ts` VTTG и единой проверки значения строки по ключу
+ * `findEffectChangeValueError` (`effectChangeValue.ts`).
  */
 
 import type { EffectChange } from './types';
@@ -20,6 +21,7 @@ import {
   SNEAK_ATTACK_SAVE_DOUBLE_KEY,
   splitConditionGroups,
 } from './constants';
+import { findFormulaVariablePlaceError, validateFormula } from './formula';
 import { validateChangeOptionValue } from './weaponOverrides';
 
 /** Ключ «все проверки характеристик (и навыков)». */
@@ -138,10 +140,17 @@ export function describeEffectChangeValueNote(
 }
 
 /**
- * Ошибка значения строки модификатора. Кость числом не считается: её катает
- * бросок — если он у ключа вообще есть. Кость в «Классе доспеха» VTTG молча
- * пропустил бы. Замена свойства оружия и тип урона заклинаний проверяются
- * своим списком или костью.
+ * Ошибка значения строки модификатора — зеркало `findEffectChangeValueError`
+ * VTTG: значение читается по ключу строки. Замена свойства оружия, тип урона
+ * заклинаний, характеристика «Смертельного удара» и тип существа — кость или
+ * слово из списка, и пустое значение у них — «не выбрано» тем же текстом, что
+ * неверное. Кость числом не считается: её катает бросок — если он у ключа
+ * вообще есть; кость в «Классе доспеха» VTTG молча пропустил бы. Остальное —
+ * формула тем же разбором, что у VTTG.
+ *
+ * Сверх VTTG проверяются переменные не на своём месте (`@unarmedDc`,
+ * `@skill.<навык>`): синтаксис у них верный, но движок такую строку не
+ * считает.
  * Строку без ключа не проверяем: о ней говорит поле ключа.
  *
  * @param change строка модификатора.
@@ -150,26 +159,46 @@ export function describeEffectChangeValueNote(
 export function describeEffectChangeValueError(
   change: Pick<EffectChange, 'key' | 'mode' | 'value'>,
 ): string | undefined {
-  if (!change.value.trim()) {
-    return ACTIVE_EFFECT_LABELS.changeValueRequired;
-  }
-
-  // Замена свойства оружия и тип урона заклинаний — не формула: кость или
-  // слово из списка
+  // Замена свойства оружия, тип урона заклинаний, характеристика спасброска,
+  // тип существа — не формула: кость или слово из списка. Раньше проверки на
+  // пустое: у поля-списка пустое значение — «не выбрано», как в VTTG
   if (isOptionValueKey(change.key)) {
     return validateChangeOptionValue(change.key, change.value);
   }
 
-  if (!change.key.trim() || !isDiceFormulaValue(change.value)) {
+  if (!change.value.trim()) {
+    return ACTIVE_EFFECT_LABELS.changeValueRequired;
+  }
+
+  if (!change.key.trim()) {
     return undefined;
   }
 
+  if (isDiceFormulaValue(change.value)) {
+    return describeDiceValueError(change);
+  }
+
+  return (
+    validateFormula(change.value).error
+    ?? findFormulaVariablePlaceError(change.value, 'change')
+  );
+}
+
+/**
+ * Ошибка значения с костью: бросают ли её у этого ключа и в этом режиме.
+ *
+ * @param change строка модификатора с костью в значении.
+ * @returns текст ошибки либо `undefined`.
+ */
+function describeDiceValueError(
+  change: Pick<EffectChange, 'key' | 'mode' | 'value'>,
+): string | undefined {
   if (!isRollTimeDiceKey(change.key)) {
     return ACTIVE_EFFECT_LABELS.changeDiceNotRolledError;
   }
 
   return change.mode === 'add'
-    ? undefined
+    ? findFormulaVariablePlaceError(change.value, 'change')
     : ACTIVE_EFFECT_LABELS.changeDiceModeError;
 }
 

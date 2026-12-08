@@ -728,6 +728,8 @@ export const FEAT_EDITOR_LABELS = {
   choiceScalingEmpty:
     'Ступеней нет — количество не растёт и берётся из поля «Сколько».',
   addChoiceScaling: 'Добавить ступень',
+  removeChoiceScaling: 'Убрать ступень',
+  choiceScalingInUse: 'Задано ступенями роста',
   choiceScalingLevel: 'С уровня',
   choiceScalingCount: 'Всего',
   choiceShowInTable: 'Указать в таблице',
@@ -827,8 +829,9 @@ export const FEAT_EDITOR_LABELS = {
   grantedSpellGroupAbility: 'Характеристика',
   grantedSpellGroupAbilityHint:
     'От какой характеристики считаются Сл и атака ЭТИХ заклинаний. Пусто — от '
-    + 'класса, чья это магия. У группы, а не у записи целиком: один набор '
-    + 'заклинаний может считаться от одной характеристики, другой — от другой.',
+    + 'класса, чья это магия; одна — от неё; несколько — игрок выберет одну из '
+    + 'них при взятии. У группы, а не у записи целиком: один набор заклинаний '
+    + 'может считаться от одной характеристики, другой — от другой.',
   grantedSpellGroupAbilityPlaceholder: 'От класса',
 
   spellListTitle: 'Заклинания списка',
@@ -873,6 +876,18 @@ export const FEAT_EDITOR_LABELS = {
     + 'круга, пока у него нет ячеек 3 круга. Складывается с уровнем «с N '
     + 'уровня»: нужны оба условия.',
   grantedSpellGroupLimitedBySlotsSuffix: ', по ячейкам',
+  // Подписи поля — дословно из системы dnd5e-2024 (`SPELL_FREE_CAST_LABELS`)
+  grantedSpellFreeCast: 'Без ячейки за счёт ресурса',
+  grantedSpellFreeCastHint:
+    'Заклинания группы можно сотворить без ячейки базовым кругом, потратив '
+    + 'единицу выбранного ресурса этой записи. Сколько раз и когда '
+    + 'возвращается — задаёт сам ресурс.',
+  grantedSpellFreeCastNone: 'Только ячейками',
+  /** Ресурса со ссылкой группы среди ресурсов записи нет: удалили или переименовали. */
+  grantedSpellFreeCastMissingPrefix: 'Ресурса с ключом ',
+  grantedSpellFreeCastMissingSuffix:
+    ' в этой записи нет: его удалили или переименовали. Выберите ресурс заново '
+    + 'или «Только ячейками».',
 
   spellChoicesTitle: 'Выбор заклинаний',
   spellChoicesHint: 'Заклинания, которые игрок выбирает сам при взятии черты.',

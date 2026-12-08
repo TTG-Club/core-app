@@ -183,14 +183,20 @@
     }
   }
 
-  // Флаги сверх самого состояния: пустой список в данных не пишется
-  const conditionFlags = computed({
+  // Флаги сверх самого наложения — пока лежит состояние или отметка («без
+  // провоцированных атак до начала своего хода»): пустой список не пишется
+  const statusFlags = computed({
     get: () =>
-      action.value.type === 'applyCondition' ? (action.value.flags ?? []) : [],
+      action.value.type === 'applyCondition' || action.value.type === 'applyTag'
+        ? (action.value.flags ?? [])
+        : [],
     set: (nextFlags: string[]) => {
       const currentAction = action.value;
 
-      if (currentAction.type === 'applyCondition') {
+      if (
+        currentAction.type === 'applyCondition'
+        || currentAction.type === 'applyTag'
+      ) {
         action.value = {
           ...currentAction,
           flags: nextFlags.length > 0 ? nextFlags : undefined,
@@ -711,7 +717,7 @@
       />
 
       <EffectFlags
-        v-model="conditionFlags"
+        v-model="statusFlags"
         :title="EFFECT_TRIGGER_ROW_LABELS.conditionFlags"
         :hint="EFFECT_TRIGGER_ROW_LABELS.conditionFlagsHint"
       />
@@ -916,6 +922,13 @@
         class="self-end"
         :label="EFFECT_TRIGGER_ROW_LABELS.tagStack"
         :description="EFFECT_TRIGGER_ROW_LABELS.tagStackHint"
+      />
+
+      <EffectFlags
+        v-model="statusFlags"
+        class="w-full"
+        :title="EFFECT_TRIGGER_ROW_LABELS.tagFlags"
+        :hint="EFFECT_TRIGGER_ROW_LABELS.tagFlagsHint"
       />
     </div>
 

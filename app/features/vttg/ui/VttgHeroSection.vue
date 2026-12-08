@@ -1,74 +1,71 @@
 <script setup lang="ts">
-  import { USER_TOKEN_COOKIE } from '#shared/consts';
-  import { AuthModal } from '~user/auth-modal';
-
   import {
-    CAROUSEL_CARDS,
-    VTTG_CAROUSEL_HEADING,
-    VTTG_HERO_BACKGROUND,
+    VTTG_DOWNLOAD_SECTION_ID,
+    VTTG_FAQ_EXTERNAL_LINK_REL,
+    VTTG_FAQ_EXTERNAL_LINK_TARGET,
+    VTTG_HERO_ART,
     VTTG_HERO_CONTENT,
     VTTG_HERO_DEMO_LINK,
     VTTG_HERO_DOWNLOAD_BUTTON,
-    VTTG_HERO_VIDEO,
+    VTTG_HERO_FACTS,
+    VTTG_TELEGRAM_BANNER,
   } from '../model';
-  import VttgDownloadModal from './VttgDownloadModal.vue';
-  import VttgSectionHeading from './VttgSectionHeading.vue';
-  import VttgVideoPlayer from './VttgVideoPlayer.vue';
 
-  const overlay = useOverlay();
+  const { scrollToAnchor } = useAnchorScroll();
 
-  const downloadModal = overlay.create(VttgDownloadModal);
+  const artStyle = { backgroundImage: `url(${VTTG_HERO_ART})` };
 
-  const isAuthOpen = ref(false);
-
-  // Вход меняет куку токена, а её значение кэшируется с момента гидрации: без
-  // сброса окно «Скачать» и после входа звало бы войти снова. Цикла нет —
-  // вотчер трогает только кэш куки, на своё условие он не влияет.
-  watch(isAuthOpen, () => {
-    refreshCookie(USER_TOKEN_COOKIE);
-  });
-
-  /**
-   * Скачивание пока закрыто, поэтому кнопка показывает условия раннего доступа.
-   * Гостю окно возвращает просьбу о входе — открываем окно авторизации вместо
-   * него, чтобы модалки не наслаивались друг на друга.
-   */
-  async function handleDownloadClick() {
-    const needsSignIn = await downloadModal.open().result;
-
-    if (needsSignIn) {
-      isAuthOpen.value = true;
-    }
+  /** Плавно прокручивает страницу к блоку загрузок. */
+  function handleDownloadClick() {
+    scrollToAnchor(VTTG_DOWNLOAD_SECTION_ID);
   }
 </script>
 
 <template>
-  <div class="vttg-hero relative isolate overflow-hidden">
+  <section class="vttg-hero relative isolate overflow-hidden">
     <!-- Cinematic backdrop -->
     <div
       class="vttg-hero__backdrop"
       aria-hidden="true"
     >
       <!-- Фон задан через CSS, а не тегом img: картинки из разметки Google
-           считает содержимым страницы и показывал фон в выдаче. -->
+           считает содержимым страницы и показывает в выдаче. -->
       <div
         class="vttg-hero__image"
-        :style="{ backgroundImage: `url(${VTTG_HERO_BACKGROUND})` }"
+        :style="artStyle"
       />
 
-      <div class="vttg-hero__glow" />
-
-      <div class="vttg-hero__vignette" />
-
-      <div class="vttg-hero__fade" />
+      <div class="vttg-hero__scrim" />
     </div>
 
-    <!-- First screen -->
-    <section
-      class="relative z-10 flex min-h-[88svh] flex-col items-center justify-center px-6 py-24 text-center"
+    <div
+      class="relative z-10 flex flex-col items-center px-6 pt-10 pb-80 text-center md:min-h-[92svh] md:pb-16"
     >
+      <!-- Фирменный цвет площадки приходит переменной: у Tailwind для него
+           нет утилиты. -->
+      <NuxtLink
+        v-if="VTTG_TELEGRAM_BANNER"
+        :to="VTTG_TELEGRAM_BANNER.url"
+        :target="VTTG_FAQ_EXTERNAL_LINK_TARGET"
+        :rel="VTTG_FAQ_EXTERNAL_LINK_REL"
+        class="vttg-hero__anim vttg-hero__anim--1 mb-5 flex items-center gap-2 rounded-full border border-default bg-default/60 py-1.5 pr-3 pl-2 text-sm text-default backdrop-blur-sm transition-colors hover:border-accented hover:text-highlighted"
+        :style="{ '--community-color': VTTG_TELEGRAM_BANNER.color }"
+      >
+        <span
+          class="vttg-hero__news-badge flex size-6 shrink-0 items-center justify-center rounded-full"
+        >
+          <UIcon
+            :name="VTTG_TELEGRAM_BANNER.icon"
+            class="size-3.5"
+            aria-hidden="true"
+          />
+        </span>
+
+        {{ VTTG_TELEGRAM_BANNER.text }}
+      </NuxtLink>
+
       <h1
-        class="vttg-hero__title vttg-hero__anim vttg-hero__anim--1 text-6xl leading-[1.15] font-bold tracking-widest text-highlighted md:text-8xl lg:text-[110px]"
+        class="vttg-hero__title vttg-hero__anim vttg-hero__anim--1 text-6xl leading-[1.15] font-bold tracking-widest text-highlighted md:text-7xl"
       >
         {{ VTTG_HERO_CONTENT.titleLead }}<br />
 
@@ -77,178 +74,104 @@
         }}</span>
       </h1>
 
-      <USeparator
-        class="vttg-hero__anim vttg-hero__anim--2 mx-auto mt-8 max-w-xs"
-        :ui="{ border: 'border-[oklch(0.828_0.189_84.429)]/40' }"
-      >
-        <UIcon
-          name="tabler:diamond"
-          class="size-5 text-[oklch(0.828_0.189_84.429)]"
-        />
-      </USeparator>
-
       <p
-        class="vttg-hero__anim vttg-hero__anim--3 mt-8 max-w-2xl text-lg text-toned sm:text-xl"
+        class="vttg-hero__text vttg-hero__anim vttg-hero__anim--2 mt-5 max-w-2xl text-lg text-default sm:text-xl"
       >
         {{ VTTG_HERO_CONTENT.descriptionLead }}<br />
         {{ VTTG_HERO_CONTENT.descriptionTrail }}
       </p>
 
       <div
-        class="vttg-hero__anim vttg-hero__anim--4 mt-10 flex flex-wrap items-center justify-center gap-4"
+        class="vttg-hero__anim vttg-hero__anim--3 mt-7 flex flex-wrap items-center justify-center gap-4"
       >
         <UButton
-          v-bind="VTTG_HERO_DEMO_LINK"
+          v-bind="VTTG_HERO_DOWNLOAD_BUTTON"
           class="vttg-hero-button--primary vttg-hero-button"
+          @click.left.exact.prevent="handleDownloadClick"
         />
 
         <UButton
-          v-bind="VTTG_HERO_DOWNLOAD_BUTTON"
+          v-bind="VTTG_HERO_DEMO_LINK"
           class="vttg-hero-button--secondary vttg-hero-button"
-          @click.left.exact.prevent="handleDownloadClick"
         />
       </div>
 
-      <UIcon
-        name="tabler:chevron-down"
-        class="vttg-hero__scroll absolute bottom-8 left-1/2 size-7 -translate-x-1/2 text-[oklch(0.828_0.189_84.429)]/70"
-        aria-hidden="true"
-      />
-    </section>
-
-    <!-- Magic mirror: product video peeking into the first screen -->
-    <section class="relative z-20 -mt-16 pb-20 sm:-mt-24">
-      <div class="mx-auto px-6 lg:max-w-330 lg:px-8">
-        <div class="vttg-hero__mirror relative rounded-2xl">
-          <div class="overflow-hidden rounded-2xl">
-            <VttgVideoPlayer
-              :src="VTTG_HERO_VIDEO"
-              :poster="VTTG_HERO_BACKGROUND"
-            />
-          </div>
-
-          <span class="vttg-hero__corner vttg-hero__corner--tl" />
-
-          <span class="vttg-hero__corner vttg-hero__corner--tr" />
-
-          <span class="vttg-hero__corner vttg-hero__corner--bl" />
-
-          <span class="vttg-hero__corner vttg-hero__corner--br" />
-        </div>
-      </div>
-    </section>
-
-    <!-- Carousel -->
-    <section class="relative z-10 pb-20">
-      <div class="mx-auto px-6 lg:max-w-330 lg:px-8">
-        <VttgSectionHeading :title="VTTG_CAROUSEL_HEADING.title" />
-
-        <UCarousel
-          v-slot="{ item }"
-          :items="CAROUSEL_CARDS"
-          arrows
-          loop
-          autoplay
-          class-names
-          class="mx-auto w-full pb-2 lg:max-w-330"
-          :ui="{
-            container: 'items-stretch py-2',
-            item: 'flex basis-[90%] md:basis-[80%] lg:basis-[70%] transition-opacity duration-300 [&:not(.is-snapped)]:opacity-40',
-          }"
+      <ul
+        class="vttg-hero__anim vttg-hero__anim--4 mt-7 flex flex-col items-center gap-x-8 gap-y-2 sm:flex-row sm:flex-wrap sm:justify-center"
+      >
+        <li
+          v-for="fact in VTTG_HERO_FACTS"
+          :key="fact.label"
+          class="vttg-hero__text flex items-center gap-2 text-sm text-default"
         >
-          <UCard
-            class="mx-2 flex h-full w-full flex-col transition duration-300 hover:ring-[oklch(0.828_0.189_84.429)]/50 md:mx-4"
-            :ui="{ body: 'p-0 sm:p-0 flex-1 flex flex-col' }"
-          >
-            <div
-              class="relative h-64 w-full shrink-0 overflow-hidden rounded-t-xl sm:h-80 lg:h-96"
-            >
-              <img
-                :src="item.img"
-                :alt="item.title"
-                class="size-full object-cover"
-              />
-            </div>
+          <UIcon
+            :name="fact.icon"
+            class="vttg-hero__fact-icon size-5 shrink-0"
+            aria-hidden="true"
+          />
 
-            <div class="flex flex-1 flex-col gap-4 p-6 md:p-8">
-              <div class="flex items-center gap-3">
-                <UIcon
-                  :name="item.icon"
-                  class="size-8 shrink-0 text-primary"
-                />
-
-                <h3 class="text-2xl font-bold text-highlighted">
-                  {{ item.title }}
-                </h3>
-              </div>
-
-              <p class="text-sm leading-relaxed text-toned">
-                {{ item.description }}
-              </p>
-            </div>
-          </UCard>
-        </UCarousel>
-      </div>
-    </section>
-
-    <AuthModal v-model="isAuthOpen" />
-  </div>
+          {{ fact.label }}
+        </li>
+      </ul>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-  .vttg-hero {
-    --vttg-gold: oklch(0.828 0.189 84.429);
-  }
-
   /* ── Cinematic backdrop ─────────────────────────────── */
+  /* Низ растворяется в фоне страницы маской, а не заливкой: фон страницы —
+     градиент, и любой сплошной цвет оставлял на месте обреза ступеньку. Арт
+     выше блока и обрезан снизу, поэтому затухание длинное и с промежуточными
+     точками. */
   .vttg-hero__backdrop {
     position: absolute;
     z-index: 0;
     inset: 0;
+    mask-image: linear-gradient(
+      to bottom,
+      black 45%,
+      rgb(0 0 0 / 85%) 60%,
+      rgb(0 0 0 / 55%) 75%,
+      rgb(0 0 0 / 20%) 90%,
+      transparent 100%
+    );
   }
 
+  /* На телефоне арт стоит полосой под текстом и растворяется кверху */
   .vttg-hero__image {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: auto 0 0;
 
-    opacity: 0.45;
+    height: 22rem;
+
     background-repeat: no-repeat;
     background-position: center;
     background-size: cover;
+
+    mask-image: linear-gradient(to bottom, transparent, black 35%);
   }
 
-  /* Warm radial light behind the title */
-  .vttg-hero__glow {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      60% 50% at 50% 30%,
-      color-mix(in oklch, var(--vttg-gold) 18%, transparent),
-      transparent 70%
-    );
+  /* На широком экране арт выше экрана и прижат к верху: светящаяся карта
+     уходит в нижнюю половину, под текст, а тёмный чердак остаётся фоном
+     заголовка */
+  @media (width >= 768px) {
+    .vttg-hero__image {
+      inset: 0 0 -36%;
+      height: auto;
+      background-position: center top;
+      mask-image: none;
+    }
   }
 
-  /* Darken the edges to focus the centre */
-  .vttg-hero__vignette {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      120% 90% at 50% 38%,
-      transparent 55%,
-      var(--ui-bg) 100%
-    );
-  }
-
-  /* Dissolve top and bottom into the page background */
-  .vttg-hero__fade {
+  /* Затемнение под заголовком: арт остаётся ярким в нижней половине */
+  .vttg-hero__scrim {
     position: absolute;
     inset: 0;
     background: linear-gradient(
       to bottom,
-      color-mix(in oklch, var(--ui-bg) 65%, transparent) 0%,
-      transparent 22%,
-      transparent 55%,
-      var(--ui-bg) 100%
+      color-mix(in oklch, var(--ui-bg) 80%, transparent) 0%,
+      color-mix(in oklch, var(--ui-bg) 60%, transparent) 40%,
+      transparent 60%
     );
   }
 
@@ -265,61 +188,26 @@
       0 0 32px color-mix(in oklch, var(--vttg-gold) 20%, transparent);
   }
 
-  /* ── Magic-mirror video frame ───────────────────────── */
-  .vttg-hero__mirror {
-    box-shadow:
-      0 0 0 1px color-mix(in oklch, var(--vttg-gold) 30%, transparent),
-      0 24px 60px -12px rgb(0 0 0 / 70%),
-      0 0 70px -24px color-mix(in oklch, var(--vttg-gold) 45%, transparent);
+  /* Текст поверх арта: тень держит его читаемым на светлых участках */
+  .vttg-hero__text {
+    text-shadow: 0 1px 12px var(--ui-bg);
   }
 
-  .vttg-hero__corner {
-    position: absolute;
-
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--vttg-gold);
-
-    opacity: 0.65;
+  .vttg-hero__fact-icon {
+    color: var(--vttg-gold);
   }
 
-  .vttg-hero__corner--tl {
-    top: -2px;
-    left: -2px;
-
-    border-right: none;
-    border-bottom: none;
-    border-top-left-radius: 1rem;
+  /* Значок в цвете площадки на её же приглушённой подложке */
+  .vttg-hero__news-badge {
+    color: color-mix(
+      in oklch,
+      var(--community-color) 60%,
+      var(--ui-text-highlighted)
+    );
+    background: color-mix(in oklch, var(--community-color) 25%, transparent);
   }
 
-  .vttg-hero__corner--tr {
-    top: -2px;
-    right: -2px;
-
-    border-bottom: none;
-    border-left: none;
-    border-top-right-radius: 1rem;
-  }
-
-  .vttg-hero__corner--bl {
-    bottom: -2px;
-    left: -2px;
-
-    border-top: none;
-    border-right: none;
-    border-bottom-left-radius: 1rem;
-  }
-
-  .vttg-hero__corner--br {
-    right: -2px;
-    bottom: -2px;
-
-    border-top: none;
-    border-left: none;
-    border-bottom-right-radius: 1rem;
-  }
-
-  /* ── Entrance & idle motion ─────────────────────────── */
+  /* ── Entrance motion ────────────────────────────────── */
   @keyframes vttg-hero-rise {
     from {
       transform: translateY(16px);
@@ -353,24 +241,8 @@
     animation-delay: 0.5s;
   }
 
-  @keyframes vttg-hero-bounce {
-    0%,
-    100% {
-      transform: translate(-50%, 0);
-    }
-
-    50% {
-      transform: translate(-50%, 6px);
-    }
-  }
-
-  .vttg-hero__scroll {
-    animation: vttg-hero-bounce 2s ease-in-out infinite;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .vttg-hero__anim,
-    .vttg-hero__scroll {
+    .vttg-hero__anim {
       opacity: 1;
       animation: none;
     }

@@ -19,6 +19,7 @@ import {
   VTTG_DOCS_ROLE_PATTERN,
   VTTG_DOCS_ROUTE,
   VTTG_DOCS_SLUG_PATTERN,
+  VTTG_EULA_ROUTE,
 } from '../consts/vttg-docs';
 
 /** Схема канала документации. */
@@ -144,6 +145,33 @@ export function isVttgDocsDevChannel(channel: VttgDocsChannel): boolean {
  */
 export function getVttgDocsIndexRoute(channel: VttgDocsChannel): VttgDocsRoute {
   return { path: VTTG_DOCS_ROUTE, query: getVttgDocsChannelQuery(channel) };
+}
+
+/**
+ * Адрес лицензионного соглашения канала для роутера.
+ *
+ * @param channel канал документации
+ */
+export function getVttgEulaRoute(channel: VttgDocsChannel): VttgDocsRoute {
+  return { path: VTTG_EULA_ROUTE, query: getVttgDocsChannelQuery(channel) };
+}
+
+/**
+ * Каналы, в которых посетитель читает лицензионное соглашение: релизное
+ * открыто всем всегда — его принимает каждый, кто ставит приложение, даже если
+ * доки релиза закрыты; остальные — как доки. Порядок — как в общем списке.
+ *
+ * @param docsChannels каналы документации, открытые посетителю
+ * @returns каналы соглашения
+ */
+export function getVttgEulaChannels(
+  docsChannels: readonly VttgDocsChannel[],
+): VttgDocsChannel[] {
+  return VTTG_DOCS_CHANNELS.filter(
+    (eulaChannel) =>
+      eulaChannel === VTTG_DOCS_DEFAULT_CHANNEL
+      || docsChannels.includes(eulaChannel),
+  );
 }
 
 /**

@@ -79,6 +79,7 @@ import {
   EFFECT_TARGET_SPECIES_CONDITION_PREFIX,
   EFFECT_TARGET_SPECIES_NOT_CONDITION_PREFIX,
   EFFECT_USE_DELIVERY_HINTS,
+  isCreatureTypeChangeKey,
   isEffectConditionKey,
   isEffectDamageType,
   splitConditionGroups,
@@ -149,10 +150,13 @@ const VALUE_TOKEN_LABELS: Record<string, string> = {
   '@speed.burrow': 'скорость копания',
   '@damage': 'урон события',
   '@spellDc': 'Сл заклинаний',
+  '@unarmedDc': 'Сл захвата и толчка',
   '@castLevel': 'круг ячейки',
   '@roll': 'сохранённый бросок',
   '@hitDice.left': 'непотраченные кости хитов',
   '@hp.temp': 'текущие временные хиты',
+  '@hp.value': 'текущие хиты',
+  '@hp.max': 'максимум хитов',
   // Потраченное ценой ресурсом
   '@paid.slotLevel': 'круг потраченной ячейки',
   '@paid.hitDice': 'число потраченных костей хитов',
@@ -449,12 +453,16 @@ function describeChangeValue(change: EffectChange): string {
     ? EFFECT_PHRASE_PARTS.feetSuffix
     : '';
 
-  // Характеристика и тип урона оружия, тип урона заклинаний — слова из
-  // списка, а не формула
+  // Характеристика и тип урона оружия, тип урона заклинаний, тип существа —
+  // слова из списка, а не формула
   const optionLabel = describeChangeOptionValue(change.key, change.value);
 
   if (optionLabel) {
-    return `${EFFECT_CHANGE_MODE_LABELS[change.mode].toLowerCase()}: ${optionLabel}`;
+    // Тип существа заменяется или добавляется по ключу, режим строки он не
+    // читает — «добавить: нежить» обещало бы то, чего нет
+    return isCreatureTypeChangeKey(change.key)
+      ? optionLabel.toLowerCase()
+      : `${EFFECT_CHANGE_MODE_LABELS[change.mode].toLowerCase()}: ${optionLabel}`;
   }
 
   if (change.mode === 'add') {
@@ -655,7 +663,13 @@ function describeConditionGroup(group: readonly string[]): string {
  * @returns строка описания.
  */
 export function describeEffectChange(change: EffectChange): string {
-  const base = `${describeEffectChangeKey(change.key)} ${describeChangeValue(change)}`;
+  // Значение, которое режима не читает, идёт после двоеточия: «Тип существа:
+  // нежить»
+  const joiner = isCreatureTypeChangeKey(change.key)
+    ? EFFECT_PHRASE_PARTS.modelessValueJoiner
+    : ' ';
+
+  const base = `${describeEffectChangeKey(change.key)}${joiner}${describeChangeValue(change)}`;
   const condition = change.condition?.trim();
 
   if (!condition) {

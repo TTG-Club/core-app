@@ -38,7 +38,10 @@
     getEffectChangeShownValue,
     IDLE_CHANGE_STEP_BY,
     isEffectModifierSubmenu,
+    isMultiOptionValueKey,
+    joinWeaponOverrideList,
     MAX_EFFECT_CHANGE_STEP,
+    splitWeaponOverrideList,
     toStoredEffectChangeValue,
   } from '../../model';
 
@@ -78,14 +81,24 @@
           : ACTIVE_EFFECT_LABELS.changeKeyRequired,
         valueError: describeEffectChangeValueError(change),
         /**
-         * Характеристика и тип урона оружия, тип урона заклинаний — выбор из
-         * списка, не формула.
+         * Характеристика и тип урона оружия, тип урона заклинаний, тип
+         * существа — выбор из списка, не формула. Режим строки остаётся как
+         * есть: у типа существа его не читают, но и не переписывают.
          */
         valueOptions: getChangeValueOptions(change.key),
+        /**
+         * Характеристика и тип урона оружия — несколькими пунктами: «лучшая
+         * из» и «тип на выбор»; одно значение — замена, как раньше.
+         */
+        multiValue: isMultiOptionValueKey(change.key)
+          ? splitWeaponOverrideList(change.value)
+          : undefined,
         // «Вычесть» — только в форме: в данных это «Добавить» с минусом
         modeChoice: getEffectChangeModeChoice(change),
         shownValue: getEffectChangeShownValue(change),
-        valueHint: describeEffectChangeValueNote(change),
+        valueHint: isMultiOptionValueKey(change.key)
+          ? ACTIVE_EFFECT_LABELS.changeMultiValueHint
+          : describeEffectChangeValueNote(change),
         conditionWarning: describeEffectChangeConditionWarning(change),
         valueReadable: describeEffectChangeValueLabel(change),
         hasStep: change.step !== undefined,
@@ -235,6 +248,17 @@
     if (change) {
       updateChange(index, { value: toStoredEffectChangeValue(change, value) });
     }
+  }
+
+  /**
+   * Меняет значение строки с несколькими пунктами: в данные уходит список
+   * через запятую с пробелом. Один пункт — одно слово, то есть замена.
+   *
+   * @param index номер строки.
+   * @param values выбранные значения.
+   */
+  function updateMultiValue(index: number, values: string[]) {
+    updateChange(index, { value: joinWeaponOverrideList(values) });
   }
 
   /**
@@ -425,7 +449,17 @@
         </template>
 
         <USelect
-          v-if="changeRow.valueOptions"
+          v-if="changeRow.valueOptions && changeRow.multiValue"
+          :model-value="changeRow.multiValue"
+          :items="changeRow.valueOptions"
+          value-key="value"
+          multiple
+          class="w-full"
+          @update:model-value="updateMultiValue(index, $event)"
+        />
+
+        <USelect
+          v-else-if="changeRow.valueOptions"
           :model-value="changeRow.change.value"
           :items="changeRow.valueOptions"
           value-key="value"

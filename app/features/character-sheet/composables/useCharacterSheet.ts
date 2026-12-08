@@ -746,7 +746,7 @@ export function useCharacterSheet(sheetKey: string) {
    * поэтому блокировкой листа не ограничивается.
    */
   function downloadCharacter(): void {
-    downloadCharacterJson(character.value);
+    void downloadCharacterJson(character.value);
   }
 
   /**

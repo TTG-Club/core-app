@@ -54,3 +54,12 @@ export const VTTG_DOCS_ROLE_MAX_LENGTH = 50;
 
 /** Имя роли как в токене: заглавные латинские буквы, цифры и `_`. */
 export const VTTG_DOCS_ROLE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+
+/**
+ * Публичный роут лицензионного соглашения VTTG: `/api/vttg/eula?channel=dev`.
+ * Релиз открыт всем всегда, канал разработки — тем же ролям, что его доки.
+ */
+export const VTTG_EULA_API_PATH = '/api/vttg/eula';
+
+/** Страница лицензионного соглашения VTTG на сайте. */
+export const VTTG_EULA_ROUTE = '/vttg/eula';

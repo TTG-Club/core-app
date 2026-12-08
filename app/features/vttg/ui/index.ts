@@ -1,6 +1,8 @@
 export { default as VttgAuthorizeCard } from './VttgAuthorizeCard.vue';
+export { default as VttgBuildRow } from './VttgBuildRow.vue';
 export { default as VttgDownloadBuilds } from './VttgDownloadBuilds.vue';
-export { default as VttgDownloadModal } from './VttgDownloadModal.vue';
+export { default as VttgDownloadSection } from './VttgDownloadSection.vue';
+export { default as VttgFaqGroupSection } from './VttgFaqGroupSection.vue';
 export { default as VttgFaqSection } from './VttgFaqSection.vue';
 export { default as VttgFeatureMedia } from './VttgFeatureMedia.vue';
 export { default as VttgFeaturesSection } from './VttgFeaturesSection.vue';
@@ -9,6 +11,7 @@ export { default as VttgGuideCopyButton } from './VttgGuideCopyButton.vue';
 export { default as VttgGuideSteps } from './VttgGuideSteps.vue';
 export { default as VttgHeroSection } from './VttgHeroSection.vue';
 export { default as VttgLanding } from './VttgLanding.vue';
+export { default as VttgResourcesSection } from './VttgResourcesSection.vue';
 export { default as VttgSectionHeading } from './VttgSectionHeading.vue';
 export { default as VttgSubscribeButton } from './VttgSubscribeButton.vue';
 export { default as VttgSubscriptionHero } from './VttgSubscriptionHero.vue';
@@ -16,4 +19,3 @@ export { default as VttgSubscriptionLimitComparison } from './VttgSubscriptionLi
 export { default as VttgSubscriptionLimitHint } from './VttgSubscriptionLimitHint.vue';
 export { default as VttgSubscriptionPerks } from './VttgSubscriptionPerks.vue';
 export { default as VttgSubscriptionPurchaseModal } from './VttgSubscriptionPurchaseModal.vue';
-export { default as VttgVideoPlayer } from './VttgVideoPlayer.vue';

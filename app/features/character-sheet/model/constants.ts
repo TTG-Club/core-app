@@ -178,6 +178,14 @@ export const SHEET_COPY_SUCCESS_TITLE = 'Копия листа создана';
 /** Имя файла экспорта листа, когда у персонажа пустое имя. */
 export const CHARACTER_FILE_NAME_FALLBACK = 'персонаж';
 
+/**
+ * Предельный вес изображения, которое экспорт листа встраивает в JSON. Портрет
+ * сжимается при загрузке до сотни-другой килобайт, а в base64 файл прибавляет
+ * ещё треть; крупнее — экспорт обходится без картинки, чтобы файл влез в
+ * собственный импорт ({@link SHEET_IMPORT_MAX_WEIGHT}).
+ */
+export const SHEET_EXPORT_AVATAR_MAX_WEIGHT = bytes('1MB')!;
+
 /** Подпись кнопки импорта листа из файла. */
 export const SHEET_IMPORT_LABEL = 'Импорт JSON';
 
@@ -2962,6 +2970,9 @@ export const SPELL_CASTING_UNIT_KINDS: Partial<
 > = {
   ACTION: 'action',
   BONUS: 'bonus',
+  // «Бонусное действие сразу после попадания» (кары паладина) — то же бонусное
+  // действие: в ход укладывается, в отборе стоит рядом с остальными бонусными
+  BONUS_AFTER_HIT: 'bonus',
   REACTION: 'reaction',
   RITUAL: null,
 };
@@ -6301,6 +6312,13 @@ export const SHEET_WIZARD_FEATURE_CARD_CLASS =
  * заклинания перечисляют несколько классов, но по правилам список один.
  */
 export const FEAT_SPELL_CLASS_CHOICE_KEY = 'spell-list';
+
+/**
+ * Начало ключа вопроса «какая характеристика» у группы выдачи заклинаний. По нему
+ * такой вопрос отличается от выбора характеристики самой записи: ответ на него
+ * ложится только на заклинания своей группы.
+ */
+export const GRANTED_SPELL_ABILITY_CHOICE_KEY_PREFIX = 'granted-spell-ability';
 
 /**
  * Подписи пикеров черты по умолчанию: подпись у выбора необязательна, а «Выберите

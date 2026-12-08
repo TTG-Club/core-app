@@ -57,6 +57,9 @@ const RESISTANCE_SECTION_LABEL = 'Сопротивление';
 const COMPOSITE_CONDITION_LABEL = 'Носитель: без доспеха и без щита';
 const COMPOSITE_CONDITION_PART_COUNT = 2;
 
+/** Начало условий об оружии: вид, категория, свойство, дальность. */
+const WEAPON_CONDITION_PREFIX = 'weapon.';
+
 /** Функции формулы, которые библиотека значений обязана показать примером. */
 const SHOWN_FORMULA_FUNCTIONS = ['steps(', 'floor(', 'ceil(', 'max(', 'min('];
 
@@ -196,11 +199,14 @@ describe('библиотеки условий, ключей и правил', ()
   });
 
   it('составное условие без доспеха и щита читается подписью', () => {
-    // Условие Скрытой атаки тоже с «и», но собрано группами «или»
+    // Условие Скрытой атаки тоже с «и», но собрано группами «или»; условия
+    // «Боевых искусств», «Безоружного боя» и оружия монаха начинаются с
+    // оружия, а не с листа носителя
     const compositeCondition = EFFECT_CONDITION_EXPR_SUGGESTIONS.find(
       (suggestion) =>
         suggestion.value.includes(EFFECT_CONDITION_AND_SEPARATOR)
-        && !suggestion.value.includes(EFFECT_CONDITION_OR_SEPARATOR),
+        && !suggestion.value.includes(EFFECT_CONDITION_OR_SEPARATOR)
+        && !suggestion.value.startsWith(WEAPON_CONDITION_PREFIX),
     );
 
     expect(compositeCondition?.label).toBe(COMPOSITE_CONDITION_LABEL);

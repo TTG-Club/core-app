@@ -3,7 +3,7 @@ import type { MenuSection } from './types';
 // Разделы подключены файлами с адресами и подписями, а не barrel-файлами
 // моделей: меню стоит на каждой странице, и barrel положил бы в стартовый
 // скрипт модель раздела целиком (схемы, запросы, тексты страниц).
-import { VTTG_DOCS_ROUTE } from '#shared/consts';
+import { VTTG_DOCS_ROUTE, VTTG_EULA_ROUTE } from '#shared/consts';
 import { Role } from '~/shared/types';
 import {
   DICE_CALCULATOR_ICON,
@@ -59,14 +59,20 @@ import {
 import {
   VTTG_DOCS_ICON,
   VTTG_DOCS_MENU_LABEL,
+  VTTG_EULA_ICON,
+  VTTG_EULA_MENU_LABEL,
 } from '~vttg-docs/model/constants';
 import {
+  VTTG_FAQ_ICON,
+  VTTG_FAQ_PAGE,
   VTTG_LANDING_PATH,
   VTTG_MODULES_CATALOG_ICON,
   VTTG_MODULES_CATALOG_NAVIGATION_LABEL,
   VTTG_MODULES_CATALOG_PATH,
+  VTTG_PASSWORD_RESET_ICON,
   VTTG_PASSWORD_RESET_PAGE,
   VTTG_PASSWORD_RESET_PATH,
+  VTTG_SUBSCRIPTION_ICON,
   VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
   VTTG_SUBSCRIPTION_PATH,
 } from '~vttg/model/navigation';
@@ -253,6 +259,11 @@ export const MENU_SECTIONS: Array<MenuSection> = [
         icon: 'tabler:info-circle',
       },
       {
+        href: VTTG_FAQ_PAGE.path,
+        label: VTTG_FAQ_PAGE.title,
+        icon: VTTG_FAQ_ICON,
+      },
+      {
         href: VTTG_DOCS_ROUTE,
         label: VTTG_DOCS_MENU_LABEL,
         icon: VTTG_DOCS_ICON,
@@ -266,7 +277,12 @@ export const MENU_SECTIONS: Array<MenuSection> = [
       {
         href: VTTG_PASSWORD_RESET_PATH,
         label: VTTG_PASSWORD_RESET_PAGE.title,
-        icon: 'tabler:key',
+        icon: VTTG_PASSWORD_RESET_ICON,
+      },
+      {
+        href: VTTG_EULA_ROUTE,
+        label: VTTG_EULA_MENU_LABEL,
+        icon: VTTG_EULA_ICON,
       },
     ],
   },
@@ -276,7 +292,7 @@ export const MENU_SECTIONS: Array<MenuSection> = [
       {
         href: VTTG_SUBSCRIPTION_PATH,
         label: VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
-        icon: 'tabler:crown',
+        icon: VTTG_SUBSCRIPTION_ICON,
         highlighted: true,
       },
       {

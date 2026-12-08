@@ -193,6 +193,19 @@ export function writeTriggerEvent(
     actions: trigger.actions.filter((action) =>
       allowedActionTypes.includes(action.type),
     ),
+    // Варианты «на выбор» несут свои спасброски и действия — те же правила
+    variants: trigger.variants?.map((variant) => ({
+      ...variant,
+      save:
+        variant.save
+        && !triggerEventAcceptsDamageDc(nextEvent)
+        && saveDcFormulaReadsDamage(variant.save.dcFormula)
+          ? omitTriggerSaveDcFormula(variant.save)
+          : variant.save,
+      actions: variant.actions.filter((action) =>
+        allowedActionTypes.includes(action.type),
+      ),
+    })),
   };
 }
 

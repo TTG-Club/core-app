@@ -86,6 +86,7 @@ import {
   MIN_SPELL_SLOT_LEVEL,
   MIN_TRIGGER_LIMIT_MAX,
   moveKindTakesDistance,
+  resolveTriggerVariant,
 } from './triggerTypes';
 
 /**
@@ -570,16 +571,50 @@ export function describeEffectTrigger(
   const moment = `${describeMoment(trigger)}${condition}${recipient}`;
   const limit = `${describeEffectPayClause(trigger.pay)}${describeLimit(trigger)}`;
 
+  const { variants } = trigger;
+
+  if (variants && variants.length > 0) {
+    const choices = variants
+      .map((variant) => {
+        const branch = resolveTriggerVariant(trigger, variant);
+
+        const variantCondition = variant.condition
+          ? `${EFFECT_TRIGGER_PHRASE_PARTS.conditionPrefix}${describeTriggerCondition(variant.condition)}`
+          : '';
+
+        return `${variant.label}${variantCondition}${EFFECT_TRIGGER_PHRASE_PARTS.variantLabelJoiner}${describeTriggerBody(branch, describeOptions, EFFECT_PHRASE_PARTS.listJoiner)}${describeEffectPayClause(branch.pay)}`;
+      })
+      .join(EFFECT_PHRASE_PARTS.clauseJoiner);
+
+    return `${moment}: ${EFFECT_TRIGGER_PHRASE_PARTS.variantsPrefix}${choices}${limit}`;
+  }
+
+  return `${moment}: ${describeTriggerBody(trigger, describeOptions, EFFECT_PHRASE_PARTS.clauseJoiner)}${limit}`;
+}
+
+/**
+ * Что делает срабатывание после момента: спасбросок с исходами либо действия.
+ *
+ * @param trigger срабатывание (ветка без вариантов).
+ * @param describeOptions настройки фразы.
+ * @param joiner чем разделять спасбросок, провал и успех.
+ * @returns фраза.
+ */
+function describeTriggerBody(
+  trigger: EffectTrigger,
+  describeOptions: EffectTriggerDescribeOptions,
+  joiner: string,
+): string {
   if (!trigger.save) {
-    return `${moment}: ${describeOutcomeActions(trigger, false, describeOptions)}${limit}`;
+    return describeOutcomeActions(trigger, false, describeOptions);
   }
 
   const { mode } = trigger.save;
   const dcLabel = describeOptions.formatDc(trigger.save);
 
   return [
-    `${moment}: ${EFFECT_PHRASE_PARTS.savePrefix}${describeSaveAbilitiesGenitive(trigger.save)}${describeSaveMode(mode)}, ${dcLabel}`,
+    `${EFFECT_PHRASE_PARTS.savePrefix}${describeSaveAbilitiesGenitive(trigger.save)}${describeSaveMode(mode)}, ${dcLabel}`,
     `${EFFECT_TRIGGER_PHRASE_PARTS.failurePrefix}${describeOutcomeActions(trigger, false, describeOptions)}`,
-    `${EFFECT_TRIGGER_PHRASE_PARTS.successPrefix}${describeOutcomeActions(trigger, true, describeOptions)}${limit}`,
-  ].join(EFFECT_PHRASE_PARTS.clauseJoiner);
+    `${EFFECT_TRIGGER_PHRASE_PARTS.successPrefix}${describeOutcomeActions(trigger, true, describeOptions)}`,
+  ].join(joiner);
 }

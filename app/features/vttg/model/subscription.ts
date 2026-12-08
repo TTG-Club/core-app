@@ -19,6 +19,7 @@ import {
 
 import {
   VTTG_LANDING_PATH,
+  VTTG_SUBSCRIPTION_ICON,
   VTTG_SUBSCRIPTION_NAVIGATION_LABEL,
   VTTG_SUBSCRIPTION_PATH,
 } from './navigation';
@@ -44,7 +45,7 @@ export const VTTG_SUBSCRIPTION_PERKS_SECTION_ID = 'subscription-perks';
 /** Первый экран страницы подписки. */
 export const VTTG_SUBSCRIPTION_HERO = {
   badge: 'Скоро на TTG Club',
-  icon: 'tabler:crown',
+  icon: VTTG_SUBSCRIPTION_ICON,
   titleLead: 'Играйте бесплатно.',
   titleAccent: 'Играйте с размахом.',
   description:

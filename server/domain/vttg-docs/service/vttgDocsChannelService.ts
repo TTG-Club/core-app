@@ -44,11 +44,11 @@ function getDocsBaseUrl(): string {
 }
 
 /**
- * Читает текстовый файл канала.
+ * Читает текстовый файл канала документации.
  *
  * @param path путь от корня документации
  */
-function fetchDocsFile(path: string): Promise<string> {
+export function fetchVttgDocsFile(path: string): Promise<string> {
   return $fetch<string>(`${getDocsBaseUrl()}${path}`, {
     method: 'GET',
     responseType: 'text',
@@ -93,7 +93,9 @@ async function loadDocsIndex(
   let manifestText: string;
 
   try {
-    manifestText = await fetchDocsFile(`${channel}/${VTTG_DOCS_INDEX_FILE}`);
+    manifestText = await fetchVttgDocsFile(
+      `${channel}/${VTTG_DOCS_INDEX_FILE}`,
+    );
   } catch (error) {
     if (
       error instanceof FetchError
@@ -167,7 +169,7 @@ async function loadRenderedPage(
   pageSlug: string,
 ): Promise<RenderedVttgDocsPage> {
   const pageFile = `${groupSlug}/${pageSlug}${VTTG_DOCS_PAGE_FILE_EXTENSION}`;
-  const markdown = await fetchDocsFile(`${channel}/${version}/${pageFile}`);
+  const markdown = await fetchVttgDocsFile(`${channel}/${version}/${pageFile}`);
 
   return renderVttgDocsMarkdown(markdown, channel, pageFile);
 }

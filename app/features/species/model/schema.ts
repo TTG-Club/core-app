@@ -47,6 +47,9 @@ const featureSchema = z.object({
         name: z.string().nullish(),
         requiredLevel: z.number().nullish(),
         alwaysPrepared: z.boolean().nullish(),
+        // Ресурс «без ячейки»: контрола у вида нет, но поле из данных доходит
+        // до листа — терять его при сохранении нельзя
+        freeCastCounter: z.string().nullish(),
       }),
     )
     .nullish(),
@@ -91,6 +94,7 @@ function parseFeature(raw: unknown): SpeciesFeatureCreate {
       name: spell.name ?? undefined,
       requiredLevel: spell.requiredLevel ?? undefined,
       alwaysPrepared: spell.alwaysPrepared ?? undefined,
+      freeCastCounter: spell.freeCastCounter?.trim() || undefined,
     })),
     mechanics,
     activeEffects: normalizeLoadedActiveEffects(

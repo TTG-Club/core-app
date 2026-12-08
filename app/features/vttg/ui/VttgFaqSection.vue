@@ -1,12 +1,11 @@
 <script setup lang="ts">
   import type { FaqItem, VttgHeading } from '../model';
 
-  import { FAQ_ITEMS, VTTG_FAQ_HEADING } from '../model';
   import VttgSectionHeading from './VttgSectionHeading.vue';
 
-  const { heading = VTTG_FAQ_HEADING, items = FAQ_ITEMS } = defineProps<{
-    heading?: VttgHeading;
-    items?: Array<FaqItem>;
+  defineProps<{
+    heading: VttgHeading;
+    items: Array<FaqItem>;
   }>();
 </script>
 

@@ -173,3 +173,26 @@ export const VTTG_DOCS_INDEX_INVALID_ERROR =
 /** `latest.json` лежит в папке одного канала, а говорит о другом. */
 export const VTTG_DOCS_INDEX_CHANNEL_MISMATCH_ERROR =
   '[VTTG Docs] latest.json belongs to another channel';
+
+/**
+ * Лицензионное соглашение в папке канала. Сборка VTTG перезаписывает его при
+ * каждой выкладке — тем же файлом `docs/EULA.md`, что зашит в панель
+ * приложения.
+ */
+export const VTTG_EULA_FILE = 'EULA.md';
+
+/**
+ * Сколько Nitro держит собранное соглашение (сек). Файл перезаписывается на
+ * месте, поэтому срок короткий, как у оглавления: новая редакция появляется
+ * на сайте сама.
+ */
+export const VTTG_EULA_CACHE_MAX_AGE_SECONDS = ms('5m') / 1000;
+
+/** Имя кеша Nitro для собранного соглашения. */
+export const VTTG_EULA_CACHE_NAME = 'vttg-eula';
+
+/** Заголовок первого уровня первой строкой файла соглашения. */
+export const VTTG_EULA_TITLE_PATTERN = /^#[ \t]([^\n]*)(?:\n|$)/;
+
+/** Заголовок, если в файле его нет. */
+export const VTTG_EULA_FALLBACK_TITLE = 'Лицензионное соглашение VTTG';

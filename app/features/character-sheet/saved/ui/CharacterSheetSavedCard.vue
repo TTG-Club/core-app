@@ -125,7 +125,7 @@
   /** Экспорт в JSON — читает документ карточки, запросов не делает. */
   function handleDownload(): void {
     if (sheet.data) {
-      downloadCharacterJson(sheet.data);
+      void downloadCharacterJson(sheet.data);
     }
   }
 

@@ -2,6 +2,7 @@
   import type { ButtonProps } from '@nuxt/ui';
 
   import type { VttgDocsChannel } from '#shared/consts';
+  import type { VttgDocsRoute } from '#shared/types';
 
   import { getVttgDocsIndexRoute } from '#shared/utils';
 
@@ -13,11 +14,17 @@
 
   /**
    * Переключатель канала. Показывается только тем, кому открыт не один канал.
-   * Ведёт на оглавление: страницы в каналах могут не совпадать.
+   * По умолчанию ведёт на оглавление: страницы в каналах могут не совпадать.
    */
-  const { channels, channel } = defineProps<{
+  const {
+    channels,
+    channel,
+    getRoute = getVttgDocsIndexRoute,
+  } = defineProps<{
     channels: VttgDocsChannel[];
     channel: VttgDocsChannel;
+    /** Куда ведёт кнопка канала; у соглашения — на него же в другом канале. */
+    getRoute?: (buttonChannel: VttgDocsChannel) => VttgDocsRoute;
   }>();
 
   /**
@@ -34,7 +41,7 @@
       channel: buttonChannel,
       label: VTTG_DOCS_CHANNEL_LABELS[buttonChannel],
       icon: VTTG_DOCS_CHANNEL_ICONS[buttonChannel],
-      to: getVttgDocsIndexRoute(buttonChannel),
+      to: getRoute(buttonChannel),
       variant: getVariant(buttonChannel),
     })),
   );

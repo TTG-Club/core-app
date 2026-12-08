@@ -1,8 +1,272 @@
 import type { CSSProperties } from 'vue';
 
-import type { HomeMapPlacement, HomeMapPoint, HomeMapSize } from './types';
+import type {
+  HomeMapFestiveLight,
+  HomeMapFestiveTree,
+  HomeMapFestiveTreeView,
+  HomeMapPlacement,
+  HomeMapPoint,
+  HomeMapSize,
+} from './types';
 
-import { HOME_HERO_MAP_VIEWBOX } from './constants';
+import {
+  HOME_HERO_FESTIVE_COORDINATE_DIGITS,
+  HOME_HERO_FESTIVE_LIGHT_ATTEMPTS,
+  HOME_HERO_FESTIVE_LIGHT_COLORS,
+  HOME_HERO_FESTIVE_LIGHT_CORE_RATIO,
+  HOME_HERO_FESTIVE_LIGHT_DURATION,
+  HOME_HERO_FESTIVE_LIGHT_FALLBACK_COLOR,
+  HOME_HERO_FESTIVE_LIGHT_GLOW_RATIO,
+  HOME_HERO_FESTIVE_LIGHT_SPACING,
+  HOME_HERO_FESTIVE_LIGHT_SPREAD,
+  HOME_HERO_FESTIVE_LIGHTS_PER_TREE,
+  HOME_HERO_FESTIVE_PERCENT_DIGITS,
+  HOME_HERO_FESTIVE_SEED_MULTIPLIER,
+  HOME_HERO_FESTIVE_STAR,
+  HOME_HERO_FESTIVE_STAR_RAYS,
+  HOME_HERO_FESTIVE_TIMING_DIGITS,
+  HOME_HERO_FESTIVE_TREE_BOX_RATIO,
+  HOME_HERO_MAP_VIEWBOX,
+  HOME_HERO_PERCENT_SCALE,
+  HOME_HERO_WINTER_MONTHS,
+} from './constants';
+
+/**
+ * Поток случайных чисел с зерном (алгоритм mulberry32; числа внутри —
+ * константы самого алгоритма). У ёлки всегда один и тот же узор, и на
+ * сервере, и в браузере — разметка при гидратации совпадает.
+ *
+ * @param seed - зерно
+ * @returns функция, дающая числа от 0 до 1
+ */
+function createSeededRandom(seed: number): () => number {
+  let seedState = seed;
+
+  return () => {
+    seedState = (seedState + 0x6d2b79f5) | 0;
+
+    let mixedBits = Math.imul(seedState ^ (seedState >>> 15), 1 | seedState);
+
+    mixedBits =
+      (mixedBits + Math.imul(mixedBits ^ (mixedBits >>> 7), 61 | mixedBits))
+      ^ mixedBits;
+
+    return ((mixedBits ^ (mixedBits >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Округление до заданного числа знаков после запятой.
+ *
+ * @param amount - число
+ * @param digits - знаков после запятой
+ * @returns округлённое число
+ */
+function roundTo(amount: number, digits: number): number {
+  return Number(amount.toFixed(digits));
+}
+
+/**
+ * Огоньки ёлки вразброс по всей кроне: не ближе
+ * `HOME_HERO_FESTIVE_LIGHT_SPACING` друг к другу, цвет случайный, но не как у
+ * предыдущего огонька. У каждого свой период и сдвиг мигания — гаснут и
+ * загораются по одному, без общего такта.
+ *
+ * @param tree - ёлка
+ * @returns огоньки от центра ёлки
+ */
+export function getFestiveTreeLights(
+  tree: HomeMapFestiveTree,
+): HomeMapFestiveLight[] {
+  const nextRandom = createSeededRandom(
+    Math.round(tree.x * HOME_HERO_FESTIVE_SEED_MULTIPLIER + tree.y),
+  );
+
+  const lightSpacing = tree.radius * HOME_HERO_FESTIVE_LIGHT_SPACING;
+  const lights: HomeMapFestiveLight[] = [];
+  const colorCount = HOME_HERO_FESTIVE_LIGHT_COLORS.length;
+  const spread = HOME_HERO_FESTIVE_LIGHT_SPREAD;
+  const period = HOME_HERO_FESTIVE_LIGHT_DURATION;
+
+  let colorIndex = Math.floor(nextRandom() * colorCount);
+
+  for (
+    let attempt = 0;
+    attempt < HOME_HERO_FESTIVE_LIGHT_ATTEMPTS
+    && lights.length < HOME_HERO_FESTIVE_LIGHTS_PER_TREE;
+    attempt++
+  ) {
+    // Корень — чтобы огоньки ложились по площади кроны ровно, а не жались
+    // к центру
+    const distance =
+      tree.radius
+      * (spread.min + (spread.max - spread.min) * Math.sqrt(nextRandom()));
+
+    const angle = nextRandom() * Math.PI * 2;
+
+    const offsetX = roundTo(
+      Math.cos(angle) * distance,
+      HOME_HERO_FESTIVE_COORDINATE_DIGITS,
+    );
+
+    const offsetY = roundTo(
+      Math.sin(angle) * distance,
+      HOME_HERO_FESTIVE_COORDINATE_DIGITS,
+    );
+
+    const isCrowded = lights.some(
+      (placedLight) =>
+        Math.hypot(placedLight.x - offsetX, placedLight.y - offsetY)
+        < lightSpacing,
+    );
+
+    if (isCrowded) {
+      continue;
+    }
+
+    // Сдвиг на 1…(число цветов − 1): цвет не повторяет предыдущий
+    colorIndex =
+      (colorIndex + 1 + Math.floor(nextRandom() * (colorCount - 1)))
+      % colorCount;
+
+    const duration = roundTo(
+      period.min + nextRandom() * (period.max - period.min),
+      HOME_HERO_FESTIVE_TIMING_DIGITS,
+    );
+
+    lights.push({
+      x: offsetX,
+      y: offsetY,
+      color:
+        HOME_HERO_FESTIVE_LIGHT_COLORS[colorIndex]
+        ?? HOME_HERO_FESTIVE_LIGHT_FALLBACK_COLOR,
+      duration,
+      delay: roundTo(-nextRandom() * duration, HOME_HERO_FESTIVE_TIMING_DIGITS),
+    });
+  }
+
+  return lights;
+}
+
+/**
+ * Доля в процентах для CSS.
+ *
+ * @param part - часть
+ * @param total - целое
+ * @returns строка вида `12.5%`
+ */
+function toPercent(part: number, total: number): string {
+  return `${roundTo((part / total) * HOME_HERO_PERCENT_SCALE, HOME_HERO_FESTIVE_PERCENT_DIGITS)}%`;
+}
+
+/**
+ * `viewBox` квадрата с центром в начале координат.
+ *
+ * @param halfSide - половина стороны
+ * @returns строка `viewBox`
+ */
+function getCenteredViewBox(halfSide: number): string {
+  return getHomeMapViewBox({
+    x: -halfSide,
+    y: -halfSide,
+    width: halfSide * 2,
+    height: halfSide * 2,
+  });
+}
+
+/**
+ * Звезда на макушке ёлки — путь SVG от центра кроны.
+ *
+ * @param radius - радиус кроны
+ * @returns атрибут `d`
+ */
+export function getFestiveStarPath(radius: number): string {
+  const outerRadius = radius * HOME_HERO_FESTIVE_STAR.outerRatio;
+  const innerRadius = outerRadius * HOME_HERO_FESTIVE_STAR.innerRatio;
+  const cornerCount = HOME_HERO_FESTIVE_STAR_RAYS * 2;
+
+  const corners = Array.from({ length: cornerCount }, (_, cornerIndex) => {
+    const distance = cornerIndex % 2 === 0 ? outerRadius : innerRadius;
+
+    // Первый луч смотрит вверх
+    const angle = (cornerIndex * Math.PI * 2) / cornerCount - Math.PI / 2;
+
+    const cornerX = roundTo(
+      Math.cos(angle) * distance,
+      HOME_HERO_FESTIVE_COORDINATE_DIGITS,
+    );
+
+    const cornerY = roundTo(
+      Math.sin(angle) * distance,
+      HOME_HERO_FESTIVE_COORDINATE_DIGITS,
+    );
+
+    return `${cornerX} ${cornerY}`;
+  });
+
+  return `M${corners.join('L')}Z`;
+}
+
+/**
+ * Ёлка, готовая к показу над картой: слой ёлки в процентах холста (холст
+ * совпадает с картой, поэтому слой лежит ровно на нарисованной ёлке на любой
+ * ширине шапки), звезда и огоньки — каждый своим слоем в процентах слоя ёлки,
+ * со своим периодом и сдвигом мигания.
+ *
+ * @param tree - ёлка
+ * @returns всё, что нужно разметке
+ */
+export function getFestiveTreeView(
+  tree: HomeMapFestiveTree,
+): HomeMapFestiveTreeView {
+  const boxHalf = tree.radius * HOME_HERO_FESTIVE_TREE_BOX_RATIO;
+  const boxSide = boxHalf * 2;
+  const glowRadius = tree.radius * HOME_HERO_FESTIVE_LIGHT_GLOW_RATIO;
+
+  const lights = getFestiveTreeLights(tree).map((festiveLight) => ({
+    key: `${festiveLight.x}:${festiveLight.y}`,
+    color: festiveLight.color,
+    style: {
+      left: toPercent(festiveLight.x - glowRadius + boxHalf, boxSide),
+      top: toPercent(festiveLight.y - glowRadius + boxHalf, boxSide),
+      width: toPercent(glowRadius * 2, boxSide),
+      animationDuration: `${festiveLight.duration}s`,
+      animationDelay: `${festiveLight.delay}s`,
+    },
+  }));
+
+  return {
+    key: `${tree.x}:${tree.y}`,
+    style: {
+      left: toPercent(
+        tree.x - boxHalf - HOME_HERO_MAP_VIEWBOX.x,
+        HOME_HERO_MAP_VIEWBOX.width,
+      ),
+      top: toPercent(
+        tree.y - boxHalf - HOME_HERO_MAP_VIEWBOX.y,
+        HOME_HERO_MAP_VIEWBOX.height,
+      ),
+      width: toPercent(boxSide, HOME_HERO_MAP_VIEWBOX.width),
+    },
+    viewBox: getCenteredViewBox(boxHalf),
+    starPath: getFestiveStarPath(tree.radius),
+    starHaloRadius: tree.radius * HOME_HERO_FESTIVE_STAR.haloRatio,
+    lights,
+    lightViewBox: getCenteredViewBox(glowRadius),
+    lightGlowRadius: glowRadius,
+    lightCoreRadius: tree.radius * HOME_HERO_FESTIVE_LIGHT_CORE_RATIO,
+  };
+}
+
+/**
+ * Зимний ли сезон для карты шапки.
+ *
+ * @param date - дата, по которой решаем
+ * @returns `true` в декабре, январе и феврале
+ */
+export function isHomeHeroWinter(date: Date): boolean {
+  return HOME_HERO_WINTER_MONTHS.has(date.getMonth());
+}
 
 /**
  * Длина в единицах карты. Фигуры карты шапки стоят на сцене, где единица карты

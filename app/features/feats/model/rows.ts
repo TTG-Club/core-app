@@ -287,6 +287,14 @@ export interface FeatSpellPickRow {
   requiredLevel: number | undefined;
 
   /**
+   * Ступени количества по уровням; пусто — количество не растёт и задано
+   * `count` с уровня `requiredLevel`. Заговоры волшебника: три с первого
+   * уровня, четыре с четвёртого, пять с десятого — одной порцией, а не тремя.
+   * Ступень называет, сколько всего выбрано к своему уровню.
+   */
+  scaling: Array<FeatChoiceScaling>;
+
+  /**
    * Откуда пул. «Таинственный арканум» ищет по кругу и списку колдуна; умение
    * «выберите одно из этих трёх заклинаний» перечисляет их — круг и списки
    * классов у такой порции не спрашиваются, они у каждой записи свои.
@@ -353,10 +361,11 @@ export interface FeatGrantedSpellGroupRow {
   level: number | undefined;
 
   /**
-   * Характеристика, от которой считаются заклинания группы; не задана — берётся
-   * выше: ответом игрока, характеристикой записи либо характеристикой класса.
+   * Характеристики, от которых считаются заклинания группы. Пусто — берётся
+   * выше: ответом игрока, характеристикой записи либо характеристикой класса;
+   * одна — она и есть; несколько — игрок выбирает одну при взятии записи.
    */
-  spellcastingAbility: AbilityKey | undefined;
+  spellcastingAbilities: Array<AbilityKey>;
 
   /** Заклинания группы не занимают подготовку. */
   alwaysPrepared: boolean;
@@ -367,6 +376,13 @@ export interface FeatGrantedSpellGroupRow {
    * то же правило задаётся кругом (`mode: 'SLOTS'`).
    */
   limitedBySlots: boolean;
+
+  /**
+   * Ключ ресурса записи, за счёт которого перечисленные заклинания можно
+   * наложить без ячейки (`FeatGrantedSpellRef.freeCastCounter`); `undefined` —
+   * только ячейками. У списка класса не используется.
+   */
+  freeCastCounter: string | undefined;
 }
 
 /**
@@ -804,6 +820,7 @@ export function createSpellPickRow(takenKeys: Array<string>): FeatSpellPickRow {
     countEqualsProficiencyBonus: false,
     label: '',
     requiredLevel: undefined,
+    scaling: [],
     source: 'FILTER',
     spells: [],
     alwaysPrepared: false,
@@ -823,9 +840,10 @@ export function createGrantedSpellGroupRow(): FeatGrantedSpellGroupRow {
     classes: [],
     mode: 'ANY',
     level: undefined,
-    spellcastingAbility: undefined,
+    spellcastingAbilities: [],
     alwaysPrepared: false,
     limitedBySlots: false,
+    freeCastCounter: undefined,
   };
 }
 
@@ -834,6 +852,63 @@ export function createGrantedSpellBlock(): FeatGrantedSpellBlock {
   return {
     groups: [],
   };
+}
+
+/** Пункт выбора ресурса записи: ключ и название. */
+export interface FeatCounterOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Значение селекта «без ячейки за счёт ресурса», когда ресурс не выбран:
+ * пустая строка значением пункта у селекта не годится.
+ */
+export const FREE_CAST_COUNTER_NONE = '__slots-only__';
+
+/**
+ * Ресурсы записи пунктами выбора — для полей, которые ссылаются на ресурс этой
+ * же записи («без ячейки за счёт ресурса» у выдачи заклинаний). Ресурс без
+ * ключа пропускается, повтор ключа — тоже: ссылка идёт по ключу.
+ *
+ * @param lists ресурсы записи: свои, умений, вариантов.
+ * @returns пункты в порядке первого появления ключа.
+ */
+export function buildFeatCounterOptions(
+  ...lists: ReadonlyArray<ReadonlyArray<FeatCounter>>
+): Array<FeatCounterOption> {
+  const byKey = new Map<string, FeatCounterOption>();
+
+  for (const counter of lists.flat()) {
+    const key = counter.key.trim();
+
+    if (key && !byKey.has(key)) {
+      byKey.set(key, { value: key, label: counter.name.trim() || key });
+    }
+  }
+
+  return [...byKey.values()];
+}
+
+/**
+ * Пункты выбора ресурса из нескольких источников без повтора ключа: первый
+ * пункт ключа остаётся.
+ *
+ * @param lists пункты по источникам.
+ * @returns пункты в порядке первого появления ключа.
+ */
+export function mergeFeatCounterOptions(
+  ...lists: ReadonlyArray<ReadonlyArray<FeatCounterOption>>
+): Array<FeatCounterOption> {
+  const byKey = new Map<string, FeatCounterOption>();
+
+  for (const option of lists.flat()) {
+    if (!byKey.has(option.value)) {
+      byKey.set(option.value, option);
+    }
+  }
+
+  return [...byKey.values()];
 }
 
 /** Пустой выбор заклинаний: черта заклинаний не даёт. */
@@ -1075,6 +1150,7 @@ function toSpellPickRow(choice: FeatChoice): FeatSpellPickRow {
     countEqualsProficiencyBonus: choice.countEqualsProficiencyBonus,
     label: choice.label,
     requiredLevel: choice.requiredLevel,
+    scaling: (choice.scaling ?? []).map((step) => ({ ...step })),
     source: spells.length ? 'LIST' : 'FILTER',
     spells,
     alwaysPrepared: choice.alwaysPrepared ?? false,
@@ -1488,6 +1564,48 @@ function toPrerequisiteRows(
 }
 
 /**
+ * Характеристики группы выдачи одним списком: в механике одна лежит своим полем,
+ * а выбор из нескольких — отдельным.
+ *
+ * @param fields характеристика и варианты выбора группы из механики.
+ * @param fields.spellcastingAbility одна характеристика группы.
+ * @param fields.spellcastingAbilityOptions характеристики на выбор игрока.
+ * @returns характеристики группы; пусто — группа их не задаёт.
+ */
+function getGroupAbilities(fields: {
+  spellcastingAbility?: AbilityKey;
+  spellcastingAbilityOptions?: Array<AbilityKey>;
+}): Array<AbilityKey> {
+  if (fields.spellcastingAbilityOptions?.length) {
+    return [...fields.spellcastingAbilityOptions];
+  }
+
+  return fields.spellcastingAbility ? [fields.spellcastingAbility] : [];
+}
+
+/**
+ * Поля механики из характеристик группы: обратный ход {@link getGroupAbilities}.
+ *
+ * Одна характеристика пишется прежним полем — его читают все потребители, и
+ * запись без выбора не меняет формы. Выбор из нескольких уезжает своим полем, а
+ * прежнее остаётся пустым: иначе потребитель, не знающий о выборе, молча
+ * посчитал бы заклинания от первого варианта, не спросив игрока.
+ *
+ * @param abilities характеристики группы.
+ * @returns поля характеристики для механики.
+ */
+function toGroupAbilityFields(abilities: Array<AbilityKey>): {
+  spellcastingAbility: AbilityKey | undefined;
+  spellcastingAbilityOptions: Array<AbilityKey> | undefined;
+} {
+  return {
+    spellcastingAbility: abilities.length === 1 ? abilities[0] : undefined,
+    spellcastingAbilityOptions:
+      abilities.length > 1 ? [...abilities] : undefined,
+  };
+}
+
+/**
  * Группы выдачи из механики.
  *
  * Перечисленные ссылки группируются по уровню открытия: в механике они лежат плоским
@@ -1512,21 +1630,25 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     // Характеристика и подготовка входят в ключ: заклинания, которые считаются
     // от разных характеристик, — разные группы, даже если приходят на одном
     // уровне. Сложи их в одну — и настройка одного стёрла бы настройку другого
-    const ability = spell.spellcastingAbility ?? '';
+    const abilities = getGroupAbilities(spell);
+    const ability = abilities.join(',');
     const prepared = spell.alwaysPrepared ?? grant.alwaysPrepared;
     // Отметка «по ячейкам» — тоже: иначе заклинание с ней и без неё на одном
     // уровне слились бы, и отметка досталась бы обоим либо пропала у обоих
     const limitedBySlots = spell.limitedBySlots ?? false;
-    const key = `${level}:${ability}:${prepared}:${limitedBySlots}`;
+    // Ресурс «без ячейки» — тоже: заклинания с ним и без него — разные группы
+    const freeCastCounter = spell.freeCastCounter ?? '';
+    const key = `${level}:${ability}:${prepared}:${limitedBySlots}:${freeCastCounter}`;
 
     let group = listed.get(key);
 
     if (!group) {
       group = createGrantedSpellGroupRow();
       group.requiredLevel = level > 1 ? level : undefined;
-      group.spellcastingAbility = spell.spellcastingAbility;
+      group.spellcastingAbilities = abilities;
       group.alwaysPrepared = prepared;
       group.limitedBySlots = limitedBySlots;
+      group.freeCastCounter = freeCastCounter || undefined;
       listed.set(key, group);
       block.groups.push(group);
     }
@@ -1540,7 +1662,7 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     group.source = 'CLASS_LIST';
     group.requiredLevel = classList.requiredLevel;
     group.classes = classList.classes.map((reference) => ({ ...reference }));
-    group.spellcastingAbility = classList.spellcastingAbility;
+    group.spellcastingAbilities = getGroupAbilities(classList);
     group.alwaysPrepared = classList.alwaysPrepared ?? grant.alwaysPrepared;
 
     if (classList.maxLevelFromSlots) {
@@ -1586,7 +1708,7 @@ function fromGrantedSpellBlock(
         level: group.mode === 'EXACT' ? group.level : undefined,
         maxLevel: group.mode === 'UP_TO' ? group.level : undefined,
         maxLevelFromSlots: group.mode === 'SLOTS' ? true : undefined,
-        spellcastingAbility: group.spellcastingAbility,
+        ...toGroupAbilityFields(group.spellcastingAbilities),
         // Отметка пишется всегда, а не только взведённая: у записи есть своя,
         // прежняя, и пропуск снятой отметки означал бы «как у записи» — то есть
         // ровно обратное тому, что снял автор
@@ -1604,8 +1726,10 @@ function fromGrantedSpellBlock(
         // Пишется только взведённая: снятая отметка и её отсутствие значат одно
         // и то же, а старые записи остаются байт в байт прежними
         limitedBySlots: group.limitedBySlots ? true : undefined,
-        spellcastingAbility: group.spellcastingAbility,
+        ...toGroupAbilityFields(group.spellcastingAbilities),
         alwaysPrepared: group.alwaysPrepared,
+        // Только выбранный ресурс: отсутствие поля и есть «только ячейками»
+        freeCastCounter: group.freeCastCounter || undefined,
       });
     }
   }
@@ -1687,6 +1811,23 @@ export function toFeatEditorRows(
   return rows;
 }
 
+/**
+ * Ступени роста в том виде, в каком их пишет механика: по возрастанию уровня
+ * и без пустых. Ступень без уровня или без количества ничего не описывает: у
+ * потребителя она превратилась бы в выбор ни из чего.
+ *
+ * @param scaling ступени строки редактора.
+ * @returns ступени механики; пусто — количество не растёт.
+ */
+function normalizeChoiceScaling(
+  scaling: Array<FeatChoiceScaling> | undefined,
+): Array<FeatChoiceScaling> {
+  return (scaling ?? [])
+    .filter((step) => step.level > 0 && step.count > 0)
+    .map((step) => ({ level: step.level, count: step.count }))
+    .sort((left, right) => left.level - right.level);
+}
+
 /** Общие поля выбора: подпись, количество, набор, отдых и уровень открытия. */
 function toBaseChoice(
   row: {
@@ -1703,11 +1844,7 @@ function toBaseChoice(
   key: string,
   type: FeatChoiceType,
 ): FeatChoice {
-  // Ступень без уровня или без количества ничего не описывает: у потребителя
-  // она превратилась бы в выбор ни из чего
-  const scaling = (row.scaling ?? [])
-    .filter((step) => step.level > 0 && step.count > 0)
-    .sort((left, right) => left.level - right.level);
+  const scaling = normalizeChoiceScaling(row.scaling);
 
   return {
     key,
@@ -1859,12 +1996,18 @@ function toSpellChoices(
         ...(spell.name ? { name: spell.name } : {}),
       }));
 
+    const scaling = normalizeChoiceScaling(pick.scaling);
+
     choices.push({
       ...createEmptyChoice(key, isCantrip ? 'CANTRIP' : 'SPELL'),
       label: pick.label.trim(),
       count: pick.count,
-      countEqualsProficiencyBonus: pick.countEqualsProficiencyBonus,
+      // Ступени и «по бонусу мастерства» — два разных способа задать число:
+      // лист при ступенях берёт их, и флаг расходился бы с ними
+      countEqualsProficiencyBonus:
+        !scaling.length && pick.countEqualsProficiencyBonus,
       requiredLevel: pick.requiredLevel,
+      scaling: scaling.length ? scaling : undefined,
       // Снятая отметка не пишется: её отсутствие и значит «готовить нужно»
       alwaysPrepared: pick.alwaysPrepared || undefined,
       options: isList ? listed : [],

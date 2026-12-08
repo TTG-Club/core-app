@@ -16,6 +16,8 @@
 
   const localScores = ref<AbilityScores>({ ...ZERO_SCORES });
 
+  const isSettingsOpen = ref(false);
+
   const budget = ref(POINT_BUY_BUDGET);
   const minScore = ref(POINT_BUY_MIN_SCORE);
   const maxScore = ref(POINT_BUY_MAX_SCORE);
@@ -115,7 +117,9 @@
   <div
     class="flex flex-col gap-4 rounded-xl border border-default bg-muted p-4"
   >
-    <UCollapsible class="flex flex-col gap-4">
+    <!-- Заголовок вне UCollapsible: его default-слот целиком становится
+         триггером, и панель открывалась тапом по любому месту строки. -->
+    <div class="flex flex-col">
       <div class="flex items-start justify-between gap-4">
         <div
           class="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-4"
@@ -139,78 +143,86 @@
           color="neutral"
           variant="subtle"
           size="sm"
+          aria-label="Настройки покупки очков"
+          :aria-expanded="isSettingsOpen"
+          @click="isSettingsOpen = !isSettingsOpen"
         />
       </div>
 
-      <template #content>
-        <div class="flex flex-col gap-4">
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <UFormField
-              label="Бюджет очков"
-              help="Всего очков на распределение"
-            >
-              <UInputNumber v-model="budget" />
-            </UFormField>
-
-            <UFormField
-              label="Минимум"
-              help="Мин. значение"
-            >
-              <UInputNumber
-                v-model="minScore"
-                :min="3"
-                :max="maxScore"
-              />
-            </UFormField>
-
-            <UFormField
-              label="Максимум"
-              help="Макс. значение"
-            >
-              <UInputNumber
-                v-model="maxScore"
-                :min="minScore"
-                :max="18"
-              />
-            </UFormField>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <div class="text-sm font-medium">
-              Стоимость значений
-              <span class="block text-xs font-normal text-secondary">
-                Стоимость в очках
-              </span>
-            </div>
-
-            <div
-              class="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8"
-            >
-              <UFieldGroup
-                v-for="score in costRange"
-                :key="score"
-                size="sm"
-                class="flex"
+      <UCollapsible
+        v-model:open="isSettingsOpen"
+        :ui="{ content: 'pt-4' }"
+      >
+        <template #content>
+          <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <UFormField
+                label="Бюджет очков"
+                help="Всего очков на распределение"
               >
-                <UBadge
-                  :label="String(score)"
-                  color="neutral"
-                  variant="subtle"
-                  class="w-8 justify-center"
-                />
+                <UInputNumber v-model="budget" />
+              </UFormField>
 
+              <UFormField
+                label="Минимум"
+                help="Мин. значение"
+              >
                 <UInputNumber
-                  v-model="costs[score]"
-                  class="min-w-0 flex-1 text-center"
-                  placeholder="0"
-                  :disabled="score < minScore || score > maxScore"
+                  v-model="minScore"
+                  :min="3"
+                  :max="maxScore"
                 />
-              </UFieldGroup>
+              </UFormField>
+
+              <UFormField
+                label="Максимум"
+                help="Макс. значение"
+              >
+                <UInputNumber
+                  v-model="maxScore"
+                  :min="minScore"
+                  :max="18"
+                />
+              </UFormField>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <div class="text-sm font-medium">
+                Стоимость значений
+                <span class="block text-xs font-normal text-secondary">
+                  Стоимость в очках
+                </span>
+              </div>
+
+              <div
+                class="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8"
+              >
+                <UFieldGroup
+                  v-for="score in costRange"
+                  :key="score"
+                  size="sm"
+                  class="flex"
+                >
+                  <UBadge
+                    :label="String(score)"
+                    color="neutral"
+                    variant="subtle"
+                    class="w-8 justify-center"
+                  />
+
+                  <UInputNumber
+                    v-model="costs[score]"
+                    class="min-w-0 flex-1 text-center"
+                    placeholder="0"
+                    :disabled="score < minScore || score > maxScore"
+                  />
+                </UFieldGroup>
+              </div>
             </div>
           </div>
-        </div>
-      </template>
-    </UCollapsible>
+        </template>
+      </UCollapsible>
+    </div>
 
     <!-- Поле под подписью — как в остальных вкладках набора: в узкой плитке
          строка «подпись + контрол» не помещается. -->

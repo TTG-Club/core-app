@@ -107,3 +107,26 @@ export type VttgDocsSettingsUpdate = Pick<
   VttgDocsSettings,
   'isReleaseChannelPublic' | 'releaseChannelRoles' | 'devChannelRoles'
 >;
+
+/**
+ * Лицензионное соглашение VTTG — тот же `docs/EULA.md`, что панель приложения
+ * показывает при первом запуске. Сборка VTTG выкладывает его в канал рядом с
+ * документацией.
+ */
+export interface VttgEula {
+  channel: VttgDocsChannel;
+  /** Заголовок первого уровня из файла. */
+  title: string;
+  /** HTML тела без заголовка первого уровня; собран так же, как страницы доков. */
+  html: string;
+  headings: VttgDocsHeading[];
+}
+
+/**
+ * Ответ соглашения: `eula: null` — в канале его ещё не выкладывали.
+ * `channels` — каналы, в которых посетитель может читать соглашение.
+ */
+export interface VttgEulaResponse {
+  eula: VttgEula | null;
+  channels: VttgDocsChannel[];
+}
