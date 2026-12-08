@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import type { VttgBuildRow, VttgBuildRowSize } from '../model';
 
+  import { useVttgDownloadStats } from '../composables';
   import {
     VTTG_BUILD_ROW_DIMMED_CLASS,
     VTTG_BUILD_ROW_SIZES,
@@ -19,6 +20,8 @@
     isLoading?: boolean;
     size?: VttgBuildRowSize;
   }>();
+
+  const { markDownload } = useVttgDownloadStats();
 
   const sizeClasses = computed(() => VTTG_BUILD_ROW_SIZES[size]);
 
@@ -96,6 +99,8 @@
       </UBadge>
 
       <template v-else>
+        <!-- Обычный @click, а не .left.exact.prevent: ссылка должна сработать
+             (файл качается по ней), а Ctrl/Shift+клик тоже скачивают — их считаем. -->
         <UButton
           v-for="action in row.actions"
           :key="action.fileName"
@@ -105,6 +110,7 @@
           :size="sizeClasses.button"
           color="primary"
           variant="soft"
+          @click="markDownload(action)"
         >
           {{ action.label }}
 

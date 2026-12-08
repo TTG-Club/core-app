@@ -68,6 +68,20 @@ export interface VttgBuildFileAction {
   /** Вес рядом с подписью — только когда файлов несколько и в строке его уже не показать. */
   size: string;
   downloadUrl: string;
+  /** Сборка, формат и версия файла — для статистики скачиваний. */
+  buildId: VttgBuildId;
+  format: string;
+  version: string | null;
+}
+
+/** Отметка о скачивании сборки для сервиса учёта. */
+export interface VttgDownloadMark {
+  app: string;
+  build: VttgBuildId;
+  format: string;
+  version?: string;
+  /** Логин вошедшего или идентификатор гостя. */
+  key: string;
 }
 
 /** Строка списка сборок: описание платформы плюс то, что нашлось в канале. */

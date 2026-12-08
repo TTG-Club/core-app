@@ -109,6 +109,27 @@ function formatBuildFileLabel(file: VttgBuildFile, isSingle: boolean): string {
   return BUILD_FORMAT_LABELS[file.format.toLowerCase()] ?? file.format;
 }
 
+/**
+ * Название файла сборки для статистики: «Windows · Установщик», «Linux ARM64 ·
+ * Пакет DEB». Неизвестная сборка или формат подписываются как пришли.
+ *
+ * @param buildId идентификатор сборки.
+ * @param format формат файла из манифеста.
+ * @returns подпись файла.
+ */
+export function formatVttgBuildFileName(
+  buildId: string,
+  format: string,
+): string {
+  const buildName =
+    VTTG_BUILDS.find((descriptor) => descriptor.id === buildId)?.name
+    ?? buildId;
+
+  const formatName = BUILD_FORMAT_LABELS[format.toLowerCase()] ?? format;
+
+  return `${buildName} · ${formatName}`;
+}
+
 /** Телефоны и планшеты: приложение Мастера на них не ставится. */
 const MOBILE_USER_AGENT_PATTERN = /android|iphone|ipad|ipod/i;
 
@@ -160,6 +181,9 @@ export function getVttgBuildGroupRows(
               ? formatFileSize(buildFile.size)
               : '',
           downloadUrl: buildFile.downloadUrl,
+          buildId: descriptor.id,
+          format: buildFile.format,
+          version: build?.version ?? null,
         })),
       };
     }),
