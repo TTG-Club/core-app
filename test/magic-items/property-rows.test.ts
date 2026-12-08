@@ -151,7 +151,7 @@ describe('строки блока свойств магического пред
 
     expect(
       findPropertyLines(magicItem, MAGIC_ITEM_PROPERTY_LABELS.extraDamage),
-    ).toEqual(['2к6 излучение – по исчадиям и нежити']);
+    ).toEqual(['2к6 урона излучением – по исчадиям и нежити']);
   });
 
   it('урон по любой цели не склеивает и условием не подписывает', () => {
@@ -159,7 +159,7 @@ describe('строки блока свойств магического пред
 
     expect(
       findPropertyLines(magicItem, MAGIC_ITEM_PROPERTY_LABELS.extraDamage),
-    ).toEqual(['2к6 огненный', '2к6 огненный']);
+    ).toEqual(['2к6 урона огнём', '2к6 урона огнём']);
   });
 
   it('разный урон по типам существ оставляет разными строками', () => {
@@ -170,7 +170,34 @@ describe('строки блока свойств магического пред
 
     expect(
       findPropertyLines(magicItem, MAGIC_ITEM_PROPERTY_LABELS.extraDamage),
-    ).toEqual(['2к6 излучение – по нежити', '1к6 огненный – по растениям']);
+    ).toEqual([
+      '2к6 урона излучением – по нежити',
+      '1к6 урона огнём – по растениям',
+    ]);
+  });
+
+  it('подписывает лечение хитами, а урон — видом урона', () => {
+    const magicItem = createMagicItemDetail([
+      '30@heal',
+      '1@heal',
+      '2к4+2@heal',
+      '5@heal.temp',
+      '1к6@dmg.cold',
+      '2к6@dmg.piercing',
+      '1к8',
+    ]);
+
+    expect(
+      findPropertyLines(magicItem, MAGIC_ITEM_PROPERTY_LABELS.extraDamage),
+    ).toEqual([
+      '30 хитов',
+      '1 хит',
+      '2к4+2 хитов',
+      '5 временных хитов',
+      '1к6 урона холодом',
+      '2к6 колющего урона',
+      '1к8 урона',
+    ]);
   });
 
   it('первой строкой показывает основной урон немагической основы', () => {
