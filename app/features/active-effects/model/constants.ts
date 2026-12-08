@@ -102,7 +102,7 @@ import {
 } from './triggerTypes';
 
 /** Версия системы dnd5e-2024, с которой снят порт справочников и подписей. */
-export const EFFECT_SYSTEM_VERSION = '0.12.18';
+export const EFFECT_SYSTEM_VERSION = '0.12.22';
 
 /** Язык сортировки пунктов меню «Готовые»: навыки ищут по русскому названию. */
 export const EFFECT_MENU_SORT_LOCALE = 'ru';
@@ -784,27 +784,41 @@ export function isSneakAttackKey(key: string): boolean {
   return SNEAK_ATTACK_KEYS.has(key);
 }
 
-/** Ключ типа существа: значение — ключ типа (`undead`), не число. */
-const CREATURE_TYPE_KEY = 'creatureType';
-
-/** Ключ второго типа существа: добавляется к своему, а не заменяет его. */
-const EXTRA_CREATURE_TYPE_KEY = 'creatureType.extra';
+/**
+ * Ключ строки, меняющей тип существа. Значение — ключ типа из справочника
+ * `EFFECT_CREATURE_CATEGORY_OPTIONS` (`undead`), а не формула. Зеркало
+ * `CREATURE_TYPE_CHANGE_KEY` VTTG.
+ */
+export const CREATURE_TYPE_CHANGE_KEY = 'creatureType';
 
 /**
- * Значение строки — ключ типа существа, а не формула: `creatureType`
- * и `creatureType.extra`.
+ * Ключ строки, ДОБАВЛЯЮЩЕЙ тип существа к своему. Отдельный ключ, а не режим:
+ * у строки `creatureType` режим не читается. Зеркало
+ * `CREATURE_TYPE_EXTRA_CHANGE_KEY` VTTG.
+ */
+export const CREATURE_TYPE_EXTRA_CHANGE_KEY = 'creatureType.extra';
+
+/** Ключи, чьё значение — тип существа из справочника, а режим не читается. */
+const CREATURE_TYPE_VALUE_KEYS: ReadonlySet<string> = new Set([
+  CREATURE_TYPE_CHANGE_KEY,
+  CREATURE_TYPE_EXTRA_CHANGE_KEY,
+]);
+
+/**
+ * Задаётся ли значение строки типом существа: тип либо заменяется, либо
+ * добавляется — по ключу, режим строки на него не влияет.
  *
  * @param key ключ изменения.
- * @returns `true`, если значение формулой не проверяют.
+ * @returns `true` для `creatureType` и `creatureType.extra`.
  */
 export function isCreatureTypeChangeKey(key: string): boolean {
-  return key === CREATURE_TYPE_KEY || key === EXTRA_CREATURE_TYPE_KEY;
+  return CREATURE_TYPE_VALUE_KEYS.has(key);
 }
 
 /**
  * Задаётся ли значение строки словом из списка или костью, а не формулой:
- * замены свойств оружия, тип урона заклинаний и характеристика спасброска
- * «Смертельного удара».
+ * замены свойств оружия, тип урона заклинаний, характеристика спасброска
+ * «Смертельного удара» и тип существа.
  *
  * @param key ключ изменения.
  * @returns `true`, если значение формулой не проверяют.
@@ -814,6 +828,7 @@ export function isOptionValueKey(key: string): boolean {
     isWeaponOverrideKey(key)
     || key === SPELL_DAMAGE_TYPE_KEY
     || key === SNEAK_ATTACK_SAVE_DOUBLE_KEY
+    || isCreatureTypeChangeKey(key)
   );
 }
 
@@ -848,9 +863,9 @@ export const EFFECT_TARGET_KEY_SUGGESTIONS: Array<Option<string>> = [
   },
 
   // Тип существа: его читают гейты урона «только по нежити» и условия
-  { value: CREATURE_TYPE_KEY, label: 'Тип существа' },
+  { value: CREATURE_TYPE_CHANGE_KEY, label: 'Тип существа' },
   {
-    value: EXTRA_CREATURE_TYPE_KEY,
+    value: CREATURE_TYPE_EXTRA_CHANGE_KEY,
     label: 'Тип существа: ещё один, в дополнение к своему',
   },
 
@@ -2934,6 +2949,8 @@ export const EFFECT_PHRASE_PARTS = {
   notPrefix: 'не ',
   clauseJoiner: '; ',
   saveDcPrefix: 'Сл ',
+  /** Между подписью ключа и значением, которое режима не читает. */
+  modelessValueJoiner: ': ',
 } as const;
 
 /** Фразы света эффекта: «излучает яркий свет 20 фт и тусклый ещё 20 фт». */
@@ -3262,6 +3279,8 @@ export const EFFECT_TRIGGER_PHRASE_PARTS = {
   maxHpPrefix: 'максимум хитов −',
   saveModeAdvantage: ' с преимуществом',
   saveModeDisadvantage: ' с помехой',
+  variantsPrefix: 'на выбор: ',
+  variantLabelJoiner: ' — ',
 } as const;
 
 /** Кого задевает «всем в радиусе» — в фразе. */
@@ -4811,6 +4830,33 @@ export const EFFECT_TRIGGERS_STEP_LABELS = {
   chargesEndsWhenEmpty: 'Последний заряд снимает эффект',
 } as const;
 
+/** Подписи раздела «Варианты на выбор» строки срабатывания. */
+export const EFFECT_TRIGGER_VARIANT_LABELS = {
+  title: 'Варианты на выбор',
+  icon: 'tabler:arrows-split-2',
+  hint:
+    'Владельцу уйдёт один вопрос «Какой вариант применить?» с пунктом «Не '
+    + 'применять». Спасбросок, действия, цена и своё условие — у каждого '
+    + 'варианта; событие, получатель, общее условие и предел — общие.',
+  empty:
+    'Вариантов нет: срабатывание выполняет свои действия. Добавьте варианты, '
+    + 'если владелец выбирает ОДИН из эффектов.',
+  add: 'Добавить вариант',
+  label: 'Подпись',
+  edit: 'Настроить',
+  editing: 'Настраивается',
+  moveUp: 'Выше',
+  moveDown: 'Ниже',
+  remove: 'Убрать вариант',
+  condition: 'Условие варианта',
+  conditionEmpty: 'вариант предлагается всегда',
+  ownFieldsHint:
+    'Спасбросок, действия и цена ниже — выбранного варианта: у срабатывания с '
+    + 'вариантами своих нет.',
+  titleJoiner: ' — ',
+  payHint: 'Цена варианта',
+} as const;
+
 /** Подписи строки срабатывания. */
 export const EFFECT_TRIGGER_ROW_LABELS = {
   event: 'Когда',
@@ -4936,6 +4982,11 @@ export const EFFECT_TRIGGER_ROW_LABELS = {
   recurringSaveTiming: 'Когда',
   tagStack: 'Счётчик',
   tagStackHint: 'Повторная отметка прибавляет ступень, а не заменяет прежнюю',
+  tagFlags: 'Правила, пока отметка лежит',
+  tagFlagsHint:
+    'Особые правила на носителе отметки: «цель не может совершать '
+    + 'провоцированные атаки до начала своего следующего хода». Снимаются '
+    + 'вместе с отметкой.',
   maxHpAmount: 'На сколько',
   maxHpAmountPlaceholder: DEFAULT_MAX_HP_REDUCTION,
   maxHpAmountHint: '@damage — урон события; можно число или кости',

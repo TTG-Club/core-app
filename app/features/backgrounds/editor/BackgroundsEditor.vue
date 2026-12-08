@@ -14,6 +14,7 @@
     FeatSpellListSpells,
   } from '~feats/editor/ui';
   import {
+    buildFeatCounterOptions,
     createFeatEditorRows,
     createFeatMechanics,
     ORIGIN_FEAT_CATEGORIES,
@@ -110,6 +111,11 @@
       state.value.editorRows = value;
     },
   });
+
+  /** Ресурсы предыстории для «без ячейки за счёт ресурса» у выдачи заклинаний. */
+  const counterOptions = computed(() =>
+    buildFeatCounterOptions(editorRows.value.counters),
+  );
 
   const toolChoice = computed({
     get: () => state.value.toolChoice ?? createBackgroundToolChoice(),
@@ -348,7 +354,10 @@
               </h2>
             </template>
 
-            <FeatGrantedSpells v-model="editorRows.grantedSpells" />
+            <FeatGrantedSpells
+              v-model="editorRows.grantedSpells"
+              :counter-options="counterOptions"
+            />
           </UCard>
 
           <UCard variant="subtle">

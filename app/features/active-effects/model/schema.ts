@@ -22,6 +22,7 @@ import type { EffectPaid, EffectPay, EffectPrice } from './pay';
 import type {
   EffectAreaChoice,
   EffectTrigger,
+  EffectTriggerVariant,
   NestedEffectTrigger,
 } from './triggerTypes';
 import type {
@@ -96,6 +97,8 @@ import {
   EFFECT_TRIGGER_REST_TYPES,
   EFFECT_TRIGGER_SAVE_MODES,
   EFFECT_TRIGGER_TURN_OWNERS,
+  explainTriggerVariantsIssue,
+  mapTriggerBranchActions,
   MAX_AREA_CHOICE_FORMULA_LENGTH,
   MAX_EFFECT_MOVE_COST_FEET,
   MAX_NOTIFY_TEXT_LENGTH,
@@ -105,6 +108,8 @@ import {
   MAX_TRIGGER_CHOICE_COUNT,
   MAX_TRIGGER_MOVE_DISTANCE,
   MAX_TRIGGER_PATH_FEET,
+  MAX_TRIGGER_VARIANT_LABEL_LENGTH,
+  MAX_TRIGGER_VARIANTS,
   MIN_DISPEL_LEVEL,
   MIN_EFFECT_MOVE_COST_FEET,
   MIN_REVIVE_HP,
@@ -684,6 +689,7 @@ const plainTriggerActionSchemas = [
     duration: durationSchema.optional().catch(undefined),
     durationFormula: triggerFormulaSchema,
     stack: z.literal(true).optional().catch(undefined),
+    flags: flagsSchema.optional().catch(undefined),
     on: triggerGateSchema,
   }),
   z.object({
@@ -935,12 +941,41 @@ const triggerActionSchema = z.discriminatedUnion('type', [
 ]);
 
 /**
- * Срабатывание. События следующих фаз разбираются, чтобы форма их не стирала.
+ * Вариант срабатывания «на выбор». Битый вариант выбрасывает всё
+ * срабатывание, а не только себя: без него вопрос предлагал бы не то, что
+ * записал автор.
  */
-const triggerSchema: z.ZodType<EffectTrigger> = z.object({
-  ...triggerShape,
+const triggerVariantSchema: z.ZodType<EffectTriggerVariant> = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().min(1).max(MAX_TRIGGER_VARIANT_LABEL_LENGTH),
+  condition: z.string().min(1).optional().catch(undefined),
+  save: triggerSaveSchema.optional(),
   actions: z.array(triggerActionSchema).min(1),
+  pay: paySchema,
 });
+
+/**
+ * Срабатывание. События следующих фаз разбираются, чтобы форма их не стирала.
+ * Действия — свои либо в вариантах; что с чем несовместимо, решает
+ * {@link explainTriggerVariantsIssue} — то же правило, что у формы.
+ */
+const triggerSchema: z.ZodType<EffectTrigger> = z
+  .object({
+    ...triggerShape,
+    actions: z.array(triggerActionSchema),
+    variants: z
+      .array(triggerVariantSchema)
+      .min(1)
+      .max(MAX_TRIGGER_VARIANTS)
+      .optional(),
+  })
+  .superRefine((trigger, context) => {
+    const issue = explainTriggerVariantsIssue(trigger);
+
+    if (issue) {
+      context.addIssue({ code: 'custom', message: issue });
+    }
+  });
 
 /** Срабатывания по одному: незнакомое событие выбрасывает одно срабатывание. */
 const triggersSchema = z
@@ -1218,14 +1253,11 @@ function migrateEffectDamagePart(part: EffectDamagePart): EffectDamagePart {
  * @returns срабатывание с типами урона в формулах.
  */
 function migrateTriggerDamageParts(trigger: EffectTrigger): EffectTrigger {
-  return {
-    ...trigger,
-    actions: trigger.actions.map((action) =>
-      action.type === 'damage'
-        ? { ...action, parts: action.parts.map(migrateEffectDamagePart) }
-        : action,
-    ),
-  };
+  return mapTriggerBranchActions(trigger, (action) =>
+    action.type === 'damage'
+      ? { ...action, parts: action.parts.map(migrateEffectDamagePart) }
+      : action,
+  );
 }
 
 /**

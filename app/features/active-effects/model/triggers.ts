@@ -20,18 +20,23 @@ import type {
   EffectTrigger,
   EffectTriggerAction,
   EffectTriggerActionGate,
+  EffectTriggerBranchFields,
   EffectTriggerEvent,
   EffectTriggerSave,
+  EffectTriggerVariant,
   LegacyTriggerKind,
 } from './triggerTypes';
 import type { ActiveEffect, EffectSaveTiming } from './types';
 
 import {
   CONDITION_LOST_TRIGGER_EVENTS,
+  DEFAULT_TRIGGER_VARIANT_LABEL,
   isEffectTag,
   LEGACY_TRIGGER_ID_PREFIX,
   LEGACY_TRIGGER_IDS,
+  listTriggerBranches,
   MOVEMENT_TRIGGER_EVENTS,
+  triggerHasVariants,
   TURN_TRIGGER_EVENTS,
 } from './triggerTypes';
 
@@ -48,6 +53,145 @@ const collectedTriggers = new WeakMap<ActiveEffect, readonly EffectTrigger[]>();
  */
 export function createEffectTriggerId(): string {
   return createEntityId(TRIGGER_ID_PREFIX);
+}
+
+/** Приставка id нового варианта срабатывания. */
+const TRIGGER_VARIANT_ID_PREFIX = 'variant';
+
+/**
+ * Новый вариант срабатывания: подпись с номером, без действий.
+ *
+ * @param position номер варианта в списке, с единицы.
+ * @param body спасбросок, действия и цена; нет — пустой вариант.
+ * @returns вариант.
+ */
+function createTriggerVariant(
+  position: number,
+  body: EffectTriggerBranchFields = { actions: [] },
+): EffectTriggerVariant {
+  return {
+    id: createEntityId(TRIGGER_VARIANT_ID_PREFIX),
+    label: `${DEFAULT_TRIGGER_VARIANT_LABEL} ${position}`,
+    actions: body.actions,
+    ...(body.save ? { save: body.save } : {}),
+    ...(body.pay ? { pay: body.pay } : {}),
+  };
+}
+
+/**
+ * Срабатывание с ещё одним вариантом в конце списка. Первый вариант забирает
+ * собственные спасбросок, действия и цену срабатывания: у срабатывания с
+ * вариантами их быть не должно, а настроенное терять нельзя.
+ *
+ * @param trigger срабатывание.
+ * @returns срабатывание с вариантами.
+ */
+export function addTriggerVariant(trigger: EffectTrigger): EffectTrigger {
+  const variants = trigger.variants ?? [];
+
+  if (variants.length > 0) {
+    return {
+      ...trigger,
+      variants: [...variants, createTriggerVariant(variants.length + 1)],
+    };
+  }
+
+  const { save, pay, actions, ...common } = trigger;
+
+  const hasOwnBody =
+    actions.length > 0 || save !== undefined || pay !== undefined;
+
+  const own = hasOwnBody
+    ? [createTriggerVariant(1, { save, actions, pay })]
+    : [];
+
+  return {
+    ...common,
+    actions: [],
+    variants: [...own, createTriggerVariant(own.length + 1)],
+  };
+}
+
+/**
+ * Срабатывание без варианта. Убран последний — его спасбросок, действия и
+ * цена возвращаются самому срабатыванию: оно снова обычное.
+ *
+ * @param trigger срабатывание с вариантами.
+ * @param index номер варианта.
+ * @returns срабатывание.
+ */
+export function removeTriggerVariant(
+  trigger: EffectTrigger,
+  index: number,
+): EffectTrigger {
+  const variants = trigger.variants ?? [];
+  const kept = variants.filter((_variant, entryIndex) => entryIndex !== index);
+
+  if (kept.length > 0) {
+    return { ...trigger, variants: kept };
+  }
+
+  const { variants: _variants, ...common } = trigger;
+  const last = variants[index];
+
+  return last
+    ? {
+        ...common,
+        actions: last.actions,
+        ...(last.save ? { save: last.save } : {}),
+        ...(last.pay ? { pay: last.pay } : {}),
+      }
+    : common;
+}
+
+/**
+ * Срабатывание с вариантом, переставленным на соседнее место: порядок
+ * вариантов — порядок в вопросе владельцу.
+ *
+ * @param trigger срабатывание с вариантами.
+ * @param index номер варианта.
+ * @param offset куда: -1 — выше, 1 — ниже.
+ * @returns срабатывание; за край списка — как было.
+ */
+export function moveTriggerVariant(
+  trigger: EffectTrigger,
+  index: number,
+  offset: -1 | 1,
+): EffectTrigger {
+  const variants = [...(trigger.variants ?? [])];
+  const target = index + offset;
+  const moved = variants[index];
+  const swapped = variants[target];
+
+  if (!moved || !swapped) {
+    return trigger;
+  }
+
+  variants[index] = swapped;
+  variants[target] = moved;
+
+  return { ...trigger, variants };
+}
+
+/**
+ * Срабатывание с изменённым вариантом.
+ *
+ * @param trigger срабатывание с вариантами.
+ * @param index номер варианта.
+ * @param variant новый вариант.
+ * @returns срабатывание.
+ */
+export function replaceTriggerVariant(
+  trigger: EffectTrigger,
+  index: number,
+  variant: EffectTriggerVariant,
+): EffectTrigger {
+  return {
+    ...trigger,
+    variants: (trigger.variants ?? []).map((entry, entryIndex) =>
+      entryIndex === index ? variant : entry,
+    ),
+  };
 }
 
 /**
@@ -361,11 +505,16 @@ export function triggerEventHasRestType(event: EffectTriggerEvent): boolean {
  * @returns годные ключи без повторов в порядке появления.
  */
 export function listTriggerTags(triggers: readonly EffectTrigger[]): string[] {
-  const tags = triggers.flatMap((trigger) =>
-    trigger.actions.flatMap((action) =>
-      action.type === 'applyTag' && isEffectTag(action.tag) ? [action.tag] : [],
-    ),
-  );
+  // Варианты «на выбор» ставят свои отметки — их условие тоже должно знать
+  const tags = triggers
+    .flatMap(listTriggerBranches)
+    .flatMap((trigger) =>
+      trigger.actions.flatMap((action) =>
+        action.type === 'applyTag' && isEffectTag(action.tag)
+          ? [action.tag]
+          : [],
+      ),
+    );
 
   return [...new Set(tags)];
 }
@@ -383,6 +532,8 @@ export function listTriggerTags(triggers: readonly EffectTrigger[]): string[] {
 function isPlainTrigger(trigger: EffectTrigger): boolean {
   return (
     trigger.condition === undefined
+    // Вариантов на выбор старые поля не знают
+    && !triggerHasVariants(trigger)
     && trigger.limit === undefined
     // Получателя старые поля не знают: урон каждый ход всегда про носителя
     && trigger.recipient === undefined

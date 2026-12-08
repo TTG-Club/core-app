@@ -2970,6 +2970,9 @@ export const SPELL_CASTING_UNIT_KINDS: Partial<
 > = {
   ACTION: 'action',
   BONUS: 'bonus',
+  // «Бонусное действие сразу после попадания» (кары паладина) — то же бонусное
+  // действие: в ход укладывается, в отборе стоит рядом с остальными бонусными
+  BONUS_AFTER_HIT: 'bonus',
   REACTION: 'reaction',
   RITUAL: null,
 };

@@ -67,6 +67,14 @@ describe('parseSpellCatalogMechanics', () => {
     expect(catalogMechanics.castingKinds).toEqual(['bonus', 'long']);
   });
 
+  it('«бонусное действие сразу после попадания» — бонусное действие', () => {
+    const catalogMechanics = parseSpellCatalogMechanics({
+      castingTime: [{ value: 1, unit: 'BONUS_AFTER_HIT', custom: null }],
+    });
+
+    expect(catalogMechanics.castingKinds).toEqual(['bonus']);
+  });
+
   it('пропускает ритуал и вариант без единицы', () => {
     const catalogMechanics = parseSpellCatalogMechanics({
       castingTime: [

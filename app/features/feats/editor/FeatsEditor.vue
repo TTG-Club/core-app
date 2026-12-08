@@ -14,6 +14,7 @@
   import { WorkshopEditorFormControls } from '~workshop/revision/ui';
 
   import {
+    buildFeatCounterOptions,
     createFeatEditorRows,
     createFeatMechanics,
     createPrerequisiteDetails,
@@ -102,6 +103,11 @@
       state.value.editorRows = value;
     },
   });
+
+  /** Ресурсы черты для «без ячейки за счёт ресурса» у выдачи заклинаний. */
+  const counterOptions = computed(() =>
+    buildFeatCounterOptions(editorRows.value.counters),
+  );
 
   const tabItems: Array<TabsItem> = [
     { label: FEAT_EDITOR_TABS.main, slot: 'main' },
@@ -219,6 +225,7 @@
             <FeatGrantedSpells
               v-model="editorRows.grantedSpells"
               can-limit-by-slots
+              :counter-options="counterOptions"
             />
           </UCard>
 

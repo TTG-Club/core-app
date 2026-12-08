@@ -81,8 +81,9 @@
           : ACTIVE_EFFECT_LABELS.changeKeyRequired,
         valueError: describeEffectChangeValueError(change),
         /**
-         * Характеристика и тип урона оружия, тип урона заклинаний — выбор из
-         * списка, не формула.
+         * Характеристика и тип урона оружия, тип урона заклинаний, тип
+         * существа — выбор из списка, не формула. Режим строки остаётся как
+         * есть: у типа существа его не читают, но и не переписывают.
          */
         valueOptions: getChangeValueOptions(change.key),
         /**

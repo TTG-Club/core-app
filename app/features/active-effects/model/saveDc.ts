@@ -143,10 +143,26 @@ function mapTriggerSaveDcs<Trigger extends EffectTrigger | NestedEffectTrigger>(
   trigger: Trigger,
   mapSave: SaveDcMapper,
 ): Trigger {
-  return {
+  const mapped = {
     ...trigger,
     ...(trigger.save ? { save: mapSave(trigger.save) } : {}),
     actions: trigger.actions.map((action) => mapActionSaveDcs(action, mapSave)),
+  };
+
+  // Варианты «на выбор» несут свои спасброски и наложения
+  if (!('variants' in trigger) || !trigger.variants) {
+    return mapped;
+  }
+
+  return {
+    ...mapped,
+    variants: trigger.variants.map((variant) => ({
+      ...variant,
+      ...(variant.save ? { save: mapSave(variant.save) } : {}),
+      actions: variant.actions.map((action) =>
+        mapActionSaveDcs(action, mapSave),
+      ),
+    })),
   };
 }
 
