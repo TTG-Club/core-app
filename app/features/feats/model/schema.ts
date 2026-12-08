@@ -227,6 +227,12 @@ const grantedSpellRefSchema = entityRefSchema.extend({
   // Выбор игрока из нескольких характеристик; одна — в поле выше
   spellcastingAbilityOptions: z.array(abilityKeySchema).optional(),
   alwaysPrepared: z.boolean().optional(),
+  // «Без ячейки за счёт ресурса» появилось позже: у ссылок до него поля нет —
+  // такие заклинания накладывались только ячейками. Ключ ресурса той же записи
+  freeCastCounter: z
+    .string()
+    .nullish()
+    .transform((value) => value?.trim() || undefined),
 });
 
 // Список класса, выдаваемый целиком: правило, а не перечень заклинаний. Круг
@@ -453,6 +459,7 @@ function toFeatMechanicsState(
         spellcastingAbility: spell.spellcastingAbility,
         spellcastingAbilityOptions: spell.spellcastingAbilityOptions,
         alwaysPrepared: spell.alwaysPrepared,
+        freeCastCounter: spell.freeCastCounter,
       })),
       classLists: (parsed.spells?.classLists ?? []).map((classList) => ({
         requiredLevel: classList.requiredLevel,

@@ -14,8 +14,11 @@ import { uniq } from 'es-toolkit';
 
 import {
   DAMAGE_FORMULA_DICE_SYMBOL,
+  DAMAGE_FORMULA_TAG_PREFIX,
   DAMAGE_TYPE_LABELS,
   describeDamageFormulaCreatureTypes,
+  getDamageFormulaTypes,
+  isHealingDamageFormula,
   listDamageFormulaCreatureTypes,
   parseDamageFormulaDice,
   parseDamageFormulaFlat,
@@ -23,11 +26,15 @@ import {
 
 import {
   MAGIC_ITEM_BONUS_NONE,
+  MAGIC_ITEM_DAMAGE_PHRASES,
+  MAGIC_ITEM_DAMAGE_UNTYPED_PHRASE,
+  MAGIC_ITEM_HEALING_FORMS,
   MAGIC_ITEM_PROPERTY_DASH,
   MAGIC_ITEM_PROPERTY_LABELS,
   MAGIC_ITEM_PROPERTY_PHRASES,
   MAGIC_ITEM_PROPERTY_REPLACED_DASH,
   MAGIC_ITEM_RECHARGE_EVENT_OPTIONS,
+  MAGIC_ITEM_TEMP_HEALING_FORMS,
 } from './constants';
 
 /** Строка блока свойств: название и готовое к показу значение. */
@@ -102,6 +109,65 @@ function formatDamagePart(formula: string): string {
 }
 
 /**
+ * Величина части: кости «2к6+1» или число «30»; `undefined` — формула сложнее.
+ *
+ * @param formula формула части урона.
+ * @returns величина части без типа урона.
+ */
+function formatDamageAmount(formula: string): string | undefined {
+  const dice = parseDamageFormulaDice(formula);
+
+  if (dice) {
+    const notation = `${dice.diceCount}${DAMAGE_FORMULA_DICE_SYMBOL}${dice.diceFaces}`;
+    const bonus = dice.bonus === 0 ? '' : getFormattedBonus(dice.bonus);
+
+    return `${notation}${bonus}`;
+  }
+
+  const flat = parseDamageFormulaFlat(formula);
+
+  return flat ? String(flat.amount) : undefined;
+}
+
+/**
+ * Часть дополнительного урона или лечения словами: «1к6 урона холодом»,
+ * «30 хитов», «5 временных хитов». Вид части задают токены формулы:
+ * `@heal` — лечение, `@heal.temp` — временные хиты, иначе — урон с типом из
+ * `@dmg.*`.
+ *
+ * @param formula формула части.
+ * @returns подпись части; `undefined` — формулу разобрать нельзя.
+ */
+function formatExtraDamagePart(formula: string): string | undefined {
+  const amount = formatDamageAmount(formula);
+
+  if (amount === undefined) {
+    return undefined;
+  }
+
+  if (isHealingDamageFormula(formula)) {
+    const forms = formula.includes(`${DAMAGE_FORMULA_TAG_PREFIX}heal.temp`)
+      ? MAGIC_ITEM_TEMP_HEALING_FORMS
+      : MAGIC_ITEM_HEALING_FORMS;
+
+    // Число склоняет слово, кости читаются как «сколько-то хитов».
+    const word = /^\d+$/.test(amount)
+      ? getPlural(Number(amount), forms)
+      : forms[2];
+
+    return `${amount} ${word}`;
+  }
+
+  const [damageType] = getDamageFormulaTypes(formula);
+
+  const phrase =
+    (damageType && MAGIC_ITEM_DAMAGE_PHRASES[damageType])
+    || MAGIC_ITEM_DAMAGE_UNTYPED_PHRASE;
+
+  return `${amount} ${phrase}`;
+}
+
+/**
  * Подпись части дополнительного урона. Типы существ читаются только у
  * разобранной формулы: сложную показываем как есть, и её токены видны сами.
  *
@@ -109,7 +175,7 @@ function formatDamagePart(formula: string): string {
  * @returns урон словами и типы существ, которым он достаётся.
  */
 function toExtraDamageCaption(formula: string): ExtraDamageCaption {
-  const damageLabel = formatParsedDamagePart(formula);
+  const damageLabel = formatExtraDamagePart(formula);
 
   return {
     damageLabel: damageLabel ?? formula,

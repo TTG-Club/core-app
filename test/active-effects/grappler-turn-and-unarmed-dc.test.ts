@@ -36,10 +36,12 @@ const GRAPPLER_CONDITION = `attack.landed === true && attack.kind === "unarmed" 
 const UNARMED_DC = '@unarmedDc';
 
 /**
- * Запасное число Сл после формы умения: 0 значит «Сл источника» только у
- * применяемого на цель, и форма поднимает его до наименьшей.
+ * Запасное число Сл проверки «вырваться» после формы умения: 0 значит «Сл
+ * источника» только у применяемого на цель, и форма поднимает его до
+ * наименьшей. У спасброска срабатывания так больше не делается — Сл 0 рядом с
+ * формулой остаётся нулём, как в системе 0.12.22.
  */
-const EDITOR_FALLBACK_DC = 1;
+const ESCAPE_FALLBACK_DC = 1;
 
 /**
  * Эффект черты «Борец: удар и захват» в том виде, в каком он записан на
@@ -113,21 +115,21 @@ function reopenAndSave(storedEffect: Record<string, unknown>): unknown {
 }
 
 describe('борец: удар и захват — эталон dev-сайта', () => {
-  it('«открыл → сохранил без изменений → данные те же» (запасные Сл 0 → 1)', () => {
-    // Запасное число Сл умения (у спасброска и у вырывания) форма поднимает до
-    // наименьшей — так делает и редактор системы: считается всё равно формула
+  it('«открыл → сохранил без изменений»: Сл 0 спасброска рядом с формулой остаётся нулём', () => {
+    // Запасное число Сл спасброска срабатывания форма больше не трогает: при
+    // сбое формулы Сл 1 проходил бы любой. Проверку «вырваться» система по-
+    // прежнему поднимает до наименьшей Сл места — считается всё равно формула
     const [storedTrigger] = GRAPPLER_EFFECT_TRIGGERS;
     const [storedAction] = storedTrigger?.actions ?? [];
 
     const expectedTrigger = {
       ...storedTrigger,
-      save: { ...storedTrigger?.save, dc: EDITOR_FALLBACK_DC },
       actions: [
         {
           ...storedAction,
           escape: {
             ...storedAction?.escape,
-            check: { ...storedAction?.escape.check, dc: EDITOR_FALLBACK_DC },
+            check: { ...storedAction?.escape.check, dc: ESCAPE_FALLBACK_DC },
           },
         },
       ],

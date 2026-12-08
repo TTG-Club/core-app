@@ -389,6 +389,13 @@ export interface FeatGrantedSpellGroupRow {
    * то же правило задаётся кругом (`mode: 'SLOTS'`).
    */
   limitedBySlots: boolean;
+
+  /**
+   * Ключ ресурса записи, за счёт которого перечисленные заклинания можно
+   * наложить без ячейки (`FeatGrantedSpellRef.freeCastCounter`); `undefined` —
+   * только ячейками. У списка класса не используется.
+   */
+  freeCastCounter: string | undefined;
 }
 
 /**
@@ -850,6 +857,7 @@ export function createGrantedSpellGroupRow(): FeatGrantedSpellGroupRow {
     spellcastingAbilities: [],
     alwaysPrepared: false,
     limitedBySlots: false,
+    freeCastCounter: undefined,
   };
 }
 
@@ -858,6 +866,63 @@ export function createGrantedSpellBlock(): FeatGrantedSpellBlock {
   return {
     groups: [],
   };
+}
+
+/** Пункт выбора ресурса записи: ключ и название. */
+export interface FeatCounterOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Значение селекта «без ячейки за счёт ресурса», когда ресурс не выбран:
+ * пустая строка значением пункта у селекта не годится.
+ */
+export const FREE_CAST_COUNTER_NONE = '__slots-only__';
+
+/**
+ * Ресурсы записи пунктами выбора — для полей, которые ссылаются на ресурс этой
+ * же записи («без ячейки за счёт ресурса» у выдачи заклинаний). Ресурс без
+ * ключа пропускается, повтор ключа — тоже: ссылка идёт по ключу.
+ *
+ * @param lists ресурсы записи: свои, умений, вариантов.
+ * @returns пункты в порядке первого появления ключа.
+ */
+export function buildFeatCounterOptions(
+  ...lists: ReadonlyArray<ReadonlyArray<FeatCounter>>
+): Array<FeatCounterOption> {
+  const byKey = new Map<string, FeatCounterOption>();
+
+  for (const counter of lists.flat()) {
+    const key = counter.key.trim();
+
+    if (key && !byKey.has(key)) {
+      byKey.set(key, { value: key, label: counter.name.trim() || key });
+    }
+  }
+
+  return [...byKey.values()];
+}
+
+/**
+ * Пункты выбора ресурса из нескольких источников без повтора ключа: первый
+ * пункт ключа остаётся.
+ *
+ * @param lists пункты по источникам.
+ * @returns пункты в порядке первого появления ключа.
+ */
+export function mergeFeatCounterOptions(
+  ...lists: ReadonlyArray<ReadonlyArray<FeatCounterOption>>
+): Array<FeatCounterOption> {
+  const byKey = new Map<string, FeatCounterOption>();
+
+  for (const option of lists.flat()) {
+    if (!byKey.has(option.value)) {
+      byKey.set(option.value, option);
+    }
+  }
+
+  return [...byKey.values()];
 }
 
 /** Пустой выбор заклинаний: черта заклинаний не даёт. */
@@ -1588,7 +1653,9 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
     // Отметка «по ячейкам» — тоже: иначе заклинание с ней и без неё на одном
     // уровне слились бы, и отметка досталась бы обоим либо пропала у обоих
     const limitedBySlots = spell.limitedBySlots ?? false;
-    const key = `${level}:${ability}:${prepared}:${limitedBySlots}`;
+    // Ресурс «без ячейки» — тоже: заклинания с ним и без него — разные группы
+    const freeCastCounter = spell.freeCastCounter ?? '';
+    const key = `${level}:${ability}:${prepared}:${limitedBySlots}:${freeCastCounter}`;
 
     let group = listed.get(key);
 
@@ -1598,6 +1665,7 @@ function toGrantedSpellBlock(grant: FeatSpellGrant): FeatGrantedSpellBlock {
       group.spellcastingAbilities = abilities;
       group.alwaysPrepared = prepared;
       group.limitedBySlots = limitedBySlots;
+      group.freeCastCounter = freeCastCounter || undefined;
       listed.set(key, group);
       block.groups.push(group);
     }
@@ -1677,6 +1745,8 @@ function fromGrantedSpellBlock(
         limitedBySlots: group.limitedBySlots ? true : undefined,
         ...toGroupAbilityFields(group.spellcastingAbilities),
         alwaysPrepared: group.alwaysPrepared,
+        // Только выбранный ресурс: отсутствие поля и есть «только ячейками»
+        freeCastCounter: group.freeCastCounter || undefined,
       });
     }
   }

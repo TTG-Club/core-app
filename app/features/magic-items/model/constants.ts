@@ -196,13 +196,51 @@ export const MAGIC_ITEM_RAW_PATH_SUFFIX = 'raw';
 /** Начало ключа запроса немагической основы для блока свойств. */
 export const MAGIC_ITEM_BASE_WEAPON_DATA_KEY = 'magic-items-base-weapon';
 
+/**
+ * Вид урона в строке «Дополнительно» после количества: «1к6 урона холодом»,
+ * «2к6 колющего урона». Ключи — типы урона справочника (`DAMAGE_TYPE_TAGS`).
+ */
+export const MAGIC_ITEM_DAMAGE_PHRASES: Record<string, string> = {
+  ACID: 'урона кислотой',
+  BLUDGEONING: 'дробящего урона',
+  COLD: 'урона холодом',
+  FAIR: 'урона огнём',
+  FIRE: 'урона огнём',
+  FORCE: 'урона силовым полем',
+  LIGHTNING: 'урона электричеством',
+  NECROTIC: 'некротического урона',
+  PIERCING: 'колющего урона',
+  POISON: 'урона ядом',
+  PSYCHIC: 'психического урона',
+  RADIANT: 'урона излучением',
+  SLASHING: 'рубящего урона',
+  THUNDER: 'урона звуком',
+};
+
+/** Вид урона без указанного типа: «1к6 урона». */
+export const MAGIC_ITEM_DAMAGE_UNTYPED_PHRASE = 'урона';
+
+/** Формы слова для лечения хитов: «1 хит», «2 хита», «30 хитов». */
+export const MAGIC_ITEM_HEALING_FORMS: [string, string, string] = [
+  'хит',
+  'хита',
+  'хитов',
+];
+
+/** Формы слова для временных хитов: «1 временный хит», «5 временных хитов». */
+export const MAGIC_ITEM_TEMP_HEALING_FORMS: [string, string, string] = [
+  'временный хит',
+  'временных хита',
+  'временных хитов',
+];
+
 /** Названия строк блока свойств на странице раздела. */
 export const MAGIC_ITEM_PROPERTY_LABELS = {
   baseDamage: 'Основной урон',
   attack: 'Бонус к атаке',
   damage: 'Бонус к урону',
   armorClass: 'Бонус к КД',
-  extraDamage: 'Дополнительный урон',
+  extraDamage: 'Дополнительно',
   charges: 'Заряды',
   recharge: 'Восстановление',
   chargeCost: 'Расход на применение',

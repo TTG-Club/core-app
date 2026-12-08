@@ -1,5 +1,8 @@
 <script setup lang="ts">
-  import type { FeatEditorLabelOverrides } from '~feats/model';
+  import type {
+    FeatCounterOption,
+    FeatEditorLabelOverrides,
+  } from '~feats/model';
 
   import type {
     ClassMechanicsHolderCreate,
@@ -16,7 +19,12 @@
     FeatSpellChoices,
     FeatSpellListSpells,
   } from '~feats/editor/ui';
-  import { createFeatEditorRows, createFeatMechanics } from '~feats/model';
+  import {
+    buildFeatCounterOptions,
+    createFeatEditorRows,
+    createFeatMechanics,
+    mergeFeatCounterOptions,
+  } from '~feats/model';
   import { EditorNestedSection } from '~ui/editor';
 
   import { getClassMechanicsFilledBlocksCount } from '../../../model';
@@ -37,12 +45,19 @@
    * Свёрнутым блоком, а не полями рядом с описанием: у большинства умений
    * механики нет вовсе, а развёрнутая она заслоняла бы список умений.
    */
-  const { titles, labels } = defineProps<{
+  const {
+    titles,
+    labels,
+    counterOptions = [],
+  } = defineProps<{
     /** Подписи блоков: источник даров у умения и у варианта называется по-разному. */
     titles: ClassMechanicsTitles;
 
     /** Поправки к подписям редакторов механики — они общие с чертой. */
     labels: FeatEditorLabelOverrides;
+
+    /** Ресурсы записи — для «без ячейки за счёт ресурса» у выдачи заклинаний. */
+    counterOptions?: ReadonlyArray<FeatCounterOption>;
   }>();
 
   const holder = defineModel<ClassMechanicsHolderCreate>({ required: true });
@@ -67,6 +82,17 @@
       holder.value.mechanics = value;
     },
   });
+
+  /**
+   * Ресурсы для «без ячейки за счёт ресурса»: переданные записью и свои
+   * ресурсы этого умения или варианта, ещё не учтённые записью.
+   */
+  const spellCounterOptions = computed(() =>
+    mergeFeatCounterOptions(
+      counterOptions,
+      buildFeatCounterOptions(editorRows.value.counters),
+    ),
+  );
 
   const filledBlocksCount = computed(() =>
     getClassMechanicsFilledBlocksCount(holder.value),
@@ -104,6 +130,7 @@
         v-model="editorRows.grantedSpells"
         :labels="labels"
         :title="titles.spells"
+        :counter-options="spellCounterOptions"
       />
 
       <FeatSpellChoices
