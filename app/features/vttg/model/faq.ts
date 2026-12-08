@@ -26,6 +26,12 @@ export const VTTG_FAQ_SEO = {
 /** Якорь раздела «Приложение и данные» — в нём лежат системные требования. */
 export const VTTG_FAQ_APP_GROUP_ID = 'app';
 
+/**
+ * Вопрос о системных требованиях: значение пункта аккордеона и якорь в адресе.
+ * Переход по такому якорю раскрывает вопрос.
+ */
+export const VTTG_FAQ_REQUIREMENTS_ENTRY_ID = 'requirements';
+
 /** Вступление над разделами. */
 export const VTTG_FAQ_INTRO =
   'Собрали ответы на вопросы, которые чаще всего задают о виртуальном столе. Не нашли свой — спросите в нашем Discord или Telegram.';
@@ -275,7 +281,7 @@ export const VTTG_FAQ_GROUPS: VttgFaqGroup[] = [
         ],
       },
       {
-        value: 'requirements',
+        value: VTTG_FAQ_REQUIREMENTS_ENTRY_ID,
         label: 'Какие системные требования?',
         paragraphs: [
           'Требования предварительные: мы уточним их после проверки на слабых компьютерах.',

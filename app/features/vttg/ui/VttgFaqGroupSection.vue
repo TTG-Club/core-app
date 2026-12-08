@@ -22,6 +22,62 @@
       linkButtons: getVttgFaqLinkButtons(faqEntry.links ?? []),
     })),
   );
+
+  const route = useRoute();
+
+  /** Раскрытые вопросы. Вопрос из якоря в адресе раскрыт сразу, ещё на сервере. */
+  const openedValues = ref<string[]>(
+    getHashEntryValue(route.hash) ? [route.hash.slice(1)] : [],
+  );
+
+  /*
+   * При переходе с другой страницы раздел монтируется посреди смены страниц —
+   * прокрутка дожидается её конца.
+   */
+  if (import.meta.client) {
+    onBeforeUnmount(
+      useNuxtApp().hooks.hookOnce('page:finish', scrollToHashEntry),
+    );
+  }
+
+  onMounted(scrollToHashEntry);
+
+  watch(
+    () => route.hash,
+    (hash) => {
+      const entryValue = getHashEntryValue(hash);
+
+      if (!entryValue) {
+        return;
+      }
+
+      if (!openedValues.value.includes(entryValue)) {
+        openedValues.value = [...openedValues.value, entryValue];
+      }
+
+      nextTick(scrollToHashEntry);
+    },
+  );
+
+  /** Значение вопроса этого раздела, на который указывает якорь, если есть. */
+  function getHashEntryValue(hash: string): string | undefined {
+    const value = hash.slice(1);
+
+    return group.entries.some((faqEntry) => faqEntry.value === value)
+      ? value
+      : undefined;
+  }
+
+  /** Прокрутка к вопросу из якоря: роутер к якорям не прокручивает. */
+  function scrollToHashEntry() {
+    const entryValue = getHashEntryValue(route.hash);
+
+    if (!entryValue) {
+      return;
+    }
+
+    document.getElementById(entryValue)?.scrollIntoView({ block: 'start' });
+  }
 </script>
 
 <template>
@@ -39,6 +95,7 @@
     </h2>
 
     <UAccordion
+      v-model="openedValues"
       type="multiple"
       :items="accordionItems"
       :unmount-on-hide="false"
@@ -48,6 +105,15 @@
         body: 'flex flex-col gap-3 pb-4 text-sm leading-6 text-toned',
       }"
     >
+      <template #default="{ item }">
+        <span
+          :id="item.value"
+          class="scroll-mt-24"
+        >
+          {{ item.label }}
+        </span>
+      </template>
+
       <template #body="{ item }">
         <p
           v-for="paragraph in item.paragraphs"
