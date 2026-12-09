@@ -5,6 +5,7 @@
     AdminOnlineStatsResponse,
   } from '~admin/online/model';
   import type { AdminSubscription } from '~admin/subscription-stats/model';
+  import type { AdminVttgDownloadsResponse } from '~admin/vttg-downloads/model';
 
   import { FetchStatus } from '~/shared/consts';
   import {
@@ -69,6 +70,12 @@
     parseAdminUsersTotal,
   } from '~admin/users/model';
   import { AdminUsersTotalTile } from '~admin/users/ui';
+  import {
+    ADMIN_VTTG_DOWNLOADS_API_URL,
+    ADMIN_VTTG_DOWNLOADS_DATA_KEY,
+    parseAdminVttgDownloads,
+  } from '~admin/vttg-downloads/model';
+  import { AdminVttgDownloadsPanel } from '~admin/vttg-downloads/ui';
 
   const {
     data: onlineStats,
@@ -240,9 +247,39 @@
 
   const resolvedUsersTotal = computed(() => usersTotal.value ?? null);
 
+  // Скачивания VTTG считает тот же сервис онлайна, но отдельной ручкой: до неё
+  // доходят только админы, поэтому грузим на клиенте, как прочие приватные числа.
+  const {
+    data: vttgDownloads,
+    error: vttgDownloadsError,
+    refresh: refreshVttgDownloads,
+    status: vttgDownloadsStatus,
+  } = await useAsyncData<AdminVttgDownloadsResponse>(
+    ADMIN_VTTG_DOWNLOADS_DATA_KEY,
+    async () =>
+      parseAdminVttgDownloads(await requestFetch(ADMIN_VTTG_DOWNLOADS_API_URL)),
+    { server: false, lazy: true },
+  );
+
+  const isVttgDownloadsLoading = computed(
+    () => vttgDownloadsStatus.value === FetchStatus.Pending,
+  );
+
+  // До старта запроса на клиенте статус 'idle': пустота тогда — ещё не ответ.
+  const isVttgDownloadsPending = computed(
+    () =>
+      isVttgDownloadsLoading.value
+      || vttgDownloadsStatus.value === FetchStatus.Idle,
+  );
+
+  const hasVttgDownloadsError = computed(() => !!vttgDownloadsError.value);
+
+  const resolvedVttgDownloads = computed(() => vttgDownloads.value ?? null);
+
   const isStatsLoading = computed(
     () =>
       isOnlineStatsLoading.value
+      || isVttgDownloadsLoading.value
       || isOnlineHistoryLoading.value
       || isUsersTotalLoading.value
       || isSheetStatsLoading.value
@@ -261,6 +298,7 @@
       refreshGameStatistics(),
       refreshSubscriptions(),
       refreshUsersTotal(),
+      refreshVttgDownloads(),
     ]);
   }
 </script>
@@ -375,6 +413,12 @@
               :stats="resolvedOnlineStats"
               :is-pending="isOnlineStatsPending"
               class="flex-1"
+            />
+
+            <AdminVttgDownloadsPanel
+              :downloads="resolvedVttgDownloads"
+              :is-pending="isVttgDownloadsPending"
+              :has-error="hasVttgDownloadsError"
             />
 
             <AdminOnlineUsagePanel

@@ -10,7 +10,7 @@ import {
   VTTG_EULA_MENU_LABEL,
 } from '~vttg-docs/model';
 
-import { VTTG_FAQ_APP_GROUP_ID } from './faq';
+import { VTTG_FAQ_REQUIREMENTS_ENTRY_ID } from './faq';
 import {
   VTTG_FAQ_ICON,
   VTTG_FAQ_PAGE,
@@ -25,13 +25,13 @@ import {
 } from './navigation';
 
 /**
- * Ссылка на системные требования рядом с кнопкой «Скачать»: ведёт к разделу
- * о приложении на странице частых вопросов.
+ * Ссылка на системные требования рядом с кнопкой «Скачать»: ведёт к вопросу
+ * о требованиях на странице частых вопросов и раскрывает его.
  */
 export const VTTG_DOWNLOAD_REQUIREMENTS_LINK: ButtonProps = {
   label: 'Системные требования',
   icon: 'tabler:cpu',
-  to: `${VTTG_FAQ_PAGE.path}#${VTTG_FAQ_APP_GROUP_ID}`,
+  to: `${VTTG_FAQ_PAGE.path}#${VTTG_FAQ_REQUIREMENTS_ENTRY_ID}`,
   color: 'neutral',
   variant: 'ghost',
   size: 'xl',

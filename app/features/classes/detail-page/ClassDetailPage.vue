@@ -3,9 +3,28 @@
 
   import { ClassBody } from '~classes/body';
   import { useSubclassPaths } from '~classes/composable';
-  import { CLASS_SECTION_PATH, getClassMarkdown } from '~classes/model';
+  import {
+    CLASS_CONTEXT_QUERY_KEY,
+    CLASS_SECTION_PATH,
+    getClassMarkdown,
+    getSubclassPath,
+  } from '~classes/model';
   import { PageActions } from '~ui/page';
   import { UiResult } from '~ui/result';
+
+  /** Код постоянного перенаправления: поисковики переносят вес на новый адрес. */
+  const MOVED_PERMANENTLY = 301;
+
+  const { url, classUrl = undefined } = defineProps<{
+    /** Адрес класса или подкласса из строки браузера. */
+    url: string;
+
+    /**
+     * Класс, от которого открыт подкласс (`/classes/{класс}/{подкласс}`).
+     * Пусто — страница класса `/classes/{класс}`.
+     */
+    classUrl?: string;
+  }>();
 
   const isClientReady = useState('client-ready', () => false);
 
@@ -16,22 +35,85 @@
   const { greaterOrEqual } = useBreakpoints();
   const isTabletOrHigher = greaterOrEqual(Breakpoint.MD);
 
-  const {
-    params: { url },
-  } = useRoute();
+  const route = useRoute();
 
-  const sectionPath = useSectionDetailRedirect('classes');
+  const sectionPath = useSectionDetailRedirect('classes', url);
 
   const {
     data: detail,
     error,
     refresh,
-  } = await useAsyncData(`classes-${url}`, () =>
-    $fetch<ClassDetailResponse>(`/api/v2/classes/${url}`),
+  } = await useAsyncData(
+    () => `classes-${classUrl ?? ''}-${url}`,
+    () =>
+      $fetch<ClassDetailResponse>(`/api/v2/classes/${url}`, {
+        query: { [CLASS_CONTEXT_QUERY_KEY]: classUrl },
+      }),
   );
 
-  // Запись могла переехать на новый адрес: по прежнему сервис отдаёт её же
-  useEntityUrlRedirect(() => detail.value?.url);
+  /**
+   * Где запись живёт на самом деле: подкласс — вложенным в класс, от которого
+   * показан (сервис отдаёт его родителем), класс — в корне раздела. Адреса
+   * берутся из ответа: запись или класс могли переехать на новый адрес.
+   */
+  const actualPath = computed(() => {
+    if (!detail.value) {
+      return undefined;
+    }
+
+    const parentUrl = detail.value.parent?.url;
+
+    return parentUrl
+      ? getSubclassPath(parentUrl, detail.value.url)
+      : `${CLASS_SECTION_PATH}/${detail.value.url}`;
+  });
+
+  // Прежний плоский адрес подкласса и переехавшие записи ведут на текущий
+  // адрес; параметры и якорь сохраняются (ссылка на комментарий)
+  watch(
+    actualPath,
+    (path) => {
+      if (!path || path === route.path) {
+        return;
+      }
+
+      navigateTo(
+        { path, query: route.query, hash: route.hash },
+        { replace: true, redirectCode: MOVED_PERMANENTLY },
+      );
+    },
+    { immediate: true },
+  );
+
+  /**
+   * Канонический адрес подкласса — от родительского класса: у подкласса,
+   * доступного нескольким классам, страниц несколько, а запись одна.
+   */
+  const canonicalPath = computed(() => {
+    const homeClassUrl =
+      detail.value?.availableFor?.[0]?.url ?? detail.value?.parent?.url;
+
+    return detail.value && homeClassUrl
+      ? getSubclassPath(homeClassUrl, detail.value.url)
+      : undefined;
+  });
+
+  useHead(() => {
+    if (!canonicalPath.value) {
+      return {};
+    }
+
+    return {
+      link: [
+        { rel: 'canonical', href: `${getOrigin()}${canonicalPath.value}` },
+      ],
+    };
+  });
+
+  /** Обсуждение подкласса одно на все классы, которым он доступен. */
+  const commentsPath = computed(() =>
+    classUrl ? `${CLASS_SECTION_PATH}/${url}` : undefined,
+  );
 
   const markdown = useEntityMarkdown(detail, getClassMarkdown);
 
@@ -39,7 +121,7 @@
   const backTo = computed(() => {
     const parentUrl = detail.value?.parent?.url;
 
-    return parentUrl ? `/classes/${parentUrl}` : undefined;
+    return parentUrl ? `${CLASS_SECTION_PATH}/${parentUrl}` : undefined;
   });
 
   // Подкласс листает соседние подклассы своего класса, а не список
@@ -113,6 +195,7 @@
     name="detail"
     :section-path="sectionPath"
     :swipe-paths="subclassPaths"
+    :comments-path="commentsPath"
     :title
     :subtitle
     :source="detail?.source"

@@ -128,6 +128,9 @@ describe('строки сборок', () => {
         label: 'Скачать',
         size: '',
         downloadUrl: 'https://example.com/VTTG-Setup.exe',
+        buildId: WINDOWS_BUILD.id,
+        format: 'exe',
+        version: BUILD_VERSION,
       },
     ]);
   });

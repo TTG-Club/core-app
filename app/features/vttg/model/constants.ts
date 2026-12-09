@@ -30,6 +30,15 @@ export const VTTG_BUILDS_API_PATH = '/api/vttg/builds';
 /** Ключ useAsyncData сборок — общий, чтобы запрос ушёл один на страницу. */
 export const VTTG_BUILDS_DATA_KEY = 'vttg-builds';
 
+/**
+ * Куда сайт сообщает о скачивании сборки. Файл отдаёт хранилище напрямую,
+ * поэтому скачивание видно только по нажатию кнопки — его и считаем.
+ */
+export const VTTG_DOWNLOAD_STATS_API_PATH = '/api/v2/online/downloads';
+
+/** Под каким именем приложение учитывается в статистике скачиваний. */
+export const VTTG_DOWNLOAD_STATS_APP = 'vttg';
+
 /** Тексты блока загрузок: подписи состояний и кнопки повтора запроса. */
 export const VTTG_BUILDS_TEXT = {
   comingSoon: 'Скоро',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { useVttgBuildGroups } from '../composables';
+  import { useVttgBuildGroups, useVttgDownloadStats } from '../composables';
   import {
     detectVttgBuildId,
     findVttgDetectedBuildRow,
@@ -38,6 +38,8 @@
       hasError.value ? undefined : findVttgDetectedBuildRow(groups.value),
     ),
   );
+
+  const { markDownload } = useVttgDownloadStats();
 
   const artStyle = { backgroundImage: `url(${VTTG_DOWNLOAD_ART})` };
 </script>
@@ -95,6 +97,8 @@
               v-if="panel.hasActions"
               class="flex flex-wrap gap-3"
             >
+              <!-- Обычный @click, а не .left.exact.prevent: ссылка должна сработать
+                   (файл качается по ней), а Ctrl/Shift+клик тоже скачивают — их считаем. -->
               <UButton
                 v-for="action in panel.actions"
                 :key="action.fileName"
@@ -104,6 +108,7 @@
                 size="xl"
                 color="primary"
                 class="vttg-hero-button--primary vttg-hero-button"
+                @click="markDownload(action)"
               >
                 {{ action.label }}
 

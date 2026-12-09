@@ -23,7 +23,7 @@
       attach
       :state="model"
     >
-      <div class="col-span-full grid gap-1 md:col-span-8">
+      <div class="col-span-full grid grid-cols-1 gap-1 md:col-span-8">
         <UFormField
           label="Название секции"
           name="name.rus"
