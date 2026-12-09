@@ -68,6 +68,7 @@
       gallery: [],
       description: undefined,
       parentUrl: undefined,
+      additionalParentUrls: [],
       hitDice: undefined,
       primaryCharacteristics: {
         values: undefined,
@@ -233,6 +234,7 @@
         <div class="grid gap-8">
           <CharacteristicsSettings
             v-model:parent-url="state.parentUrl"
+            v-model:additional-parent-urls="state.additionalParentUrls"
             v-model:hit-dice="state.hitDice"
             v-model:primary-characteristics="state.primaryCharacteristics"
             v-model:saving-throws="state.savingThrows"

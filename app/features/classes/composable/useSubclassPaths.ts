@@ -4,6 +4,7 @@ import type { ClassLinkResponse } from '../model';
 
 import { uniq } from 'es-toolkit';
 
+import { getSubclassPath } from '../model';
 import { useSubclassSourceFilter } from './useSubclassSourceFilter';
 
 /**
@@ -11,9 +12,13 @@ import { useSubclassSourceFilter } from './useSubclassSourceFilter';
  * порядке первого появления группы.
  *
  * @param subclasses Подклассы класса.
+ * @param classUrl Класс, подклассы которого листаются.
  * @returns Адреса страниц подклассов.
  */
-function getSubclassPaths(subclasses: Array<ClassLinkResponse>): Array<string> {
+function getSubclassPaths(
+  subclasses: Array<ClassLinkResponse>,
+  classUrl: string,
+): Array<string> {
   const groupLabels = uniq(
     subclasses.map((subclass) => subclass.source.group.label),
   );
@@ -21,7 +26,7 @@ function getSubclassPaths(subclasses: Array<ClassLinkResponse>): Array<string> {
   return groupLabels.flatMap((label) =>
     subclasses
       .filter((subclass) => subclass.source.group.label === label)
-      .map((subclass) => `/classes/${subclass.url}`),
+      .map((subclass) => getSubclassPath(classUrl, subclass.url)),
   );
 }
 
@@ -56,7 +61,7 @@ export async function useSubclassPaths(
 
   return computed(() =>
     visibleSubclasses.value
-      ? getSubclassPaths(visibleSubclasses.value)
+      ? getSubclassPaths(visibleSubclasses.value, parentUrl)
       : undefined,
   );
 }

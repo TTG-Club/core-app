@@ -249,6 +249,12 @@ export interface ClassCreate
   gallery: Array<string>;
   description: string | undefined;
   parentUrl: string | undefined;
+
+  /**
+   * Дополнительные классы подкласса, кроме основного `parentUrl`: подкласс из
+   * одного источника можно брать и классом из другого. У класса — пусто.
+   */
+  additionalParentUrls: Array<string>;
   hitDice: string | undefined;
   savingThrows: Array<AbilityKey>;
   proficiency: ClassProficiencyCreate;

@@ -17,6 +17,7 @@
     backTo = undefined,
     sectionPath = undefined,
     swipePaths = undefined,
+    commentsPath = undefined,
     wide = false,
   } = defineProps<{
     title: string | undefined;
@@ -33,6 +34,12 @@
      * без него листается список.
      */
     swipePaths?: Array<string>;
+    /**
+     * Адрес, к которому привязаны комментарии, если он не совпадает с адресом
+     * страницы: подкласс открывается от каждого своего класса, а обсуждение у
+     * него одно.
+     */
+    commentsPath?: string;
     /**
      * На 2xl колонка растёт до `--max-content-wide`, как на главной, и подвал
      * вместе с ней: для плотных рабочих экранов (админ-панель), которым на
@@ -54,6 +61,9 @@
     () => route.path,
     () => swipePaths,
   );
+
+  /** Адрес обсуждения: заданный страницей либо её собственный. */
+  const commentsTargetPath = computed(() => commentsPath ?? route.path);
 
   // Запись под пальцем уезжает вбок и не должна растягивать страницу
   const rootClass = computed(() =>
@@ -175,7 +185,7 @@
           <slot name="default" />
 
           <!-- Блок сам решает по пути, включены ли в разделе комментарии -->
-          <CommentsBlock :path="route.path" />
+          <CommentsBlock :path="commentsTargetPath" />
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@
 
   import { getClassEquipmentNode } from '../model';
   import {
+    ClassAvailability,
     ClassEquipment,
     ClassPageNavigation,
     ClassProficiency,
@@ -48,6 +49,14 @@
      */
     (event: 'navigate', classUrl: string): void;
   }>();
+
+  /**
+   * Подкласс доступен нескольким классам: тогда страница перечисляет их, и
+   * читатель видит, что из класса из другой книги его тоже можно взять.
+   */
+  const hasSeveralClasses = computed(
+    () => (detail.availableFor?.length ?? 0) > 1,
+  );
 
   /** Снаряжение: варианты «А или Б» либо прежний свободный текст. */
   const equipmentNode = computed<RenderNode>(() =>
@@ -128,6 +137,14 @@
             @navigate="emit('navigate', $event)"
           />
         </div>
+
+        <ClassAvailability
+          v-if="hasSeveralClasses"
+          :url="detail.url"
+          :available-for="detail.availableFor ?? []"
+          :context-url="detail.parent?.url"
+          :links-disabled="navigateInPlace || inSplit || hideNavigation"
+        />
 
         <ClassTable
           :table="detail.table"

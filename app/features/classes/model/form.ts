@@ -216,6 +216,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Разбирает список слагов из ответа сервера: запись, сохранённая до появления
+ * поля, его не несёт, и форма получает пустой список.
+ *
+ * @param raw сырое значение поля.
+ * @returns слаги; пустой список — поле не пришло или пришло не списком строк.
+ */
+function parseStringArray(raw: unknown): Array<string> {
+  const parsed = z.array(z.string()).safeParse(raw);
+
+  return parsed.success ? parsed.data : [];
+}
+
+/**
  * Собирает у носителя даров разобранную механику, эффекты и строки редактора.
  *
  * Предусловий у класса нет: строки собираются с пустым предусловием, вкладки
@@ -334,6 +347,7 @@ export function normalizeLoadedClass(
     proficiency: parseProficiencyBlock(raw.proficiency),
     multiclassProficiency: parseProficiencyBlock(raw.multiclassProficiency),
     features: Array.isArray(raw.features) ? raw.features.map(parseFeature) : [],
+    additionalParentUrls: parseStringArray(raw.additionalParentUrls),
   };
 }
 
@@ -421,6 +435,9 @@ function transformColumn(column: ClassColumnCreate): ClassColumnCreate {
 export function transformClassBeforeSubmit(state: ClassCreate): ClassCreate {
   return {
     ...state,
+    // Дополнительные классы бывают только у подкласса: у класса сервис их
+    // отклонит, и форма, из которой убрали родителя, не должна их отправить
+    additionalParentUrls: state.parentUrl ? state.additionalParentUrls : [],
     editorRows: undefined,
     proficiency: {
       ...state.proficiency,

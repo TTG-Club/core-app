@@ -11,6 +11,7 @@
   import { SourceTag } from '~ui/source-tag';
 
   import { useSubclassSourceFilter } from '../../composable';
+  import { getSubclassPath } from '../../model';
   import { CLASS_SECTION_ANCHOR } from './constants';
 
   const {
@@ -70,6 +71,9 @@
   const visibleSubclassCount = computed(
     () => visibleSubclasses.value?.length || undefined,
   );
+
+  /** Класс, подклассы которого выбираются: сам класс либо класс подкласса. */
+  const classUrl = computed(() => (parent ? parent.url : url));
 
   const search = ref<string>();
 
@@ -184,7 +188,7 @@
           source: subclass.source,
           ...(isInlineNavigation.value
             ? { onSelect: () => handleSubclassSelect(subclass.url) }
-            : { to: `/classes/${subclass.url}` }),
+            : { to: getSubclassPath(classUrl.value, subclass.url) }),
         })),
     }));
   });
