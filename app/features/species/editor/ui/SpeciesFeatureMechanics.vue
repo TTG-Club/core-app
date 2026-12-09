@@ -89,8 +89,8 @@
     </UButton>
 
     <template #content>
-      <div class="grid gap-6 pt-4">
-        <div class="grid gap-2">
+      <div class="grid grid-cols-1 gap-6 pt-4">
+        <div class="grid grid-cols-1 gap-2">
           <InfoTooltip
             :text="SPECIES_EDITOR_LABELS.grantsHint"
             icon="tabler:info-circle-filled"
@@ -107,7 +107,7 @@
           />
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <h3 class="truncate text-sm text-highlighted">
             {{ SPECIES_EDITOR_LABELS.featureModifiersTitle }}
           </h3>
@@ -118,7 +118,7 @@
           />
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <h3 class="truncate text-sm text-highlighted">
             {{ SPECIES_EDITOR_LABELS.featureCountersTitle }}
           </h3>
@@ -128,7 +128,7 @@
 
         <!-- Выбор заклинаний игроком и расширение списка — те же блоки, что у
           черты и умения класса: без них настройка жила бы в записи невидимкой -->
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <h3 class="truncate text-sm text-highlighted">
             {{ SPECIES_EDITOR_LABELS.featureSpellChoicesTitle }}
           </h3>
@@ -140,7 +140,7 @@
           />
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <h3 class="truncate text-sm text-highlighted">
             {{ SPECIES_EDITOR_LABELS.featureSpellListTitle }}
           </h3>
@@ -151,7 +151,7 @@
           />
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <InfoTooltip
             :text="SPECIES_INNATE_SPELL_EDITOR.description"
             icon="tabler:info-circle-filled"
@@ -168,7 +168,7 @@
           />
         </div>
 
-        <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-2">
           <h3 class="truncate text-sm text-highlighted">
             {{ SPECIES_EDITOR_LABELS.featureEffectsTitle }}
           </h3>

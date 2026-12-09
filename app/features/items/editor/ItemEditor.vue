@@ -17,7 +17,7 @@
     resolveItemEffectContext,
   } from '~items/model';
   import { ItemPreview } from '~items/preview';
-  import { EditorBaseInfo } from '~ui/editor';
+  import { EDITOR_TABS_UI, EditorBaseInfo } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
   import { UploadImage } from '~ui/upload';
   import { useWorkshopForm } from '~workshop/composable';
@@ -93,7 +93,7 @@
   <UForm
     ref="formRef"
     :state
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     @error="onError"
     @submit="onSubmit"
   >
@@ -130,12 +130,13 @@
     <UTabs
       :items="tabItems"
       variant="pill"
+      class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: 'mb-6' }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">

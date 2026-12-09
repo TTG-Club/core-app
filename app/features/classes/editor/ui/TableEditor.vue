@@ -97,7 +97,7 @@
 
     <div
       v-if="!state.length"
-      class="grid place-items-center py-2"
+      class="grid grid-cols-1 place-items-center py-2"
     >
       <UButton @click.left.exact.prevent="addEmptyColumn">
         Добавить колонку

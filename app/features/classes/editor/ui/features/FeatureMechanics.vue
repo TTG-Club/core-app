@@ -105,7 +105,7 @@
     :hint="titles.sectionHint"
     :count="filledBlocksCount"
   >
-    <div class="grid gap-3">
+    <div class="grid grid-cols-1 gap-3">
       <FeatGrantRows
         v-model="editorRows.grants"
         :rows="editorRows"

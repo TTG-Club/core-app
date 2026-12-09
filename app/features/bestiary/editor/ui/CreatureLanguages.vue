@@ -23,7 +23,7 @@
       <h2 class="truncate text-base text-highlighted">Языки</h2>
     </template>
 
-    <div class="grid gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <UForm
         v-for="(item, index) in model.values"
         :key="index"
