@@ -17,7 +17,11 @@
     FeatSpellListSpells,
   } from '~feats/editor/ui';
   import { createFeatEditorRows, createFeatMechanics } from '~feats/model';
-  import { EditorBaseInfo, StartingEquipmentEditor } from '~ui/editor';
+  import {
+    EDITOR_TABS_UI,
+    EditorBaseInfo,
+    StartingEquipmentEditor,
+  } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
   import { SelectAbilities, SelectCasterType } from '~ui/select';
   import { InfoTooltip } from '~ui/tooltip';
@@ -208,7 +212,7 @@
 <template>
   <UForm
     :state
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     @submit="onSubmit"
     @error="onError"
   >
@@ -226,12 +230,13 @@
     <UTabs
       :items="tabItems"
       variant="pill"
+      class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: 'mb-6' }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <CharacteristicsSettings
             v-model:parent-url="state.parentUrl"
             v-model:additional-parent-urls="state.additionalParentUrls"
@@ -300,7 +305,7 @@
 
       <!-- ЗАКЛИНАТЕЛЬСТВО -->
       <template #spellcasting>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -406,7 +411,7 @@
 
       <!-- ВЛАДЕНИЯ -->
       <template #proficiencies>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <ProficiencySettings v-model="state.proficiency" />
 
           <MulticlassProficiencySettings
@@ -417,7 +422,7 @@
 
       <!-- СНАРЯЖЕНИЕ -->
       <template #equipment>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -458,7 +463,7 @@
 
       <!-- ДАРЫ -->
       <template #grants>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <InfoTooltip
