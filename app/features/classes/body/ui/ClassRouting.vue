@@ -188,7 +188,7 @@
           source: subclass.source,
           ...(isInlineNavigation.value
             ? { onSelect: () => handleSubclassSelect(subclass.url) }
-            : { to: getSubclassPath(subclass, classUrl.value) }),
+            : { to: getSubclassPath(classUrl.value, subclass.url) }),
         })),
     }));
   });

@@ -26,7 +26,7 @@ function getSubclassPaths(
   return groupLabels.flatMap((label) =>
     subclasses
       .filter((subclass) => subclass.source.group.label === label)
-      .map((subclass) => getSubclassPath(subclass, classUrl)),
+      .map((subclass) => getSubclassPath(classUrl, subclass.url)),
   );
 }
 

@@ -1,10 +1,7 @@
 <script setup lang="ts">
   import type { ClassLinkResponse } from '../../model';
 
-  import {
-    CLASS_AVAILABILITY_LABELS,
-    getSubclassContextPath,
-  } from '../../model';
+  import { CLASS_AVAILABILITY_LABELS, getSubclassPath } from '../../model';
 
   const {
     url,
@@ -38,9 +35,7 @@
 
   /** Классы подкласса со ссылками на подкласс в контексте каждого из них. */
   const entries = computed<Array<AvailabilityEntry>>(() => {
-    const homeClassUrl = availableFor[0]?.url;
-
-    const currentUrl = contextUrl ?? homeClassUrl;
+    const currentUrl = contextUrl ?? availableFor[0]?.url;
 
     return availableFor.map((classLink) => {
       const isCurrent = classLink.url === currentUrl;
@@ -48,9 +43,7 @@
       return {
         url: classLink.url,
         label: classLink.name.rus,
-        to: linksDisabled
-          ? undefined
-          : getSubclassContextPath(url, classLink.url, homeClassUrl),
+        to: linksDisabled ? undefined : getSubclassPath(classLink.url, url),
         // Класс, от которого показана страница, выделен
         variant: isCurrent ? 'soft' : 'outline',
         color: isCurrent ? 'primary' : 'neutral',

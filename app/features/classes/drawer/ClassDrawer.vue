@@ -4,7 +4,11 @@
   import { ClassBody } from '~classes/body';
   import { UiDrawer } from '~ui/drawer';
 
-  import { getClassMarkdown } from '../model';
+  import {
+    CLASS_SECTION_PATH,
+    getClassMarkdown,
+    getSubclassPath,
+  } from '../model';
 
   const props = defineProps<{
     url: string;
@@ -30,9 +34,16 @@
   const isLoading = computed(() => status.value === 'pending');
   const isError = computed(() => status.value === 'error');
 
-  const urlForCopy = computed(
-    () => `${getOrigin()}/classes/${currentUrl.value}`,
-  );
+  // Подкласс копируется вложенным в свой класс, как его открывает страница
+  const urlForCopy = computed(() => {
+    const parentUrl = detail.value?.parent?.url;
+
+    const path = parentUrl
+      ? getSubclassPath(parentUrl, currentUrl.value)
+      : `${CLASS_SECTION_PATH}/${currentUrl.value}`;
+
+    return `${getOrigin()}${path}`;
+  });
 
   const editUrl = computed(() => `/workshop/classes/${currentUrl.value}`);
 

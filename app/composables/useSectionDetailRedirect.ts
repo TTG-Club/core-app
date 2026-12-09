@@ -4,10 +4,15 @@
  * detail, если активирован сплит-режим (Wide Mode).
  *
  * @param parentRouteName Имя роута родительского списка (например, 'spells', 'feats').
+ * @param detailUrl Адрес записи для сплит-панели, если он не в параметре `url`
+ *   (страница подкласса `/classes/{класс}/{подкласс}`).
  * @returns Путь раздела (например, '/spells'): по нему страница записи на
  *   телефоне листает соседние записи списка.
  */
-export function useSectionDetailRedirect(parentRouteName: string): string {
+export function useSectionDetailRedirect(
+  parentRouteName: string,
+  detailUrl?: string,
+): string {
   const route = useRoute();
   const sectionPath = `/${parentRouteName}`;
   const { isSplitActive } = useLayoutWidth();
@@ -17,7 +22,7 @@ export function useSectionDetailRedirect(parentRouteName: string): string {
   // широкого режима) должна открыть список с теми же фильтрами и источниками.
   const splitLocation = {
     name: parentRouteName,
-    query: { ...route.query, detail: route.params.url },
+    query: { ...route.query, detail: detailUrl ?? route.params.url },
     hash: route.hash,
   };
 

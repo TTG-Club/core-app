@@ -55,18 +55,6 @@ function waitForFrame(): Promise<number> {
 }
 
 /**
- * Путь адреса без параметров запроса.
- *
- * @param address адрес записи, возможно с `?...`.
- * @returns путь до знака вопроса.
- */
-function getPathname(address: string): string {
-  const queryStart = address.indexOf('?');
-
-  return queryStart === -1 ? address : address.slice(0, queryStart);
-}
-
-/**
  * Листание записей свайпом на странице записи на телефоне:
  * влево — следующая запись списка, вправо — предыдущая. Работает, только
  * если пришли из списка раздела, или если запись сама задала, что листать,
@@ -107,11 +95,7 @@ export function useSectionSwipe(
     () => undefined,
   );
 
-  // Адрес в списке может нести параметры (подкласс в контексте класса —
-  // `?class=`), а открытая запись сравнивается по пути
-  const index = computed(() =>
-    paths.value.findIndex((entry) => getPathname(entry) === toValue(path)),
-  );
+  const index = computed(() => paths.value.indexOf(toValue(path)));
 
   const previousPath = computed(() =>
     index.value > 0 ? paths.value[index.value - 1] : undefined,
