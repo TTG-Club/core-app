@@ -8,6 +8,7 @@
   import { ClassBody } from '~classes/body';
   import { ClassLink } from '~classes/link';
   import {
+    CLASS_CONTEXT_QUERY_KEY,
     CLASS_FILTER_KEY,
     CLASS_LIST_GROUP_FIELD,
     CLASS_LIST_GROUP_SORT,
@@ -86,6 +87,7 @@
     apiBasePath: '/api/v2/classes',
     items: orderedClasses,
     getParentUrl: (detail) => detail.parent?.url,
+    contextQueryKey: CLASS_CONTEXT_QUERY_KEY,
   });
 
   const markdown = useEntityMarkdown(detailClass, getClassMarkdown);
@@ -95,7 +97,13 @@
     const parentUrl = detailClass.value?.parent?.url;
 
     return parentUrl
-      ? { query: { ...route.query, detail: parentUrl } }
+      ? {
+          query: {
+            ...route.query,
+            detail: parentUrl,
+            [CLASS_CONTEXT_QUERY_KEY]: undefined,
+          },
+        }
       : undefined;
   });
 
