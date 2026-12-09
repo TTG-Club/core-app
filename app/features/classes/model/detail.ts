@@ -32,7 +32,14 @@ export interface ClassDetailResponse {
   table: Array<ClassTable>;
   features: Array<ClassFeature>;
   hasSubclasses?: boolean;
+  /** Класс, в контексте которого показан подкласс: родительский либо из `?class=`. */
   parent?: ClassLinkResponse;
+
+  /**
+   * Все классы, которым доступен подкласс: родительский первым. У класса —
+   * пусто.
+   */
+  availableFor?: Array<ClassLinkResponse>;
   multiclass?: Array<ClassInMulticlass>;
 }
 

@@ -3,7 +3,11 @@
 
   import { ClassBody } from '~classes/body';
   import { useSubclassPaths } from '~classes/composable';
-  import { CLASS_SECTION_PATH, getClassMarkdown } from '~classes/model';
+  import {
+    CLASS_CONTEXT_QUERY_KEY,
+    CLASS_SECTION_PATH,
+    getClassMarkdown,
+  } from '~classes/model';
   import { PageActions } from '~ui/page';
   import { UiResult } from '~ui/result';
 
@@ -16,9 +20,18 @@
   const { greaterOrEqual } = useBreakpoints();
   const isTabletOrHigher = greaterOrEqual(Breakpoint.MD);
 
-  const {
-    params: { url },
-  } = useRoute();
+  const route = useRoute();
+  const { url } = route.params;
+
+  /**
+   * Класс, в контексте которого открыт подкласс (`?class=`): подкласс бывает
+   * доступен нескольким классам. Пусто — родительский класс.
+   */
+  const classContext = computed(() => {
+    const value = route.query[CLASS_CONTEXT_QUERY_KEY];
+
+    return typeof value === 'string' && value ? value : undefined;
+  });
 
   const sectionPath = useSectionDetailRedirect('classes');
 
@@ -26,8 +39,12 @@
     data: detail,
     error,
     refresh,
-  } = await useAsyncData(`classes-${url}`, () =>
-    $fetch<ClassDetailResponse>(`/api/v2/classes/${url}`),
+  } = await useAsyncData(
+    () => `classes-${url}-${classContext.value ?? ''}`,
+    () =>
+      $fetch<ClassDetailResponse>(`/api/v2/classes/${url}`, {
+        query: { [CLASS_CONTEXT_QUERY_KEY]: classContext.value },
+      }),
   );
 
   // Запись могла переехать на новый адрес: по прежнему сервис отдаёт её же

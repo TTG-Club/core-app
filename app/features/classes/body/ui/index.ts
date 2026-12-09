@@ -1,3 +1,4 @@
+export { default as ClassAvailability } from './ClassAvailability.vue';
 export { default as ClassEquipment } from './ClassEquipment.vue';
 export { default as ClassPageNavigation } from './ClassPageNavigation.vue';
 export { default as ClassProficiency } from './ClassProficiency.vue';

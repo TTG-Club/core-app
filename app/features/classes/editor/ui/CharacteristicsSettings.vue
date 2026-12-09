@@ -8,11 +8,25 @@
 
   import { SelectAbilities, SelectClass, SelectDice } from '~ui/select';
 
+  import { CLASS_EDITOR_LABELS } from '../../model';
   import { AbilityTemplate, PrimaryCharacteristics } from './characteristics';
 
   const parentUrl = defineModel<string | undefined>('parentUrl', {
     required: true,
   });
+
+  const additionalParentUrls = defineModel<Array<string>>(
+    'additionalParentUrls',
+    { default: () => [], required: true },
+  );
+
+  /**
+   * Родительский класс в списке дополнительных не нужен: он и так основной, и
+   * выбрать его второй раз нельзя.
+   */
+  const excludedAdditionalParents = computed(() =>
+    parentUrl.value ? [parentUrl.value] : [],
+  );
 
   const hitDice = defineModel<string | undefined>('hitDice', {
     required: true,
@@ -49,6 +63,20 @@
         name="parentUrl"
       >
         <SelectClass v-model="parentUrl" />
+      </UFormField>
+
+      <UFormField
+        v-if="parentUrl"
+        class="col-span-full"
+        :label="CLASS_EDITOR_LABELS.additionalParents"
+        :help="CLASS_EDITOR_LABELS.additionalParentsHint"
+        name="additionalParentUrls"
+      >
+        <SelectClass
+          v-model="additionalParentUrls"
+          :excluded-values="excludedAdditionalParents"
+          multiple
+        />
       </UFormField>
 
       <UFormField
