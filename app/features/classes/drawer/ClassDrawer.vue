@@ -5,6 +5,7 @@
   import { UiDrawer } from '~ui/drawer';
 
   import {
+    CLASS_CONTEXT_QUERY_KEY,
     CLASS_SECTION_PATH,
     getClassMarkdown,
     getSubclassPath,
@@ -27,9 +28,19 @@
   /** Текущий URL класса/подкласса — может меняться при inline-навигации */
   const currentUrl = ref(props.url);
 
-  const { data: detail, status } = useEntityDetail<ClassDetailResponse>(
-    () => `/api/v2/classes/${currentUrl.value}`,
-  );
+  /**
+   * Класс, от которого открыт подкласс. Подкласс бывает доступен нескольким
+   * классам, и без него сервис отдал бы подкласс от родного класса.
+   */
+  const contextClassUrl = ref<string>();
+
+  const { data: detail, status } = useEntityDetail<ClassDetailResponse>(() => {
+    const address = `/api/v2/classes/${currentUrl.value}`;
+
+    return contextClassUrl.value
+      ? `${address}?${new URLSearchParams({ [CLASS_CONTEXT_QUERY_KEY]: contextClassUrl.value })}`
+      : address;
+  });
 
   const isLoading = computed(() => status.value === 'pending');
   const isError = computed(() => status.value === 'error');
@@ -57,6 +68,7 @@
     () => props.url,
     (url) => {
       currentUrl.value = url;
+      contextClassUrl.value = undefined;
     },
   );
 
@@ -64,8 +76,9 @@
    * Обработчик inline-навигации — обновляет текущий URL,
    * и запись перечитывается по новому адресу (`useEntityDetail`).
    */
-  function handleNavigate(classUrl: string): void {
-    currentUrl.value = classUrl;
+  function handleNavigate(entityUrl: string, classUrl?: string): void {
+    currentUrl.value = entityUrl;
+    contextClassUrl.value = classUrl;
   }
 </script>
 
