@@ -186,6 +186,47 @@ export const CHARACTER_FILE_NAME_FALLBACK = 'персонаж';
  */
 export const SHEET_EXPORT_AVATAR_MAX_WEIGHT = bytes('1MB')!;
 
+/**
+ * Заклинания по ссылкам в форме VTTG: экспорт листа в JSON кладёт их в файл
+ * целиком, чтобы модуль импорта не искал их в компендиуме мира.
+ */
+export const SHEET_EXPORT_VTTG_SPELLS_PATH = '/api/v2/vttg/spells';
+
+/** Сколько ссылок уходит в один запрос заклинаний (предел сервера — 200). */
+export const SHEET_EXPORT_VTTG_SPELLS_BATCH_SIZE = 100;
+
+/**
+ * Поля заклинания VTTG, которые экспорт оставляет у заклинания вне SRD, когда у
+ * пользователя нет подписки: карточка и текст. Механика (урон, спасброски,
+ * области, усиление, заряды) и активные эффекты в файл не попадают — список
+ * разрешённых, а не запрещённых полей, чтобы новое поле механики не просочилось
+ * в файл само.
+ */
+export const SHEET_EXPORT_VTTG_SPELL_CARD_FIELDS: ReadonlyArray<string> = [
+  'id',
+  'name',
+  'nameEn',
+  'level',
+  'school',
+  'castingTimeValue',
+  'castingTimeUnit',
+  'reactionTrigger',
+  'components',
+  'range',
+  'rangeUnit',
+  'rangeSpecial',
+  'durationValue',
+  'durationUnit',
+  'concentration',
+  'ritual',
+  'description',
+  'higherLevelDescription',
+  'sourceKey',
+  'isSRD',
+  'classKeys',
+  'type',
+];
+
 /** Подпись кнопки импорта листа из файла. */
 export const SHEET_IMPORT_LABEL = 'Импорт JSON';
 
