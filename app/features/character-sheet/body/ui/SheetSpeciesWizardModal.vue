@@ -50,6 +50,7 @@
     FEATURE_ORIGIN_LABELS,
     filterChoicesByLevel,
     getCharacterFeatureId,
+    getCharacterMaxSpellLevel,
     getCharacterProficiencyBonus,
     getChoiceModalSubtitle,
     getChosenProficientSkills,
@@ -513,6 +514,7 @@
       ...Object.values(pickedFeatChoices.value).map((choices) => ({ choices })),
     ],
     answers: selections,
+    maxSpellLevel: () => getCharacterMaxSpellLevel(character.value),
   });
 
   /**

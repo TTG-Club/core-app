@@ -56,6 +56,8 @@ import type {
   CharacterToolProficiency,
   CharacterVision,
   ChoiceOptionContext,
+  ChoiceSpellReplacementContext,
+  ChoiceSpellSwap,
   ClassChoice,
   ClassFeatureRow,
   ClassFeatureSummary,
@@ -124,6 +126,7 @@ import type {
   ItemPurchaseLine,
   ItemSummary,
   LevelUpAbilityImprovement,
+  LevelUpChoiceSpellReplacement,
   LevelUpClassSpellListPick,
   LevelUpFeatChoice,
   LevelUpHitPointsGain,
@@ -290,6 +293,7 @@ import {
   CATALOG_COPY_MENU_LABEL,
   CHARACTER_FILE_NAME_FALLBACK,
   CHOICE_SELECT_PLACEHOLDER,
+  CHOICE_SPELL_SWAP_ID_SEGMENTS,
   CLASS_FEAT_CHOICE_ID_SEGMENTS,
   CLASS_FEATURE_ID_PREFIX,
   CLASS_FIRST_LEVEL,
@@ -9885,11 +9889,7 @@ export function getCasterMaxSpellLevel(
  * @returns круги по возрастанию; пусто — класс заклинаний пока не даёт.
  */
 export function getAvailableSpellLevels(character: Character): number[] {
-  const maxLevel = getCharacterClasses(character).reduce(
-    (classMaxLevel, characterClass) =>
-      Math.max(classMaxLevel, getClassMaxSpellLevel(characterClass)),
-    0,
-  );
+  const maxLevel = getCharacterMaxSpellLevel(character);
 
   if (!maxLevel) {
     return [];
@@ -9898,6 +9898,21 @@ export function getAvailableSpellLevels(character: Character): number[] {
   return Array.from(
     { length: maxLevel + 1 },
     (_availableLevel, index) => index,
+  );
+}
+
+/**
+ * Старший круг заклинаний, доступный персонажу: наибольший из кругов его
+ * классов, каждый по своей таблице (см. {@link getAvailableSpellLevels}).
+ *
+ * @param character персонаж.
+ * @returns старший круг; 0 — заклинаний классы пока не дают.
+ */
+export function getCharacterMaxSpellLevel(character: Character): number {
+  return getCharacterClasses(character).reduce(
+    (classMaxLevel, characterClass) =>
+      Math.max(classMaxLevel, getClassMaxSpellLevel(characterClass)),
+    0,
   );
 }
 
@@ -13864,6 +13879,140 @@ export function getLevelClassSpellListPicks(
 }
 
 /**
+ * Ключ ответа замены заклинания в черновике шага мастера повышения: у каждого
+ * уровня свой, иначе замены двух шагов легли бы друг на друга.
+ *
+ * @param choiceId идентификатор исходного выбора заклинаний.
+ * @param side что спрашивает ответ: что убрать или что взять взамен.
+ * @param classLevel уровень В КЛАССЕ, на котором заменяют.
+ * @returns ключ ответа.
+ */
+export function getChoiceSpellSwapId(
+  choiceId: string,
+  side: keyof typeof CHOICE_SPELL_SWAP_ID_SEGMENTS,
+  classLevel: number,
+): string {
+  return `${choiceId}:${CHOICE_SPELL_SWAP_ID_SEGMENTS[side]}-${classLevel}`;
+}
+
+/**
+ * Принадлежит ли ключ ответа «что убрать» замены заклинания.
+ *
+ * @param choiceId ключ ответа в черновике шага.
+ * @returns `true` — это ответ «что убрать».
+ */
+export function isChoiceSpellSwapRemoveId(choiceId: string): boolean {
+  return choiceId.includes(`:${CHOICE_SPELL_SWAP_ID_SEGMENTS.remove}-`);
+}
+
+/**
+ * Замены заклинаний на уровне, который берут: у умений, взятых раньше, чей
+ * выбор заклинаний разрешает менять одно на уровень («Магические открытия»
+ * барда), — если выбор уже сделан.
+ *
+ * @param context класс, уровень и записи листа.
+ * @returns замены шага; пусто — заменять нечего.
+ */
+export function getLevelChoiceSpellReplacements(
+  context: ChoiceSpellReplacementContext,
+): LevelUpChoiceSpellReplacement[] {
+  const { classLevel } = context;
+
+  return [
+    ...context.base.features,
+    ...(context.subclass?.features ?? []),
+  ].flatMap((summary) => {
+    // На уровне, где умение пришло, выбор только делают — менять ещё нечего
+    if (summary.level >= classLevel) {
+      return [];
+    }
+
+    const featureId = getClassFeatureId(context.classUrl, summary.key);
+
+    const storedFeature = context.features.find(
+      (feature) => feature.id === featureId,
+    );
+
+    if (!storedFeature) {
+      return [];
+    }
+
+    return summary.choices.flatMap((choice) => {
+      if (choice.kind !== 'spell' || !choice.rechooseOnLevelUp) {
+        return [];
+      }
+
+      // Ключ выбора — хвост id после адреса записи, как в `pickChoiceAnswers`
+      const choiceKey = choice.id.slice(choice.id.lastIndexOf(':') + 1);
+
+      const knownNames = new Set(storedFeature.choiceAnswers?.[choiceKey]);
+
+      const knownSpells = (storedFeature.spells ?? []).filter(
+        (spell) =>
+          knownNames.has(spell.name) && !context.removedNames.has(spell.name),
+      );
+
+      if (!knownSpells.length) {
+        return [];
+      }
+
+      return [
+        {
+          featureId,
+          featureName: summary.name,
+          choiceKey,
+          removeId: getChoiceSpellSwapId(choice.id, 'remove', classLevel),
+          removeOptions: toSpellPickerOptions(knownSpells),
+          takeChoice: {
+            ...choice,
+            id: getChoiceSpellSwapId(choice.id, 'take', classLevel),
+            count: 1,
+          },
+        },
+      ];
+    });
+  });
+}
+
+/**
+ * Записи умений с применёнными заменами заклинаний: убранное уходит с записи и
+ * из ответа игрока, взятое ложится на его место. Ответ меняется вместе с
+ * заклинанием — по нему следующий уровень предложит новую замену.
+ *
+ * @param features записи умений.
+ * @param swaps выбранные замены.
+ * @returns записи с заменами; записи без замен — те же объекты.
+ */
+export function withSwappedChoiceSpells(
+  features: CharacterFeature[],
+  swaps: ChoiceSpellSwap[],
+): CharacterFeature[] {
+  return features.map((feature) =>
+    swaps
+      .filter((swap) => swap.featureId === feature.id)
+      .reduce<CharacterFeature>((result, swap) => {
+        const answers = result.choiceAnswers?.[swap.choiceKey] ?? [];
+
+        return {
+          ...result,
+          spells: [
+            ...(result.spells ?? []).filter(
+              (spell) => spell.name !== swap.removeName,
+            ),
+            swap.spell,
+          ],
+          choiceAnswers: {
+            ...result.choiceAnswers,
+            [swap.choiceKey]: answers.map((name) =>
+              name === swap.removeName ? swap.spell.name : name,
+            ),
+          },
+        };
+      }, feature),
+  );
+}
+
+/**
  * Классовые особенности ровно указанного уровня: базовый класс даёт свои,
  * выбранный подкласс — свои. Нужны мастеру повышения уровня, который выдаёт
  * умения по шагу на уровень.
@@ -16799,12 +16948,24 @@ export function toChoicePickerOptions(
  * круга» не входят: это выбор заклинаний под ячейки, а заговор спрашивается
  * своим выбором с точным нулевым кругом.
  *
+ * Круг «по ячейкам» — другое дело: «заговор или заклинание, для которого у вас
+ * есть ячейки» («Магические открытия» барда) берёт и заговоры, и все круги до
+ * старшего, доступного персонажу.
+ *
  * @param filter ограничения пула из механики записи.
+ * @param maxSpellLevel старший круг, доступный персонажу.
  * @returns круги для параметра `level`; пусто — круг не ограничен.
  */
-export function getChoiceSpellLevels(filter: FeatSpellChoiceFilter): number[] {
+export function getChoiceSpellLevels(
+  filter: FeatSpellChoiceFilter,
+  maxSpellLevel: number,
+): number[] {
   if (filter.level !== null) {
     return [filter.level];
+  }
+
+  if (filter.maxLevelFromSlots) {
+    return SPELL_LEVELS.filter((spellLevel) => spellLevel <= maxSpellLevel);
   }
 
   const { maxLevel } = filter;
@@ -16834,6 +16995,7 @@ function getSpellChoiceExplanation(choice: ClassChoice): string {
     spell,
     maxLevelPrefix,
     levelSuffix,
+    fromSlots,
     classPrefix,
     listedSuffix,
     suffix,
@@ -16860,6 +17022,10 @@ function getSpellChoiceExplanation(choice: ClassChoice): string {
 
     if (filter.maxLevel !== null) {
       return `${spell} ${maxLevelPrefix} ${filter.maxLevel} ${levelSuffix}`;
+    }
+
+    if (filter.maxLevelFromSlots) {
+      return fromSlots;
     }
 
     return spell;

@@ -287,6 +287,8 @@ const mechanicsChoicesSchema = z
         .object({
           level: z.coerce.number().nullable().catch(null),
           maxLevel: z.coerce.number().nullable().catch(null),
+          // Круг по ячейкам появился позже: у записей до него поля нет
+          maxLevelFromSlots: z.boolean().nullable().catch(null),
           classes: z
             .array(
               z.object({
@@ -303,6 +305,9 @@ const mechanicsChoicesSchema = z
       // Выбранные заклинания держатся подготовленными и места в числе класса
       // не занимают; у записей до появления отметки поля нет
       alwaysPrepared: z.boolean().nullable().catch(null),
+      // Одно выбранное значение можно заменить при повышении уровня; у записей
+      // до появления отметки поля нет
+      rechooseOnLevelUp: z.boolean().nullable().catch(null),
     }),
   )
   .nullable()
@@ -1482,6 +1487,7 @@ function buildMechanicChoices(
       );
 
       const alwaysPrepared = choice.alwaysPrepared === true;
+      const rechooseOnLevelUp = choice.rechooseOnLevelUp === true;
 
       if (listedSpells.length) {
         return [
@@ -1493,6 +1499,7 @@ function buildMechanicChoices(
             listed: [],
             listedSpells,
             alwaysPrepared,
+            rechooseOnLevelUp,
           },
         ];
       }
@@ -1504,6 +1511,7 @@ function buildMechanicChoices(
           label: label || SHEET_FEAT_CHOICE_LABELS.spell || '',
           count,
           alwaysPrepared,
+          rechooseOnLevelUp,
           // Пул приходит поиском по каталогу, а не списком из справочника.
           listed: [],
           spellFilter: {
@@ -1513,7 +1521,12 @@ function buildMechanicChoices(
             level:
               choice.spellFilter?.level
               ?? (choice.type === 'CANTRIP' ? CANTRIP_SPELL_LEVEL : null),
-            maxLevel: choice.spellFilter?.maxLevel ?? null,
+            // Числовой потолок рядом с кругом по ячейкам означал бы второй
+            // ответ на тот же вопрос, поэтому при отметке он не читается
+            maxLevel: choice.spellFilter?.maxLevelFromSlots
+              ? null
+              : (choice.spellFilter?.maxLevel ?? null),
+            maxLevelFromSlots: choice.spellFilter?.maxLevelFromSlots === true,
             classes: (choice.spellFilter?.classes ?? []).filter(
               (characterClass) => !!characterClass.url,
             ),

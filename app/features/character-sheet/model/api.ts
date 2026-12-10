@@ -798,6 +798,8 @@ export async function deleteSavedCharacterSheet(
  *
  * @param filter ограничения пула из механики черты.
  * @param classUrls классы, из списков которых идёт выбор; пусто — без сужения.
+ * @param maxSpellLevel старший круг, доступный персонажу: им ограничен выбор
+ *   «не выше доступных ячеек».
  * @param sourceQuery источники из профиля (`{ source: 'PHB,XGE' }`): без них в
  *   пул попадали книги, отключённые игроком, например 3rd party.
  * @returns заклинания пула; null — запрос не удался. Сбой отличается от пустого
@@ -807,6 +809,7 @@ export async function deleteSavedCharacterSheet(
 export async function fetchChoiceSpells(
   filter: FeatSpellChoiceFilter,
   classUrls: string[],
+  maxSpellLevel: number,
   sourceQuery: LocationQuery = {},
 ): Promise<SpellCatalogItem[] | null> {
   const query: Record<string, unknown> = {
@@ -819,7 +822,7 @@ export async function fetchChoiceSpells(
     query.className = classUrls.join(',');
   }
 
-  const levels = getChoiceSpellLevels(filter);
+  const levels = getChoiceSpellLevels(filter, maxSpellLevel);
 
   if (levels.length) {
     query.level = levels.join(',');

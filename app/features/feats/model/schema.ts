@@ -58,6 +58,7 @@ const choiceOptionSchema = z.object({
 const spellFilterSchema = z.object({
   level: z.number().optional(),
   maxLevel: z.number().optional(),
+  maxLevelFromSlots: z.boolean().optional(),
   classes: z.array(entityRefSchema).optional(),
   classesFromChoiceKey: z.string().optional(),
 });
@@ -100,6 +101,7 @@ const choiceSchema = z.object({
   grants: z.enum(['PROFICIENCY', 'EXPERTISE']).default('PROFICIENCY'),
   expertiseIfProficient: z.boolean().optional(),
   rechooseOnLongRest: z.boolean().optional(),
+  rechooseOnLevelUp: z.boolean().optional(),
   requiredLevel: z.number().optional(),
   // Ступени количества, показ колонкой и её подпись появились позже: у записей
   // до них полей нет — такой выбор количество не растит и колонкой не рисуется
@@ -379,6 +381,7 @@ function toFeatMechanicsState(
         ? {
             level: choice.spellFilter.level,
             maxLevel: choice.spellFilter.maxLevel,
+            maxLevelFromSlots: choice.spellFilter.maxLevelFromSlots,
             classes: choice.spellFilter.classes ?? [],
             classesFromChoiceKey: choice.spellFilter.classesFromChoiceKey ?? '',
           }
@@ -391,6 +394,7 @@ function toFeatMechanicsState(
       grants: choice.grants,
       expertiseIfProficient: choice.expertiseIfProficient ?? false,
       rechooseOnLongRest: choice.rechooseOnLongRest ?? false,
+      rechooseOnLevelUp: choice.rechooseOnLevelUp,
       requiredLevel: choice.requiredLevel,
       scaling: choice.scaling,
       showInTable: choice.showInTable,

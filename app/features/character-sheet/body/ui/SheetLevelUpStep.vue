@@ -17,6 +17,7 @@
 
   import {
     ABILITY_IMPROVEMENT_LABELS,
+    CHOICE_SPELL_SWAP_LABELS,
     CLASS_SPELL_LIST_LABELS,
     getChoiceModalSubtitle,
     getClassSpellListExplanation,
@@ -239,6 +240,25 @@
     })),
   );
 
+  /**
+   * Замены заклинаний шага: что убрать — из выбранного раньше, что взять
+   * взамен — единым пикером с пулом исходного выбора.
+   */
+  const choiceSpellSwapFields = computed(() =>
+    step.choiceSpellReplacements.map((replacement) => ({
+      removeId: replacement.removeId,
+      removeTitle: `${replacement.featureName} · ${CHOICE_SPELL_SWAP_LABELS.remove}`,
+      takeTitle: `${replacement.featureName} · ${CHOICE_SPELL_SWAP_LABELS.take}`,
+      removeOptions: replacement.removeOptions,
+      removeSelected: draft.selections[replacement.removeId] ?? [],
+      takeControl: choiceControl(replacement.takeChoice, {
+        featureName: replacement.featureName,
+        originLabel: step.className,
+        level: step.classLevel,
+      }),
+    })),
+  );
+
   /** Умения, свёрнутые игроком: по умолчанию все карточки раскрыты. */
   const collapsedFeatureIds = ref(new Set<string>());
 
@@ -372,6 +392,16 @@
     if (row.optionReplacement) {
       emit('update:selection', row.optionReplacement.id, values);
     }
+  }
+
+  /**
+   * Записывает, какое заклинание заменить: заменяют по одному.
+   *
+   * @param removeId ключ ответа «что убрать».
+   * @param values выбранные названия.
+   */
+  function handleSwapRemove(removeId: string, values: string[]) {
+    emit('update:selection', removeId, values.slice(0, 1));
   }
 
   function handleSpellPoolRetry(choice: ClassChoice) {
@@ -549,6 +579,47 @@
         :model-value="field.selected"
         @update:model-value="handleClassSpellListPick(field.id, $event)"
       />
+    </div>
+
+    <div
+      v-if="choiceSpellSwapFields.length"
+      :class="SHEET_WIZARD_SECTION_CLASS"
+    >
+      <span :class="SHEET_WIZARD_SECTION_TITLE_CLASS">
+        {{ CHOICE_SPELL_SWAP_LABELS.title }}
+      </span>
+
+      <span class="text-xs text-muted">
+        {{ CHOICE_SPELL_SWAP_LABELS.hint }}
+      </span>
+
+      <div
+        v-for="field in choiceSpellSwapFields"
+        :key="field.removeId"
+        class="flex flex-col gap-2"
+      >
+        <SheetChoicePickerField
+          :title="field.removeTitle"
+          :options="field.removeOptions"
+          :count="1"
+          :model-value="field.removeSelected"
+          @update:model-value="handleSwapRemove(field.removeId, $event)"
+        />
+
+        <SheetChoicePickerField
+          :title="field.takeTitle"
+          :explanation="field.takeControl.explanation"
+          :modal-title="field.takeControl.modalTitle"
+          :modal-subtitle="field.takeControl.modalSubtitle"
+          :options="field.takeControl.options"
+          :count="1"
+          :status="field.takeControl.status"
+          :warning="field.takeControl.warning"
+          :model-value="draft.selections[field.takeControl.choice.id] ?? []"
+          @update:model-value="handleSelection(field.takeControl, $event)"
+          @retry="handleSpellPoolRetry(field.takeControl.choice)"
+        />
+      </div>
     </div>
 
     <div class="flex flex-col gap-2">
