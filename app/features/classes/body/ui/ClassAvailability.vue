@@ -29,31 +29,31 @@
     url: string;
     label: string;
     to: string | undefined;
-    variant: 'soft' | 'outline';
-    color: 'primary' | 'neutral';
   }
 
-  /** Классы подкласса со ссылками на подкласс в контексте каждого из них. */
+  /**
+   * Другие классы подкласса со ссылками на подкласс в контексте каждого из
+   * них. Класс, от которого страница показана, не повторяется: он уже стоит
+   * в кнопке «Класс» над таблицей.
+   */
   const entries = computed<Array<AvailabilityEntry>>(() => {
     const currentUrl = contextUrl ?? availableFor[0]?.url;
 
-    return availableFor.map((classLink) => {
-      const isCurrent = classLink.url === currentUrl;
-
-      return {
+    return availableFor
+      .filter((classLink) => classLink.url !== currentUrl)
+      .map((classLink) => ({
         url: classLink.url,
         label: classLink.name.rus,
         to: linksDisabled ? undefined : getSubclassPath(classLink.url, url),
-        // Класс, от которого показана страница, выделен
-        variant: isCurrent ? 'soft' : 'outline',
-        color: isCurrent ? 'primary' : 'neutral',
-      };
-    });
+      }));
   });
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 text-sm">
+  <div
+    v-if="entries.length"
+    class="flex flex-wrap items-center gap-2 text-sm"
+  >
     <span class="text-secondary">
       {{ CLASS_AVAILABILITY_LABELS.availableFor }}
     </span>
@@ -67,8 +67,8 @@
         :to="entry.to"
       >
         <UBadge
-          :variant="entry.variant"
-          :color="entry.color"
+          variant="outline"
+          color="neutral"
         >
           {{ entry.label }}
         </UBadge>
@@ -76,8 +76,8 @@
 
       <UBadge
         v-else
-        :variant="entry.variant"
-        :color="entry.color"
+        variant="outline"
+        color="neutral"
       >
         {{ entry.label }}
       </UBadge>

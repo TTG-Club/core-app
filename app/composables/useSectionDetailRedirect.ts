@@ -6,12 +6,16 @@
  * @param parentRouteName Имя роута родительского списка (например, 'spells', 'feats').
  * @param detailUrl Адрес записи для сплит-панели, если он не в параметре `url`
  *   (страница подкласса `/classes/{класс}/{подкласс}`).
+ * @param detailQuery Контекст записи, который сплит-панель держит рядом с
+ *   `detail` (класс, от которого открыт подкласс). Ключ с `undefined`
+ *   убирается из адреса: страница класса не тянет в панель чужой контекст.
  * @returns Путь раздела (например, '/spells'): по нему страница записи на
  *   телефоне листает соседние записи списка.
  */
 export function useSectionDetailRedirect(
   parentRouteName: string,
   detailUrl?: string,
+  detailQuery?: Record<string, string | undefined>,
 ): string {
   const route = useRoute();
   const sectionPath = `/${parentRouteName}`;
@@ -22,7 +26,11 @@ export function useSectionDetailRedirect(
   // широкого режима) должна открыть список с теми же фильтрами и источниками.
   const splitLocation = {
     name: parentRouteName,
-    query: { ...route.query, detail: detailUrl ?? route.params.url },
+    query: {
+      ...route.query,
+      ...detailQuery,
+      detail: detailUrl ?? route.params.url,
+    },
     hash: route.hash,
   };
 

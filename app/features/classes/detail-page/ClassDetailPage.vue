@@ -37,7 +37,11 @@
 
   const route = useRoute();
 
-  const sectionPath = useSectionDetailRedirect('classes', url);
+  // Класс уходит в сплит-панель вместе с подклассом: подкласс бывает доступен
+  // нескольким классам, и без него панель открыла бы его от родного класса
+  const sectionPath = useSectionDetailRedirect('classes', url, {
+    [CLASS_CONTEXT_QUERY_KEY]: classUrl,
+  });
 
   const {
     data: detail,
