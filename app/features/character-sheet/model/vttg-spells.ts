@@ -3,10 +3,6 @@ import type { Character, CharacterSpell } from './types';
 import { chunk } from 'es-toolkit';
 
 import { z } from '~/utils/zod';
-import {
-  SUBSCRIPTION_ACTIVE_STATUS,
-  SUBSCRIPTION_MY_API_PATH,
-} from '~profile/activation/model';
 
 import {
   SHEET_EXPORT_VTTG_SPELL_CARD_FIELDS,
@@ -26,11 +22,6 @@ export type SheetExportVttgSpell = z.infer<typeof vttgSpellSchema>;
 
 /** Ответ сервера: заклинания по ссылкам. */
 const vttgSpellsResponseSchema = z.array(z.unknown());
-
-/** Подписки пользователя: от ответа нужен только статус. */
-const subscriptionsResponseSchema = z.array(
-  z.looseObject({ status: z.string() }),
-);
 
 /**
  * Ссылки каталожных заклинаний персонажа: книга, выданные видом, чертами и
@@ -52,33 +43,6 @@ function collectCatalogSpellUrls(character: Character): string[] {
       spells.filter((spell) => !isCustomSpell(spell)).map((spell) => spell.url),
     ),
   ];
-}
-
-/**
- * Есть ли у пользователя действующая подписка. Спрашивается на каждый экспорт:
- * подписка могла закончиться с прошлой загрузки страницы. Ошибка запроса (гость,
- * сервис недоступен) — «подписки нет».
- *
- * @returns true — подписка действует.
- */
-async function hasSubscriptionForExport(): Promise<boolean> {
-  try {
-    const response = await $fetch<unknown>(SUBSCRIPTION_MY_API_PATH, {
-      retry: 0,
-    });
-
-    const parsed = subscriptionsResponseSchema.safeParse(response);
-
-    // То же правило, что у `hasActiveSubscription`: действует хотя бы одна.
-    return (
-      parsed.success
-      && parsed.data.some(
-        (subscription) => subscription.status === SUBSCRIPTION_ACTIVE_STATUS,
-      )
-    );
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -136,17 +100,14 @@ async function fetchSpellBatch(
 
 /**
  * Заклинания персонажа целиком, в форме VTTG — для экспорта листа в JSON.
- *
- * Без действующей подписки у заклинаний вне SRD в файл попадает только
- * карточка: механика и активные эффекты — часть подписки (см.
- * {@link toSpellCard}). Заклинания SRD уходят целиком всем.
+ * Подписку функция не учитывает: это делает {@link restrictExportVttgSpells}.
  *
  * Функция не выбрасывает: что не загрузилось, того в файле не будет.
  *
  * @param character персонаж.
  * @returns заклинания в форме VTTG.
  */
-export async function loadExportVttgSpells(
+export async function fetchExportVttgSpells(
   character: Character,
 ): Promise<SheetExportVttgSpell[]> {
   const urls = collectCatalogSpellUrls(character);
@@ -155,21 +116,26 @@ export async function loadExportVttgSpells(
     return [];
   }
 
-  const [isSubscriber, batches] = await Promise.all([
-    hasSubscriptionForExport(),
-    Promise.all(
-      chunk(urls, SHEET_EXPORT_VTTG_SPELLS_BATCH_SIZE).map((batch) =>
-        fetchSpellBatch(batch),
-      ),
+  const batches = await Promise.all(
+    chunk(urls, SHEET_EXPORT_VTTG_SPELLS_BATCH_SIZE).map((batch) =>
+      fetchSpellBatch(batch),
     ),
-  ]);
+  );
 
-  const spells = batches.flat();
+  return batches.flat();
+}
 
-  if (isSubscriber) {
-    return spells;
-  }
-
+/**
+ * Заклинания для пользователя без подписки: у заклинаний вне SRD остаётся
+ * только карточка — механика и активные эффекты часть подписки (см.
+ * {@link toSpellCard}). Заклинания SRD уходят целиком всем.
+ *
+ * @param spells заклинания в форме VTTG.
+ * @returns те же заклинания, у заклинаний вне SRD — карточки.
+ */
+export function restrictExportVttgSpells(
+  spells: SheetExportVttgSpell[],
+): SheetExportVttgSpell[] {
   return spells.map((spell) =>
     spell.isSRD === true ? spell : toSpellCard(spell),
   );

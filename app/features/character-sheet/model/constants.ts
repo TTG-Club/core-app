@@ -227,6 +227,30 @@ export const SHEET_EXPORT_VTTG_SPELL_CARD_FIELDS: ReadonlyArray<string> = [
   'type',
 ];
 
+/**
+ * Предметы и магические предметы по ссылкам в форме VTTG: экспорт листа в JSON
+ * кладёт их в файл целиком, чтобы модуль импорта не искал их в компендиуме
+ * мира.
+ */
+export const SHEET_EXPORT_VTTG_ITEMS_PATH = '/api/v2/vttg/items';
+
+/** Сколько ссылок уходит в один запрос предметов (предел сервера — 300). */
+export const SHEET_EXPORT_VTTG_ITEMS_BATCH_SIZE = 150;
+
+/**
+ * Поля предмета VTTG, которые экспорт убирает у предмета вне SRD, когда у
+ * пользователя нет подписки: механика магического предмета — активные эффекты,
+ * заряды, пассивные свойства и условие «работает, пока при себе». Параметры
+ * самого предмета (урон и свойства оружия, класс доспеха, вес, цена, редкость,
+ * бонус «+1») — те же, что открыто показывает раздел сайта, и остаются.
+ */
+export const SHEET_EXPORT_VTTG_ITEM_MECHANICS_FIELDS: ReadonlyArray<string> = [
+  'activeEffects',
+  'uses',
+  'passive',
+  'activeWhenCarried',
+];
+
 /** Подпись кнопки импорта листа из файла. */
 export const SHEET_IMPORT_LABEL = 'Импорт JSON';
 
