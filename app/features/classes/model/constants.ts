@@ -48,7 +48,7 @@ export const CLASS_SECTION_PATH = '/classes';
 export const CLASS_CONTEXT_QUERY_KEY = 'class';
 
 export const CLASS_AVAILABILITY_LABELS = {
-  availableFor: 'Доступен для:',
+  availableFor: 'Также доступен для:',
 };
 
 /** Начало подписи о подклассах, скрытых фильтром источников раздела. */
