@@ -18342,13 +18342,27 @@ async function getExportAvatar(
  * уходит в автосохранение). Изображение встраивается в `avatarUrl`
  * `data:`-ссылкой (см. {@link getExportAvatar}).
  *
+ * Сверху лист несёт `vttgSpells` — каталожные заклинания персонажа целиком, в
+ * форме VTTG: модуль импорта кладёт их на лист актёра, не ища в компендиуме
+ * мира. Без подписки у заклинаний вне SRD там только карточка (см.
+ * `loadExportVttgSpells`). Собственный импорт сайта это поле не читает.
+ *
+ * Сборщик заклинаний загружается динамически: он берёт помощники из этого же
+ * файла и нужен только в момент экспорта.
+ *
  * @param character персонаж скачиваемого листа.
  */
 export async function downloadCharacterJson(
   character: Character,
 ): Promise<void> {
-  const avatarUrl = await getExportAvatar(character.avatarUrl);
-  const json = JSON.stringify({ ...character, avatarUrl }, null, 2);
+  const { loadExportVttgSpells } = await import('./vttg-spells');
+
+  const [avatarUrl, vttgSpells] = await Promise.all([
+    getExportAvatar(character.avatarUrl),
+    loadExportVttgSpells(character),
+  ]);
+
+  const json = JSON.stringify({ ...character, avatarUrl, vttgSpells }, null, 2);
 
   downloadBlob(
     new Blob([json], { type: 'application/json' }),
