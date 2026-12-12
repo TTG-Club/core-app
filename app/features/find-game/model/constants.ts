@@ -142,6 +142,12 @@ export const GAME_SYSTEMS_DATA_KEY = 'find-game-systems';
  */
 export const GENRES_API_PATH = `${FIND_GAME_API_PREFIX}/genres`;
 
+/** Ответы на приглашения мастера: по идентификатору и по токену из письма. */
+export const INVITATIONS_API_PATH = `${FIND_GAME_API_PREFIX}/invitations`;
+
+/** Пользователь сайта по нику — у core-api: find-game-api имён не знает. */
+export const USER_BY_NICKNAME_API_PATH = '/api/user/display-names/lookup';
+
 /** Общий ключ Nuxt-кэша списка жанров: форма и фильтр читают один список. */
 export const GAME_GENRES_DATA_KEY = 'find-game-genres';
 
@@ -344,6 +350,9 @@ export const NOTIFICATION_TYPES = [
   'MASTER_PUBLISHED_GAME',
   'GAME_INVITE',
   'REVIEW_REQUESTED',
+  'GAME_INVITATION_RECEIVED',
+  'GAME_INVITATION_ACCEPTED',
+  'GAME_INVITATION_DECLINED',
 ] as const;
 
 export const NOTIFICATION_TEXTS = {
@@ -367,6 +376,10 @@ export const NOTIFICATION_TEXTS = {
   MASTER_PUBLISHED_GAME: 'Отмеченный мастер объявил игру',
   GAME_INVITE: 'Мастер зовёт вас в игру',
   REVIEW_REQUESTED: 'Оцените, как вам игралось',
+  GAME_INVITATION_RECEIVED:
+    'Мастер приглашает вас в игру: примите или отклоните приглашение',
+  GAME_INVITATION_ACCEPTED: 'Игрок принял приглашение в игру',
+  GAME_INVITATION_DECLINED: 'Игрок отклонил приглашение: место свободно',
 } as const;
 
 export const NOTIFICATION_ICONS = {
@@ -388,6 +401,9 @@ export const NOTIFICATION_ICONS = {
   MASTER_PUBLISHED_GAME: 'tabler:bookmark',
   GAME_INVITE: 'tabler:mail',
   REVIEW_REQUESTED: 'tabler:thumb-up',
+  GAME_INVITATION_RECEIVED: 'tabler:mail-plus',
+  GAME_INVITATION_ACCEPTED: 'tabler:mail-check',
+  GAME_INVITATION_DECLINED: 'tabler:mail-x',
 } as const;
 
 export const NOTIFICATIONS_TITLE = 'Уведомления';
@@ -1754,3 +1770,95 @@ export const CATALOG_RETRY_LABEL = 'Повторить';
 
 /** Параметр приглашения в адресе приватной игры. */
 export const INVITE_CODE_QUERY_KEY = 'inviteCode';
+
+/* ------------------------------------------------------------------ */
+/* Приглашения мастера                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Параметр адреса страницы игры с токеном приглашения из письма. */
+export const INVITATION_TOKEN_QUERY_KEY = 'invitation';
+
+/** Чем закончилось приглашение. */
+export const GAME_INVITATION_STATUSES = [
+  'PENDING',
+  'ACCEPTED',
+  'DECLINED',
+  'CANCELLED',
+] as const;
+
+export const GAME_INVITATION_STATUS_LABELS = {
+  PENDING: 'Ждёт ответа',
+  ACCEPTED: 'Принято',
+  DECLINED: 'Отклонено',
+  CANCELLED: 'Отозвано',
+} as const;
+
+export const GAME_INVITATION_STATUS_COLORS = {
+  PENDING: 'warning',
+  ACCEPTED: 'success',
+  DECLINED: 'error',
+  CANCELLED: 'neutral',
+} as const;
+
+/** Сколько адресов и ников мастер добавляет за один раз — как и сервис. */
+export const GAME_INVITATION_MAX_TARGETS = 20;
+
+export const GAME_INVITATIONS_TITLE = 'Приглашения';
+export const GAME_INVITATIONS_EMPTY = 'Вы ещё никого не приглашали.';
+export const GAME_INVITE_PLAYERS_LABEL = 'Пригласить игроков';
+export const GAME_INVITE_PLAYERS_TITLE = 'Пригласить игроков';
+
+export const GAME_INVITE_PLAYERS_DESCRIPTION =
+  'Приглашённый занимает свободное место, пока не ответит. Если он откажется, место освободится.';
+
+export const GAME_INVITE_FREE_SEATS_LABEL = 'Свободных мест';
+export const GAME_INVITE_NO_FREE_SEATS =
+  'Свободных мест нет — приглашать некого.';
+export const GAME_INVITE_EMAIL_LABEL = 'По почте';
+export const GAME_INVITE_EMAIL_PLACEHOLDER = 'player@example.com';
+
+export const GAME_INVITE_EMAIL_HINT =
+  'На почту придёт письмо со ссылкой на игру. Учётная запись на сайте не обязательна.';
+
+export const GAME_INVITE_NICKNAME_LABEL = 'По нику на сайте';
+export const GAME_INVITE_NICKNAME_PLACEHOLDER = 'Ник игрока';
+
+export const GAME_INVITE_NICKNAME_HINT = 'Игроку придёт уведомление на сайте.';
+
+export const GAME_INVITE_ADD_LABEL = 'Добавить';
+export const GAME_INVITE_EMAIL_INVALID = 'Введите корректный адрес почты';
+export const GAME_INVITE_DUPLICATE = 'Уже в списке приглашённых';
+export const GAME_INVITE_NICKNAME_NOT_FOUND = 'Игрок с таким ником не найден';
+export const GAME_INVITE_SELF = 'Себя приглашать не нужно';
+export const GAME_INVITE_SEATS_EXCEEDED =
+  'Список уже занимает все свободные места';
+export const GAME_INVITE_TARGETS_LABEL = 'Кого пригласить';
+export const GAME_INVITE_SUBMIT_LABEL = 'Отправить приглашения';
+export const GAME_INVITE_REMOVE_TARGET_LABEL = 'Убрать из списка';
+export const GAME_INVITATIONS_SENT_TOAST = 'Приглашения отправлены';
+export const GAME_INVITATION_CANCEL_LABEL = 'Отозвать';
+export const GAME_INVITATION_CANCELLED_TOAST =
+  'Приглашение отозвано, место свободно';
+export const GAME_INVITATION_WAITING_EMAIL = 'Ещё не ответил';
+
+export const RECEIVED_INVITATION_TITLE = 'Мастер приглашает вас в игру';
+
+export const RECEIVED_INVITATION_DESCRIPTION =
+  'Для вас держат место. Примите приглашение, чтобы войти в состав, или откажитесь — место освободится.';
+
+export const RECEIVED_INVITATION_ACCEPT_LABEL = 'Принять приглашение';
+export const RECEIVED_INVITATION_DECLINE_LABEL = 'Отказаться';
+export const RECEIVED_INVITATION_SIGN_IN_LABEL = 'Войти, чтобы принять';
+export const RECEIVED_INVITATION_ACCEPT_TITLE = 'Принять приглашение';
+export const RECEIVED_INVITATION_ACCEPTED_TOAST = 'Вы в составе игры';
+export const RECEIVED_INVITATION_DECLINED_TOAST =
+  'Вы отказались от приглашения';
+
+export const RECEIVED_INVITATION_CLOSED_TEXTS = {
+  ACCEPTED: 'Приглашение уже принято.',
+  DECLINED: 'От приглашения уже отказались.',
+  CANCELLED: 'Мастер отозвал приглашение.',
+} as const;
+
+/** Страница входа: принять приглашение можно, только войдя. */
+export const GAME_SIGN_IN_ROUTE = '/auth';
