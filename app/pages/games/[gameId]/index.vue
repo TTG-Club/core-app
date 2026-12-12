@@ -25,6 +25,8 @@
   } from '~find-game/game';
   import {
     GameInvitationsPanel,
+    GameJoinLinkCard,
+    JoinByLinkAlert,
     ReceivedInvitationAlert,
   } from '~find-game/invitations';
   import {
@@ -64,6 +66,10 @@
     getSessionPriceLabel,
     INVITATION_TOKEN_QUERY_KEY,
     INVITE_CODE_QUERY_KEY,
+    JOIN_BY_LINK_FAILED_TITLE,
+    JOIN_BY_LINK_JOINED_TOAST,
+    JOIN_CODE_QUERY_KEY,
+    joinGameByLink,
     RECEIVED_INVITATION_ACCEPT_LABEL,
     RECEIVED_INVITATION_ACCEPT_TITLE,
     RECEIVED_INVITATION_ACCEPTED_TOAST,
@@ -86,6 +92,7 @@
   import { getGameDescriptionText } from '~find-game/ui';
   import { useIsSubscriber } from '~profile/activation/composables';
   import { UiResult } from '~ui/result';
+  import { AuthModal } from '~user/auth-modal';
 
   const route = useRoute();
   const { showError, showSubscriptionLimit, showSuccess } = useFindGameToast();
@@ -115,6 +122,16 @@
    */
   const invitationToken = computed(() => {
     const raw = route.query[INVITATION_TOKEN_QUERY_KEY];
+
+    return typeof raw === 'string' && raw ? raw : null;
+  });
+
+  /**
+   * Код ссылки быстрого входа. Как и код приватной игры, живёт только в
+   * адресе страницы и убирается оттуда, как только по нему вошли.
+   */
+  const joinCode = computed(() => {
+    const raw = route.query[JOIN_CODE_QUERY_KEY];
 
     return typeof raw === 'string' && raw ? raw : null;
   });
@@ -181,6 +198,67 @@
       { replace: true },
     );
   });
+
+  const isAuthOpen = ref(false);
+
+  /** Открывает вход на сайт поверх страницы: после входа она остаётся той же. */
+  function openSignIn(): void {
+    isAuthOpen.value = true;
+  }
+
+  /** Гостю по ссылке быстрого входа сначала нужно войти. */
+  const shouldShowJoinAlert = computed(
+    () => Boolean(joinCode.value) && abilities.value.needsSignIn,
+  );
+
+  const isJoiningByLink = ref(false);
+
+  /**
+   * Вводит вошедшего в состав по ссылке быстрого входа. Форма заявки не
+   * открывается: ссылку раздал сам мастер. Код уходит из адреса при любом
+   * исходе, поэтому обновление страницы повторно не входит.
+   * @param code Код из ссылки.
+   */
+  async function joinByLink(code: string): Promise<void> {
+    isJoiningByLink.value = true;
+
+    try {
+      if (!abilities.value.isMaster) {
+        await joinGameByLink(gameId.value, code);
+        showSuccess(JOIN_BY_LINK_JOINED_TOAST);
+        await handleRegistrationsChanged();
+      }
+    } catch (error) {
+      showError(error, JOIN_BY_LINK_FAILED_TITLE);
+    } finally {
+      isJoiningByLink.value = false;
+
+      void navigateTo(
+        { query: omit(route.query, [JOIN_CODE_QUERY_KEY]) },
+        { replace: true },
+      );
+    }
+  }
+
+  // Входим, как только известны игра и пользователь: гостя ждём до входа.
+  // Только в браузере — при отрисовке на сервере вход не выполняется.
+  watch(
+    [joinCode, game, () => abilities.value.needsSignIn],
+    ([code, currentGame, needsSignIn]) => {
+      if (
+        import.meta.server
+        || !code
+        || !currentGame
+        || needsSignIn
+        || isJoiningByLink.value
+      ) {
+        return;
+      }
+
+      void joinByLink(code);
+    },
+    { immediate: true },
+  );
 
   /** Приглашение показывается приглашённому, а не мастеру своей игры. */
   const shownInvitation = computed(() =>
@@ -274,7 +352,7 @@
    * сводки.
    */
   const columnRowClass = computed(() =>
-    autoCancelAt.value || shownInvitation.value
+    autoCancelAt.value || shownInvitation.value || shouldShowJoinAlert.value
       ? 'lg:row-start-2'
       : 'lg:row-start-1',
   );
@@ -660,7 +738,7 @@
         class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"
       >
         <div
-          v-if="autoCancelAt || shownInvitation"
+          v-if="autoCancelAt || shownInvitation || shouldShowJoinAlert"
           class="flex flex-col gap-4 lg:col-span-2"
         >
           <GameInactivityAlert
@@ -677,6 +755,12 @@
             :busy="isBusy"
             @accept="openAcceptInvitation"
             @decline="handleDeclineInvitation"
+            @sign-in="openSignIn"
+          />
+
+          <JoinByLinkAlert
+            v-if="shouldShowJoinAlert"
+            @sign-in="openSignIn"
           />
         </div>
 
@@ -770,6 +854,12 @@
             :game-id="game.id"
             :invite-code="game.inviteCode"
           />
+
+          <GameJoinLinkCard
+            v-if="abilities.isMaster && game.status === 'OPEN'"
+            :game-id="game.id"
+            :invite-code="game.inviteCode"
+          />
         </div>
 
         <div
@@ -791,9 +881,9 @@
             >
               <template #extra>
                 <UButton
-                  to="/auth"
                   icon="tabler:login"
                   :label="GAME_SIGN_IN_LABEL"
+                  @click.left.exact.prevent="openSignIn"
                 />
               </template>
             </UiResult>
@@ -889,5 +979,7 @@
         </div>
       </div>
     </template>
+
+    <AuthModal v-model="isAuthOpen" />
   </NuxtLayout>
 </template>

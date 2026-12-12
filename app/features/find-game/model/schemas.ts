@@ -1434,6 +1434,19 @@ export function parseUserByNickname(input: unknown): UserByNickname {
   };
 }
 
+const gameJoinLinkResponseSchema = z.object({
+  code: uuidSchema.nullish(),
+});
+
+/**
+ * Разбирает ссылку быстрого входа глазами мастера.
+ * @param input Сырой ответ сервиса.
+ * @returns Код ссылки; `null` — ссылка выключена.
+ */
+export function parseGameJoinLinkCode(input: unknown): string | null {
+  return gameJoinLinkResponseSchema.parse(input).code ?? null;
+}
+
 /** Адрес почты для приглашения — с тем же пределом длины, что и у сервиса. */
 const invitationEmailSchema = z.email().max(320);
 
