@@ -79,6 +79,7 @@ import {
   parseFollows,
   parseGame,
   parseGameInvitations,
+  parseGameJoinLinkCode,
   parseGameRegistration,
   parseGameRegistrations,
   parseGameReportsPage,
@@ -1487,4 +1488,64 @@ export async function declineGameInvitation(
     query: { token: token || undefined },
     retry: 0,
   });
+}
+
+/**
+ * Ссылка быстрого входа своей игры.
+ * @param gameId Игра мастера.
+ * @returns Код ссылки; `null` — ссылка выключена.
+ */
+export async function fetchGameJoinLink(
+  gameId: string,
+): Promise<string | null> {
+  const response = await $fetch(`${gamePath(gameId)}/join-link`);
+
+  return parseGameJoinLinkCode(response);
+}
+
+/**
+ * Выпускает новую ссылку быстрого входа; прежняя перестаёт работать.
+ * @param gameId Игра мастера.
+ * @returns Код новой ссылки.
+ */
+export async function regenerateGameJoinLink(
+  gameId: string,
+): Promise<string | null> {
+  const response = await $fetch(`${gamePath(gameId)}/join-link`, {
+    method: 'POST',
+    retry: 0,
+  });
+
+  return parseGameJoinLinkCode(response);
+}
+
+/**
+ * Выключает ссылку быстрого входа.
+ * @param gameId Игра мастера.
+ */
+export async function disableGameJoinLink(gameId: string): Promise<void> {
+  await $fetch(`${gamePath(gameId)}/join-link`, {
+    method: 'DELETE',
+    retry: 0,
+  });
+}
+
+/**
+ * Входит в игру по ссылке быстрого входа: игрок сразу принят, без листа
+ * персонажа и контактов.
+ *
+ * @param gameId Игра.
+ * @param code Код из ссылки.
+ */
+export async function joinGameByLink(
+  gameId: string,
+  code: string,
+): Promise<GameRegistration> {
+  const response = await $fetch(`${registrationsPath(gameId)}/join`, {
+    method: 'POST',
+    query: { code },
+    retry: 0,
+  });
+
+  return parseGameRegistration(response);
 }
