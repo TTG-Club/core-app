@@ -353,6 +353,7 @@ export const NOTIFICATION_TYPES = [
   'GAME_INVITATION_RECEIVED',
   'GAME_INVITATION_ACCEPTED',
   'GAME_INVITATION_DECLINED',
+  'PLAYER_JOINED_BY_LINK',
 ] as const;
 
 export const NOTIFICATION_TEXTS = {
@@ -380,6 +381,7 @@ export const NOTIFICATION_TEXTS = {
     'Мастер приглашает вас в игру: примите или отклоните приглашение',
   GAME_INVITATION_ACCEPTED: 'Игрок принял приглашение в игру',
   GAME_INVITATION_DECLINED: 'Игрок отклонил приглашение: место свободно',
+  PLAYER_JOINED_BY_LINK: 'Игрок вошёл в игру по ссылке быстрого входа',
 } as const;
 
 export const NOTIFICATION_ICONS = {
@@ -404,6 +406,7 @@ export const NOTIFICATION_ICONS = {
   GAME_INVITATION_RECEIVED: 'tabler:mail-plus',
   GAME_INVITATION_ACCEPTED: 'tabler:mail-check',
   GAME_INVITATION_DECLINED: 'tabler:mail-x',
+  PLAYER_JOINED_BY_LINK: 'tabler:link-plus',
 } as const;
 
 export const NOTIFICATIONS_TITLE = 'Уведомления';
@@ -1860,5 +1863,32 @@ export const RECEIVED_INVITATION_CLOSED_TEXTS = {
   CANCELLED: 'Мастер отозвал приглашение.',
 } as const;
 
-/** Страница входа: принять приглашение можно, только войдя. */
-export const GAME_SIGN_IN_ROUTE = '/auth';
+/* ------------------------------------------------------------------ */
+/* Ссылка быстрого входа                                               */
+/* ------------------------------------------------------------------ */
+
+/** Параметр адреса страницы игры с кодом ссылки быстрого входа. */
+export const JOIN_CODE_QUERY_KEY = 'join';
+
+export const GAME_JOIN_LINK_TITLE = 'Ссылка быстрого входа';
+
+export const GAME_JOIN_LINK_DESCRIPTION =
+  'Перешедший по ней игрок после входа на сайт сразу попадает в состав на свободное место — без заявки, листа персонажа и контактов. Видна только вам.';
+
+export const GAME_JOIN_LINK_EMPTY = 'Ссылка выключена.';
+export const GAME_JOIN_LINK_CREATE_LABEL = 'Создать ссылку';
+export const GAME_JOIN_LINK_COPY_LABEL = 'Скопировать ссылку';
+export const GAME_JOIN_LINK_REGENERATE_LABEL = 'Новая ссылка';
+export const GAME_JOIN_LINK_DISABLE_LABEL = 'Выключить';
+export const GAME_JOIN_LINK_REGENERATED_TOAST =
+  'Новая ссылка готова, прежняя больше не работает';
+export const GAME_JOIN_LINK_DISABLED_TOAST = 'Ссылка выключена';
+
+export const JOIN_BY_LINK_TITLE = 'Вас зовут в игру по ссылке';
+
+export const JOIN_BY_LINK_DESCRIPTION =
+  'Войдите на сайт — и сразу окажетесь в составе игры, если в ней есть свободное место.';
+
+export const JOIN_BY_LINK_SIGN_IN_LABEL = 'Войти и присоединиться';
+export const JOIN_BY_LINK_JOINED_TOAST = 'Вы в составе игры';
+export const JOIN_BY_LINK_FAILED_TITLE = 'Не удалось войти в игру по ссылке';

@@ -9,6 +9,7 @@ import {
   getGameAgeLabel,
   getGameFormatLabel,
   getGameInviteLink,
+  getGameJoinLink,
   getGamePlayersLabel,
   getGameRoute,
   getGenresLabel,
@@ -421,6 +422,18 @@ describe('ссылки на игру', () => {
   it('ссылка-приглашение абсолютная', () => {
     expect(getGameInviteLink('game-1', 'code-1')).toBe(
       'https://ttg.club/games/game-1?inviteCode=code-1',
+    );
+  });
+
+  it('ссылка быстрого входа публичной игры несёт только свой код', () => {
+    expect(getGameJoinLink('game-1', 'join-1', null)).toBe(
+      'https://ttg.club/games/game-1?join=join-1',
+    );
+  });
+
+  it('ссылка быстрого входа приватной игры открывает и её страницу', () => {
+    expect(getGameJoinLink('game-1', 'join-1', 'code-1')).toBe(
+      'https://ttg.club/games/game-1?join=join-1&inviteCode=code-1',
     );
   });
 });
