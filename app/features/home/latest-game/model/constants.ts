@@ -7,8 +7,8 @@ export const HOME_LATEST_GAME_ICON = 'tabler:users-plus';
 /** Подпись перехода в каталог игр */
 export const HOME_LATEST_GAME_ALL_LABEL = 'Все игры';
 
-/** Заглушка, если в каталоге нет ни одной игры */
-export const HOME_LATEST_GAME_EMPTY_TEXT = 'Игр в каталоге пока нет';
+/** Заглушка, если в просмотренной выдаче нет ни одной игры с обложкой */
+export const HOME_LATEST_GAME_EMPTY_TEXT = 'Игр с обложкой пока нет';
 
 /** Ключ `useAsyncData` выдачи каталога для блока */
 export const HOME_LATEST_GAME_DATA_KEY = 'home-latest-game';
