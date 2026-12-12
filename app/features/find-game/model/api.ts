@@ -1,6 +1,7 @@
 import type {
   CityOption,
   CopyGameSessionRequest,
+  CreateGameInvitationsRequest,
   CreateGameRegistrationRequest,
   CreateGameReportRequest,
   CreateGameRequest,
@@ -14,6 +15,7 @@ import type {
   Follow,
   Game,
   GameFinance,
+  GameInvitation,
   GameParticipant,
   GamePersonalRole,
   GameRegistration,
@@ -26,6 +28,7 @@ import type {
   MasterPublicProfile,
   PendingReview,
   PlayerPublicProfile,
+  ReceivedGameInvitation,
   RegistrationDecision,
   Reputation,
   ReviewTarget,
@@ -35,6 +38,7 @@ import type {
   UpdateFindGameProfileRequest,
   UpdateGameRequest,
   UpdateGameSessionRequest,
+  UserByNickname,
 } from './types';
 
 import { StatusCodes } from 'http-status-codes';
@@ -53,6 +57,7 @@ import {
   GAME_SYSTEMS_API_PATH,
   GAMES_API_PATH,
   GENRES_API_PATH,
+  INVITATIONS_API_PATH,
   MASTER_PROFILE_API_PATH,
   MODERATION_GAMES_API_PATH,
   NOTIFICATIONS_API_PATH,
@@ -61,6 +66,7 @@ import {
   PLAYER_BOOKMARK_API_PATH,
   PLAYER_PROFILE_API_PATH,
   RETRY_AFTER_PREFIX,
+  USER_BY_NICKNAME_API_PATH,
 } from './constants';
 import { toGameSearchQuery } from './filters';
 import {
@@ -72,6 +78,7 @@ import {
   parseFindGameProfile,
   parseFollows,
   parseGame,
+  parseGameInvitations,
   parseGameRegistration,
   parseGameRegistrations,
   parseGameReportsPage,
@@ -88,11 +95,13 @@ import {
   parsePendingReviews,
   parsePlayerProfile,
   parseProblemDetail,
+  parseReceivedGameInvitation,
   parseReputation,
   parseReviewTargets,
   parseSessionParticipant,
   parseSessionParticipants,
   parseUnreadNotifications,
+  parseUserByNickname,
 } from './schemas';
 import { getWaitLabel } from './utils';
 
@@ -1316,4 +1325,166 @@ export async function updateFindGameProfile(
   });
 
   return parseFindGameProfile(response);
+}
+
+/* ------------------------------------------------------------------ */
+/* Приглашения мастера                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Путь к приглашениям игры.
+ * @param gameId Идентификатор игры.
+ */
+function invitationsPath(gameId: string): string {
+  return `${gamePath(gameId)}/invitations`;
+}
+
+/**
+ * Находит пользователя сайта по нику — отображаемому имени или логину.
+ * Имена живут в core-api, поэтому и спрашиваем его, а не find-game-api.
+ *
+ * @param nickname Ник, который ввёл мастер.
+ * @returns Пользователь; `null`, если такого ника нет.
+ */
+export async function findUserByNickname(
+  nickname: string,
+): Promise<UserByNickname | null> {
+  try {
+    const response = await $fetch(USER_BY_NICKNAME_API_PATH, {
+      query: { nickname },
+      retry: 0,
+    });
+
+    return parseUserByNickname(response);
+  } catch (error) {
+    if (getFindGameStatus(error) === StatusCodes.NOT_FOUND) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Зовёт людей в свою игру: по почте уходит письмо, игрокам сайта —
+ * уведомление. Каждое приглашение держит свободное место, пока на него не
+ * ответят.
+ *
+ * @param gameId Идентификатор игры.
+ * @param request Адреса и игроки.
+ */
+export async function createGameInvitations(
+  gameId: string,
+  request: CreateGameInvitationsRequest,
+): Promise<Array<GameInvitation>> {
+  const response = await $fetch(invitationsPath(gameId), {
+    method: 'POST',
+    body: request,
+    retry: 0,
+  });
+
+  return parseGameInvitations(response);
+}
+
+/**
+ * Приглашения своей игры: свежие сверху.
+ * @param gameId Идентификатор игры.
+ */
+export async function fetchGameInvitations(
+  gameId: string,
+): Promise<Array<GameInvitation>> {
+  const response = await $fetch(invitationsPath(gameId), { retry: 0 });
+
+  return parseGameInvitations(response);
+}
+
+/**
+ * Отзывает неотвеченное приглашение, освобождая место.
+ * @param gameId Идентификатор игры.
+ * @param invitationId Идентификатор приглашения.
+ */
+export async function cancelGameInvitation(
+  gameId: string,
+  invitationId: string,
+): Promise<void> {
+  await $fetch(`${invitationsPath(gameId)}/${invitationId}`, {
+    method: 'DELETE',
+    retry: 0,
+  });
+}
+
+/**
+ * Своё неотвеченное приглашение в игру — по нику. Отсутствие сервис отдаёт
+ * как 204, здесь это `null`.
+ *
+ * @param gameId Идентификатор игры.
+ */
+export async function fetchOwnGameInvitation(
+  gameId: string,
+): Promise<ReceivedGameInvitation | null> {
+  const response: unknown = await $fetch(`${invitationsPath(gameId)}/me`, {
+    retry: 0,
+  });
+
+  return response === undefined || response === null || response === ''
+    ? null
+    : parseReceivedGameInvitation(response);
+}
+
+/**
+ * Приглашение по токену из письма. Читается и без входа на сайт.
+ * @param token Токен из ссылки.
+ */
+export async function fetchGameInvitationByToken(
+  token: string,
+): Promise<ReceivedGameInvitation> {
+  const response = await $fetch(`${INVITATIONS_API_PATH}/by-token`, {
+    query: { token },
+    retry: 0,
+  });
+
+  return parseReceivedGameInvitation(response);
+}
+
+/**
+ * Принимает приглашение: игрок сразу входит в состав игры.
+ *
+ * @param invitationId Идентификатор приглашения.
+ * @param token Токен из письма; у приглашения по нику — `null`.
+ * @param request Как игрок представил персонажа и как с ним связаться.
+ */
+export async function acceptGameInvitation(
+  invitationId: string,
+  token: string | null,
+  request: CreateGameRegistrationRequest,
+): Promise<GameRegistration> {
+  const response = await $fetch(
+    `${INVITATIONS_API_PATH}/${invitationId}/accept`,
+    {
+      method: 'POST',
+      query: { token: token || undefined },
+      body: request,
+      retry: 0,
+    },
+  );
+
+  return parseGameRegistration(response);
+}
+
+/**
+ * Отказывается от приглашения, освобождая место. По токену из письма — и
+ * без входа на сайт.
+ *
+ * @param invitationId Идентификатор приглашения.
+ * @param token Токен из письма; у приглашения по нику — `null`.
+ */
+export async function declineGameInvitation(
+  invitationId: string,
+  token: string | null,
+): Promise<void> {
+  await $fetch(`${INVITATIONS_API_PATH}/${invitationId}/decline`, {
+    method: 'POST',
+    query: { token: token || undefined },
+    retry: 0,
+  });
 }

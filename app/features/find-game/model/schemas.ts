@@ -6,6 +6,7 @@ import type {
   FindGameUserProfile,
   Follow,
   Game,
+  GameInvitation,
   GameRegistration,
   GameReport,
   GameReview,
@@ -14,10 +15,12 @@ import type {
   MasterPublicProfile,
   PendingReview,
   PlayerPublicProfile,
+  ReceivedGameInvitation,
   Reputation,
   ReviewTarget,
   SessionParticipant,
   SpringPage,
+  UserByNickname,
 } from './types';
 
 import { z } from '~/utils/zod';
@@ -38,6 +41,7 @@ import {
   GAME_FORM_REQUIRED_ERROR,
   GAME_GENRE_MAX_LENGTH,
   GAME_GENRES_MAX_COUNT,
+  GAME_INVITATION_STATUSES,
   GAME_ONLINE_PLATFORMS,
   GAME_PLAYERS_MAX,
   GAME_PLAYERS_MIN,
@@ -1322,4 +1326,121 @@ export function parseProblemDetail(input: unknown): FindGameProblemDetail {
     errors: parsed.data.errors ?? null,
     availableAt: parsed.data.availableAt,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Приглашения мастера                                                 */
+/* ------------------------------------------------------------------ */
+
+const gameInvitationResponseSchema = z.object({
+  id: uuidSchema,
+  gameId: uuidSchema,
+  playerId: uuidSchema.nullish().catch(null),
+  email: z.string().nullish().catch(null),
+  status: z.enum(GAME_INVITATION_STATUSES),
+  createdAt: instantSchema,
+  respondedAt: nullableInstantSchema,
+});
+
+/**
+ * Приводит приглашение к доменному виду.
+ * @param parsed Результат разбора ответа сервиса.
+ */
+function toGameInvitation(
+  parsed: z.infer<typeof gameInvitationResponseSchema>,
+): GameInvitation {
+  return {
+    id: parsed.id,
+    gameId: parsed.gameId,
+    playerId: parsed.playerId ?? null,
+    email: parsed.email ?? null,
+    status: parsed.status,
+    createdAt: parsed.createdAt,
+    respondedAt: parsed.respondedAt,
+  };
+}
+
+/**
+ * Разбирает список приглашений, отсеивая битые записи поштучно.
+ * @param input Сырой массив из ответа сервиса.
+ */
+export function parseGameInvitations(input: unknown): Array<GameInvitation> {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+
+  return input.flatMap((item) => {
+    const parsed = gameInvitationResponseSchema.safeParse(item);
+
+    if (!parsed.success) {
+      consola.warn('[find-game] Приглашение не прошло разбор:', item);
+
+      return [];
+    }
+
+    return [toGameInvitation(parsed.data)];
+  });
+}
+
+const receivedGameInvitationResponseSchema = z.object({
+  id: uuidSchema,
+  gameId: uuidSchema,
+  gameTitle: z.string().catch(''),
+  masterId: uuidSchema,
+  inviteCode: uuidSchema.nullish().catch(null),
+  status: z.enum(GAME_INVITATION_STATUSES),
+  byEmail: z.boolean().catch(false),
+  createdAt: instantSchema,
+});
+
+/**
+ * Разбирает приглашение глазами приглашённого.
+ * @param input Сырой ответ сервиса.
+ */
+export function parseReceivedGameInvitation(
+  input: unknown,
+): ReceivedGameInvitation {
+  const parsed = receivedGameInvitationResponseSchema.parse(input);
+
+  return {
+    id: parsed.id,
+    gameId: parsed.gameId,
+    gameTitle: parsed.gameTitle,
+    masterId: parsed.masterId,
+    inviteCode: parsed.inviteCode ?? null,
+    status: parsed.status,
+    byEmail: parsed.byEmail,
+    createdAt: parsed.createdAt,
+  };
+}
+
+const userByNicknameResponseSchema = z.object({
+  userId: uuidSchema,
+  displayName: z.string(),
+  avatarUrl: z.string().nullish().catch(null),
+});
+
+/**
+ * Разбирает пользователя, найденного по нику.
+ * @param input Сырой ответ core-api.
+ */
+export function parseUserByNickname(input: unknown): UserByNickname {
+  const parsed = userByNicknameResponseSchema.parse(input);
+
+  return {
+    userId: parsed.userId,
+    displayName: parsed.displayName,
+    avatarUrl: parsed.avatarUrl ?? null,
+  };
+}
+
+/** Адрес почты для приглашения — с тем же пределом длины, что и у сервиса. */
+const invitationEmailSchema = z.email().max(320);
+
+/**
+ * Годится ли строка как адрес для приглашения по почте.
+ * @param value Адрес, который ввёл мастер.
+ */
+export function isInvitationEmail(value: string): boolean {
+  return invitationEmailSchema.safeParse(value).success;
 }
