@@ -12,6 +12,7 @@
     useGameDetail,
     useGameReviewTargets,
     useParticipantNames,
+    useReceivedGameInvitation,
   } from '~find-game/composables';
   import { GameApplyModal } from '~find-game/form';
   import {
@@ -22,6 +23,10 @@
     GameReviewModal,
     GameSummaryCard,
   } from '~find-game/game';
+  import {
+    GameInvitationsPanel,
+    ReceivedInvitationAlert,
+  } from '~find-game/invitations';
   import {
     APPLY_LABEL,
     APPLY_OWN_STATUS_LABEL,
@@ -57,7 +62,12 @@
     getNearestPaidSession,
     getNearestSessionStart,
     getSessionPriceLabel,
+    INVITATION_TOKEN_QUERY_KEY,
     INVITE_CODE_QUERY_KEY,
+    RECEIVED_INVITATION_ACCEPT_LABEL,
+    RECEIVED_INVITATION_ACCEPT_TITLE,
+    RECEIVED_INVITATION_ACCEPTED_TOAST,
+    RECEIVED_INVITATION_DECLINED_TOAST,
     REGISTRATION_REJECTED_REASON_TITLE,
     reportGame,
     REVIEW_OPEN_MASTER_LABEL,
@@ -99,6 +109,16 @@
     return typeof raw === 'string' && raw ? raw : null;
   });
 
+  /**
+   * Токен приглашения из письма мастера. Как и код приватной игры, живёт
+   * только в адресе страницы: по нему отвечают на приглашение без входа.
+   */
+  const invitationToken = computed(() => {
+    const raw = route.query[INVITATION_TOKEN_QUERY_KEY];
+
+    return typeof raw === 'string' && raw ? raw : null;
+  });
+
   const {
     abilities,
     addSession,
@@ -135,6 +155,45 @@
   } = useGameDetail(gameId, inviteCode);
 
   const isBusy = ref(false);
+
+  const {
+    invitation: receivedInvitation,
+    isPending: isInvitationPending,
+    accept: acceptInvitation,
+    decline: declineInvitation,
+  } = useReceivedGameInvitation(gameId, invitationToken);
+
+  // Позванному лично приватная игра открыта и без кода, но расписание и
+  // заявки сервис читает по коду. Код приходит с приглашением и ставится в
+  // адрес один раз: после этого условие `!inviteCode` ложно, и повтора нет.
+  watch(receivedInvitation, (invitation) => {
+    if (!invitation?.inviteCode || inviteCode.value) {
+      return;
+    }
+
+    void navigateTo(
+      {
+        query: {
+          ...route.query,
+          [INVITE_CODE_QUERY_KEY]: invitation.inviteCode,
+        },
+      },
+      { replace: true },
+    );
+  });
+
+  /** Приглашение показывается приглашённому, а не мастеру своей игры. */
+  const shownInvitation = computed(() =>
+    abilities.value.isMaster ? null : receivedInvitation.value,
+  );
+
+  /**
+   * Подать заявку мимо приглашения нельзя: место для игрока уже держит
+   * приглашение, и вторая заявка заняла бы ещё одно.
+   */
+  const canApplyDirectly = computed(
+    () => abilities.value.canApply && !isInvitationPending.value,
+  );
 
   /**
    * Оценки за игру. Гостю оценивать некого, поэтому список целей грузится
@@ -210,11 +269,14 @@
   );
 
   /**
-   * Строка столбцов страницы: вопрос об актуальности занимает первую во всю
-   * ширину, чтобы и на телефоне мастер увидел его раньше сводки.
+   * Строка столбцов страницы: вопрос об актуальности и приглашение мастера
+   * занимают первую во всю ширину, чтобы и на телефоне их увидели раньше
+   * сводки.
    */
   const columnRowClass = computed(() =>
-    autoCancelAt.value ? 'lg:row-start-2' : 'lg:row-start-1',
+    autoCancelAt.value || shownInvitation.value
+      ? 'lg:row-start-2'
+      : 'lg:row-start-1',
   );
 
   const detailTabs = computed(() => {
@@ -462,6 +524,42 @@
     }
   }
 
+  const isAcceptInvitationOpen = ref(false);
+
+  /** Открывает окно принятия приглашения: мастеру нужны персонаж и контакты. */
+  function openAcceptInvitation(): void {
+    isAcceptInvitationOpen.value = true;
+  }
+
+  /**
+   * Принимает приглашение: игрок сразу входит в состав, поэтому
+   * перечитываются и игра, и участие в сессиях.
+   * @param request Как игрок представил персонажа.
+   */
+  async function handleAcceptInvitation(
+    ...args: Parameters<typeof acceptInvitation>
+  ): Promise<void> {
+    const accepted = await runAction(
+      RECEIVED_INVITATION_ACCEPTED_TOAST,
+      async () => {
+        await acceptInvitation(...args);
+        await handleRegistrationsChanged();
+      },
+    );
+
+    if (accepted) {
+      isAcceptInvitationOpen.value = false;
+    }
+  }
+
+  /** Отказывается от приглашения: место в игре освобождается. */
+  function handleDeclineInvitation(): void {
+    runAction(RECEIVED_INVITATION_DECLINED_TOAST, async () => {
+      await declineInvitation();
+      await refreshAll();
+    });
+  }
+
   /** Отзывает собственную заявку; принятый игрок этим же выходит из игры. */
   function handleWithdraw(): void {
     runAction(
@@ -561,13 +659,26 @@
         v-else
         class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"
       >
-        <GameInactivityAlert
-          v-if="autoCancelAt"
-          class="lg:col-span-2"
-          :auto-cancel-at="autoCancelAt"
-          :busy="isBusy"
-          @keep-active="handleKeepActive"
-        />
+        <div
+          v-if="autoCancelAt || shownInvitation"
+          class="flex flex-col gap-4 lg:col-span-2"
+        >
+          <GameInactivityAlert
+            v-if="autoCancelAt"
+            :auto-cancel-at="autoCancelAt"
+            :busy="isBusy"
+            @keep-active="handleKeepActive"
+          />
+
+          <ReceivedInvitationAlert
+            v-if="shownInvitation"
+            :invitation="shownInvitation"
+            :is-signed-in="!abilities.needsSignIn"
+            :busy="isBusy"
+            @accept="openAcceptInvitation"
+            @decline="handleDeclineInvitation"
+          />
+        </div>
 
         <div
           class="flex flex-col gap-4 lg:col-start-2"
@@ -593,7 +704,7 @@
                 />
 
                 <UButton
-                  v-if="abilities.canApply"
+                  v-if="canApplyDirectly"
                   block
                   icon="tabler:send"
                   :loading="isApplicationProfileLoading"
@@ -698,11 +809,20 @@
               :ui="{ list: 'justify-start', content: 'pt-5' }"
             >
               <template #participants>
-                <GameRegistrationsPanel
+                <div
                   v-if="abilities.canReviewRegistrations"
-                  :game="game"
-                  @changed="handleRegistrationsChanged"
-                />
+                  class="flex flex-col gap-4"
+                >
+                  <GameInvitationsPanel
+                    :game="game"
+                    @changed="handleRegistrationsChanged"
+                  />
+
+                  <GameRegistrationsPanel
+                    :game="game"
+                    @changed="handleRegistrationsChanged"
+                  />
+                </div>
 
                 <GameParticipantCards
                   v-else
@@ -748,6 +868,15 @@
               :game="game"
               :loading="isBusy"
               @submit="handleApply"
+            />
+
+            <GameApplyModal
+              v-model:open="isAcceptInvitationOpen"
+              :game="game"
+              :loading="isBusy"
+              :title="RECEIVED_INVITATION_ACCEPT_TITLE"
+              :submit-label="RECEIVED_INVITATION_ACCEPT_LABEL"
+              @submit="handleAcceptInvitation"
             />
 
             <GameReviewModal
