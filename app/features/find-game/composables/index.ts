@@ -8,6 +8,7 @@ export * from './useGameCatalog';
 export * from './useGameDetail';
 export * from './useGameGenres';
 export * from './useGameInvitations';
+export * from './useGameJoinLink';
 export * from './useGameRegistrations';
 export * from './useGameReviewTargets';
 export * from './useGameSystems';

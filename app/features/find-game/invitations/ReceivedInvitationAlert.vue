@@ -2,7 +2,6 @@
   import type { ReceivedGameInvitation } from '../model';
 
   import {
-    GAME_SIGN_IN_ROUTE,
     RECEIVED_INVITATION_ACCEPT_LABEL,
     RECEIVED_INVITATION_CLOSED_TEXTS,
     RECEIVED_INVITATION_DECLINE_LABEL,
@@ -27,8 +26,9 @@
   }>();
 
   const emit = defineEmits<{
-    accept: [];
-    decline: [];
+    'accept': [];
+    'decline': [];
+    'sign-in': [];
   }>();
 
   const isPending = computed(() => invitation.status === 'PENDING');
@@ -45,6 +45,11 @@
   /** Сообщает странице о согласии. */
   function accept(): void {
     emit('accept');
+  }
+
+  /** Просит страницу открыть вход на сайт. */
+  function signIn(): void {
+    emit('sign-in');
   }
 
   /** Сообщает странице об отказе. */
@@ -76,8 +81,8 @@
         v-else
         size="sm"
         icon="tabler:login"
-        :to="GAME_SIGN_IN_ROUTE"
         :label="RECEIVED_INVITATION_SIGN_IN_LABEL"
+        @click.left.exact.prevent="signIn"
       />
 
       <UButton

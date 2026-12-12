@@ -29,6 +29,7 @@ import {
   GAME_TYPE_LABELS,
   GENRES_SEPARATOR,
   INVITE_CODE_QUERY_KEY,
+  JOIN_CODE_QUERY_KEY,
   MINUTES_IN_HOUR,
   MY_GAMES_ATTENTION_ACTION,
   MY_GAMES_ATTENTION_NO_DATE_LABEL,
@@ -659,6 +660,28 @@ export function getGameReviewRoute(gameId: string): string {
  */
 export function getGameInviteLink(gameId: string, inviteCode: string): string {
   return `${getOrigin()}${getGameRoute(gameId, inviteCode)}`;
+}
+
+/**
+ * Полная ссылка быстрого входа в игру. У приватной игры в ней есть и код
+ * приглашения: без него страница игры перешедшему не откроется.
+ *
+ * @param gameId Игра.
+ * @param joinCode Код ссылки быстрого входа.
+ * @param inviteCode Код приватной игры; у публичной — `null`.
+ */
+export function getGameJoinLink(
+  gameId: string,
+  joinCode: string,
+  inviteCode: string | null,
+): string {
+  const query = new URLSearchParams({ [JOIN_CODE_QUERY_KEY]: joinCode });
+
+  if (inviteCode) {
+    query.set(INVITE_CODE_QUERY_KEY, inviteCode);
+  }
+
+  return `${getOrigin()}${GAMES_ROUTE}/${gameId}?${query.toString()}`;
 }
 
 /**
