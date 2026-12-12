@@ -4,6 +4,7 @@ import type {
   GAME_COST_TYPES,
   GAME_COVER_STATUS_DOT_CLASSES,
   GAME_DURATION_TYPES,
+  GAME_INVITATION_STATUSES,
   GAME_ONLINE_PLATFORMS,
   GAME_REPORT_REASONS,
   GAME_SESSION_STATUSES,
@@ -822,3 +823,53 @@ export interface GameParticipant {
     attendanceStatus: SessionAttendanceStatus;
   } | null;
 }
+
+export type GameInvitationStatus = (typeof GAME_INVITATION_STATUSES)[number];
+
+/** Приглашение мастера глазами самого мастера. */
+export interface GameInvitation {
+  id: string;
+  gameId: string;
+  /**
+   * Приглашённый по нику или ответивший по письму; `null`, пока на письмо
+   * не ответили.
+   */
+  playerId: string | null;
+  /** Адрес письма; `null` у приглашения по нику. */
+  email: string | null;
+  status: GameInvitationStatus;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
+/** Приглашение глазами приглашённого. */
+export interface ReceivedGameInvitation {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  masterId: string;
+  /** Код приватной игры, чтобы открыть её страницу; `null` у публичной. */
+  inviteCode: string | null;
+  status: GameInvitationStatus;
+  /** Позвали письмом: отвечать нужно с токеном из ссылки. */
+  byEmail: boolean;
+  createdAt: string;
+}
+
+/** Кого мастер зовёт: по почте и игроков сайта по идентификатору. */
+export interface CreateGameInvitationsRequest {
+  emails: Array<string>;
+  playerIds: Array<string>;
+}
+
+/** Пользователь сайта, найденный по нику. */
+export interface UserByNickname {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+/** Строка списка «кого пригласить» в окне мастера. */
+export type GameInvitationTarget =
+  | { kind: 'email'; email: string }
+  | { kind: 'player'; userId: string; displayName: string };
