@@ -43,7 +43,8 @@ export function useSheetHitPointsSync() {
 
   /**
    * Записывает хиты в свой лист: сохранение целиком, поэтому документ берётся
-   * свежим, а текущие хиты зажимаются его максимумом.
+   * свежим, а текущие хиты зажимаются его итоговым максимумом — с эффектами
+   * и предметами, а не записанным `health.max`.
    * @param sheetId Идентификатор листа персонажа.
    * @param hitPoints Текущие и временные хиты из трекера.
    */
@@ -61,7 +62,7 @@ export function useSheetHitPointsSync() {
       sheetId,
       {
         ...data,
-        health: applyTrackerHitPointsToHealth(data.health, hitPoints),
+        health: applyTrackerHitPointsToHealth(data, hitPoints),
       },
       version,
     );
@@ -82,7 +83,8 @@ export function useSheetHitPointsSync() {
         return;
       }
 
-      // Максимум чужого листа зажмёт сервер: документа у мастера на руках нет.
+      // Документа чужого листа у мастера на руках нет, поэтому сверху хиты
+      // ограничивает максимум участника в трекере (он итоговый, из листа).
       if (link.savedId) {
         await updateSavedCharacterSheetHitPoints(link.savedId, hitPoints);
       }
