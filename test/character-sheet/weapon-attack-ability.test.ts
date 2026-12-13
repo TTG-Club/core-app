@@ -14,6 +14,7 @@ const SICKLE: InventoryWeapon = {
   ranged: false,
   finesse: false,
   heavy: false,
+  properties: [],
   attackBonus: 0,
   damage: { diceCount: 1, diceFaces: 4, bonus: 0, type: 'SLASHING' },
   versatileDamage: null,
