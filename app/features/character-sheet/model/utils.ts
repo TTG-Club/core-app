@@ -10,7 +10,7 @@ import type { FeatureOptionEntry } from '~classes/model';
 import type { MagicItemBonuses } from '~magic-items/model';
 import type { RenderNode } from '~ui/markup';
 
-import type { SheetArmorState } from './effect-engine';
+import type { SheetArmorState, SheetWeaponRollState } from './effect-engine';
 import type {
   AbilityBonusMode,
   AbilityKey,
@@ -572,12 +572,12 @@ import {
   isMissingInventoryItem,
   isSpeedZeroedByEffects,
   matchesArmorCondition,
+  matchesWeaponRollCondition,
 } from './effect-engine';
 import {
   getEffectBonusTarget,
   getWeaponDamageChangeKeys,
   isSelfAppliedEffect,
-  matchesAttackAbilityCondition,
   parseEffectValue,
   toInventoryBonusesFromEffects,
 } from './effects';
@@ -3942,6 +3942,9 @@ function getCustomInventoryWeapon(
     ranged: draft.ranged,
     finesse: draft.finesse,
     heavy: draft.heavy,
+    // Форма своего предмета свойств не знает: «фехтовальное» и «тяжёлое»
+    // условия эффектов возьмут из признаков выше.
+    properties: [],
     // Собственный бонус к попаданию есть у любого оружия: чаще его даёт магия,
     // но задать его игрок должен уметь и без неё. Дополнительный урон остаётся
     // магическим — у обычного оружия его поля в форме выключены.
@@ -5540,11 +5543,15 @@ export function getWeaponAttackBonus(
   // Прибавки к самому броску атаки (эффект «+1 к рукопашным атакам», свой бонус
   // записи) идут поверх слагаемых разбора: в бонус оружия им нельзя — тот про
   // сам предмет в руке и показывается своей строкой.
-  const value = getInventoryBonusTotal(
-    character,
-    [{ kind: weapon.ranged ? 'ranged-attack' : 'melee-attack' }],
-    base,
-  );
+  const attackTarget: InventoryBonusTarget = {
+    kind: weapon.ranged ? 'ranged-attack' : 'melee-attack',
+  };
+
+  // Прибавки с условием об оружии («+2 фехтовальным») идут поверх общих: общий
+  // счёт целей оружия в руке не знает и такие условия не засчитывает.
+  const value =
+    getInventoryBonusTotal(character, [attackTarget], base)
+    + getWeaponConditionalAttackBonus(character, weapon, ability, attackTarget);
 
   return {
     value,
@@ -5554,6 +5561,50 @@ export function getWeaponAttackBonus(
     effectBonus: value - base,
     heavyAbility: getHeavyWeaponAbility(character, weapon),
   };
+}
+
+/**
+ * Прибавка к броску атаки от изменений с условием об ударе этим оружием:
+ * «+2 к рукопашным атакам фехтовальным оружием». Условие только о доспехе
+ * сюда не идёт — его уже засчитал общий счёт цели ({@link getInventoryBonusTotal}).
+ *
+ * @param character персонаж.
+ * @param weapon параметры оружия.
+ * @param ability характеристика атаки этим оружием.
+ * @param attackTarget цель атаки оружием: рукопашная или дальнобойная.
+ * @returns суммарная прибавка; 0 — подходящих изменений нет.
+ */
+function getWeaponConditionalAttackBonus(
+  character: Character,
+  weapon: InventoryWeapon,
+  ability: AbilityKey,
+  attackTarget: InventoryBonusTarget,
+): number {
+  const armor = getSheetArmorState(character);
+  const state: SheetWeaponRollState = { weapon, ability, armor };
+
+  return getEffectCarriers(character).reduce(
+    (total, { effects, classLevel }) =>
+      effects
+        .filter(isSelfAppliedEffect)
+        .flatMap((effect) => effect.changes)
+        .filter(
+          (change) =>
+            change.mode === 'add'
+            && change.condition !== undefined
+            && change.condition !== ''
+            && getEffectBonusTarget(change.key)?.kind === attackTarget.kind
+            && !matchesArmorCondition(change.condition, armor)
+            && matchesWeaponRollCondition(change.condition, state),
+        )
+        .reduce(
+          (carrierTotal, change) =>
+            carrierTotal
+            + (evaluateEffectFormula(character, change.value, classLevel) ?? 0),
+          total,
+        ),
+    0,
+  );
 }
 
 /**
@@ -5676,7 +5727,9 @@ function getWeaponAbility(
  * «Ярость»), надетого снаряжения и своих эффектов игрока.
  *
  * Берутся изменения режима «добавить» с числом или формулой листа — без
- * условия либо с условием о характеристике удара. Кость («1к6») и условие о
+ * условия либо с условием, которое лист проверяет сам: характеристика удара,
+ * доспех носителя, свойство, категория и дальность оружия
+ * ({@link matchesWeaponRollCondition}). Кость («1к6») и условие о броске или
  * цели остаются броску за виртуальным столом: посчитать их листу нечем.
  *
  * Считается по самим эффектам, а не по снимку бонусов записи: так прибавку
@@ -5694,6 +5747,12 @@ function getWeaponDamageEffectBonus(
 ): number {
   const damageKeys = getWeaponDamageChangeKeys(weapon.ranged);
 
+  const state: SheetWeaponRollState = {
+    weapon,
+    ability,
+    armor: getSheetArmorState(character),
+  };
+
   return getEffectCarriers(character).reduce(
     (total, { effects, classLevel }) =>
       effects
@@ -5704,7 +5763,7 @@ function getWeaponDamageEffectBonus(
             change.mode === 'add'
             && damageKeys.includes(change.key)
             && (!change.condition
-              || matchesAttackAbilityCondition(change.condition, ability)),
+              || matchesWeaponRollCondition(change.condition, state)),
         )
         .reduce(
           (carrierTotal, change) =>

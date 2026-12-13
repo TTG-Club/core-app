@@ -16,6 +16,7 @@ const GREATSWORD: InventoryWeapon = {
   ranged: false,
   finesse: false,
   heavy: true,
+  properties: [],
   attackBonus: 0,
   damage: { diceCount: 2, diceFaces: 6, bonus: 0, type: 'SLASHING' },
   versatileDamage: null,

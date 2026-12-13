@@ -2713,6 +2713,11 @@ export function parseItemWeapon(input: unknown): InventoryWeapon | null {
     heavy: weapon.properties.some((property) =>
       /тяж[её]л|heavy/i.test(property),
     ),
+    // Справочник отдаёт свойства ключами перечня (`TWO_HANDED`), а условия
+    // эффектов пишутся ключами VTTG (`two-handed`).
+    properties: weapon.properties.map((property) =>
+      property.toLowerCase().replaceAll('_', '-'),
+    ),
     // Немагическое оружие своего бонуса к атаке не имеет: его даёт только магия.
     attackBonus: MAGIC_ITEM_BONUS_NONE,
     ...(damageFromParts ?? legacyDamage),

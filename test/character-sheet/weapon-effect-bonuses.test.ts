@@ -24,6 +24,7 @@ const LONGSWORD: InventoryWeapon = {
   ranged: false,
   finesse: false,
   heavy: false,
+  properties: [],
   attackBonus: 0,
   damage: { diceCount: 1, diceFaces: 8, bonus: 0, type: 'SLASHING' },
   versatileDamage: null,
@@ -35,6 +36,19 @@ const RAPIER: InventoryWeapon = { ...LONGSWORD, finesse: true };
 const LONGBOW: InventoryWeapon = { ...LONGSWORD, ranged: true };
 
 const GREATSWORD: InventoryWeapon = { ...LONGSWORD, heavy: true };
+
+const SHORTSWORD: InventoryWeapon = {
+  ...LONGSWORD,
+  category: 'simple',
+  finesse: true,
+  properties: ['finesse', 'light'],
+  damage: { diceCount: 1, diceFaces: 6, bonus: 0, type: 'PIERCING' },
+};
+
+const DAGGER: InventoryWeapon = {
+  ...SHORTSWORD,
+  properties: ['finesse', 'light', 'thrown'],
+};
 
 /** Бонус мастерства персонажа первого уровня. */
 const FIRST_LEVEL_PROFICIENCY_BONUS = 2;
@@ -218,6 +232,89 @@ describe('прибавки боевых стилей к броскам оруж�
     expect(getWeaponDamage(duelist, LONGSWORD, false, null)?.effectBonus).toBe(
       0,
     );
+  });
+});
+
+describe('условия об оружии удара', () => {
+  it('«+2 к атаке фехтовальным оружием» ложится на фехтовальное оружие', () => {
+    const fencer = buildCharacterWithFeat(
+      'Фехтовальщик',
+      buildEffect('Фехтовальщик', {
+        key: 'attack.melee',
+        value: '2',
+        condition: 'weapon.property === "finesse"',
+      }),
+    );
+
+    expect(
+      getWeaponAttackBonus(fencer, SHORTSWORD, false, null).effectBonus,
+    ).toBe(FIGHTING_STYLE_BONUS);
+
+    // Своё оружие и старые листы списка свойств не знают — хватает признака.
+    expect(getWeaponAttackBonus(fencer, RAPIER, false, null).effectBonus).toBe(
+      FIGHTING_STYLE_BONUS,
+    );
+
+    expect(
+      getWeaponAttackBonus(fencer, LONGSWORD, false, null).effectBonus,
+    ).toBe(0);
+  });
+
+  it('свойство, категория и дальность проверяются вместе', () => {
+    const monk = buildCharacterWithFeat(
+      'Оружие монаха',
+      buildEffect('Оружие монаха', {
+        key: 'damage.melee',
+        value: '1',
+        condition:
+          'weapon.category === "simple" && weapon.rangeType === "melee"'
+          + ' && weapon.property === "light"',
+      }),
+    );
+
+    expect(getWeaponDamage(monk, SHORTSWORD, false, null)?.effectBonus).toBe(1);
+
+    expect(getWeaponDamage(monk, LONGSWORD, false, null)?.effectBonus).toBe(0);
+  });
+
+  it('ветка «или» засчитывается, если выполнена целиком', () => {
+    const thrower = buildCharacterWithFeat(
+      'Метатель',
+      buildEffect('Метатель', {
+        key: 'damage.melee',
+        value: '2',
+        condition:
+          'weapon.property === "thrown" || weapon.property === "heavy"',
+      }),
+    );
+
+    expect(getWeaponDamage(thrower, DAGGER, false, null)?.effectBonus).toBe(
+      FIGHTING_STYLE_BONUS,
+    );
+
+    expect(getWeaponDamage(thrower, GREATSWORD, false, null)?.effectBonus).toBe(
+      FIGHTING_STYLE_BONUS,
+    );
+
+    expect(getWeaponDamage(thrower, SHORTSWORD, false, null)?.effectBonus).toBe(
+      0,
+    );
+  });
+
+  it('условие о броске рядом с оружием листом не засчитывается', () => {
+    const rogue = buildCharacterWithFeat(
+      'Плут',
+      buildEffect('Плут', {
+        key: 'attack.melee',
+        value: '1',
+        condition:
+          'weapon.property === "finesse" && roll.hasAdvantage === true',
+      }),
+    );
+
+    expect(
+      getWeaponAttackBonus(rogue, SHORTSWORD, false, null).effectBonus,
+    ).toBe(0);
   });
 });
 
