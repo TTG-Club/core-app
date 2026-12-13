@@ -7,6 +7,7 @@
     GAME_JOIN_LINK_DISABLE_LABEL,
     GAME_JOIN_LINK_DISABLED_TOAST,
     GAME_JOIN_LINK_EMPTY,
+    GAME_JOIN_LINK_RECRUITMENT_CLOSED,
     GAME_JOIN_LINK_REGENERATE_LABEL,
     GAME_JOIN_LINK_REGENERATED_TOAST,
     GAME_JOIN_LINK_TITLE,
@@ -18,10 +19,12 @@
    * игроками: перешедший после входа на сайт сразу попадает в состав на
    * свободное место. Утёкшую ссылку мастер заменяет новой или выключает.
    */
-  const { gameId, inviteCode } = defineProps<{
+  const { gameId, inviteCode, recruitmentClosed } = defineProps<{
     gameId: string;
     /** Код приватной игры: без него перешедшему не открыть её страницу. */
     inviteCode: string | null;
+    /** Мастер закрыл набор: ссылка не действует, пока набор не открыт. */
+    recruitmentClosed: boolean;
   }>();
 
   const { copy } = useCopyAndShare();
@@ -100,6 +103,14 @@
         {{ GAME_JOIN_LINK_DESCRIPTION }}
       </p>
     </div>
+
+    <UAlert
+      v-if="recruitmentClosed"
+      color="warning"
+      variant="subtle"
+      icon="tabler:lock"
+      :description="GAME_JOIN_LINK_RECRUITMENT_CLOSED"
+    />
 
     <USkeleton
       v-if="isLoading"

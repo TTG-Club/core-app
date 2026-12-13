@@ -859,6 +859,7 @@
             v-if="abilities.isMaster && game.status === 'OPEN'"
             :game-id="game.id"
             :invite-code="game.inviteCode"
+            :recruitment-closed="game.recruitmentClosed"
           />
         </div>
 
