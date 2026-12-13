@@ -979,8 +979,8 @@
           </template>
         </div>
       </div>
-    </template>
 
-    <AuthModal v-model="isAuthOpen" />
+      <AuthModal v-model="isAuthOpen" />
+    </template>
   </NuxtLayout>
 </template>
