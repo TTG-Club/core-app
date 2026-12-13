@@ -166,7 +166,9 @@ they saved (`useSheetPlayerOptions` reads both lists straight through
 `~character-sheet/model`, in parallel and independently, so one failing list
 still shows the other). `buildSheetPlayerOption` takes the name, the initiative
 bonus, the AC and the hit points from the sheet (clamped to the tracker's own
-limits) and the link itself, so the row shows the character's avatar, marks
+limits; the maximum is the sheet's total `getMaxHitPoints` — Constitution under
+effects, item and feature bonuses — never the recorded `health.max`) and the
+link itself, so the row shows the character's avatar, marks
 itself «лист персонажа» and opens the sheet from its menu (own sheets by id,
 saved ones by share token). Sheets already standing in the fight are badged in
 the list, and the picker reloads on demand.
@@ -182,7 +184,9 @@ and a sheet the player edited meanwhile is not overwritten by the snapshot taken
 when they joined the fight. Someone else's sheet is reached through the narrow
 endpoint of its saved link (`PATCH /tools/character-sheet/saved/{id}/health`,
 `updateSavedCharacterSheetHitPoints`): the master has no rights to the rest of
-the document, the server clamps the value to that sheet's own maximum, and the
+the document, the server only keeps the value non-negative (the recorded
+`health.max` is not the sheet's total, so the upper bound is the participant's
+maximum in the tracker), and the
 right to write comes from having saved the link rather than from the token
 itself. Writes are debounced and queued per sheet.
 
