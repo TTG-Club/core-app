@@ -1876,6 +1876,10 @@ export const GAME_JOIN_LINK_DESCRIPTION =
   'Перешедший по ней игрок после входа на сайт сразу попадает в состав на свободное место — без заявки, листа персонажа и контактов. Видна только вам.';
 
 export const GAME_JOIN_LINK_EMPTY = 'Ссылка выключена.';
+
+/** Пометка мастеру: при закрытом наборе по ссылке не войти. */
+export const GAME_JOIN_LINK_RECRUITMENT_CLOSED =
+  'Набор закрыт: пока он не открыт снова, по ссылке войти нельзя.';
 export const GAME_JOIN_LINK_CREATE_LABEL = 'Создать ссылку';
 export const GAME_JOIN_LINK_COPY_LABEL = 'Скопировать ссылку';
 export const GAME_JOIN_LINK_REGENERATE_LABEL = 'Новая ссылка';
