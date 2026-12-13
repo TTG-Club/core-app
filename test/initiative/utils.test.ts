@@ -1,9 +1,12 @@
-import type { CharacterHealth } from '~character-sheet/model';
+import type { Character, CharacterHealth } from '~character-sheet/model';
 import type { ParticipantSheetLink } from '~initiative/model';
 
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_CHARACTER } from '~character-sheet/model';
+import {
+  buildAbilityImprovementFeature,
+  DEFAULT_CHARACTER,
+} from '~character-sheet/model';
 import {
   applyHitPointsDelta,
   applyTrackerHitPointsToHealth,
@@ -62,6 +65,34 @@ describe('mergeTemporaryHitPoints', () => {
   });
 });
 
+/** Уровень персонажа с Телосложением, поднятым эффектом. */
+const BOOSTED_LEVEL = 5;
+
+/** Записанный максимум — по записанному Телосложению 10. */
+const BOOSTED_RECORDED_MAX = 30;
+
+/**
+ * Персонаж, у которого эффект поднимает Телосложение 10 → 12: итоговый
+ * максимум на хит за уровень выше записанного.
+ * @param health Здоровье листа.
+ */
+function withBoostedConstitution(health: CharacterHealth): Character {
+  return {
+    ...DEFAULT_CHARACTER,
+    level: BOOSTED_LEVEL,
+    abilities: { ...DEFAULT_CHARACTER.abilities, constitution: 10 },
+    features: [
+      buildAbilityImprovementFeature({
+        featureRowId: 'class:fighter-phb:ability-score-improvement:4',
+        className: 'Воин',
+        classLevel: 4,
+        increases: { constitution: 2 },
+      }),
+    ],
+    health,
+  };
+}
+
 describe('applyTrackerHitPointsToHealth', () => {
   const health: CharacterHealth = {
     ...DEFAULT_CHARACTER.health,
@@ -71,16 +102,18 @@ describe('applyTrackerHitPointsToHealth', () => {
     exhaustion: 2,
   };
 
+  const character: Character = { ...DEFAULT_CHARACTER, health };
+
   it('пишет в лист текущие и временные хиты, не трогая остальное', () => {
     expect(
-      applyTrackerHitPointsToHealth(health, { current: 18, temporary: 7 }),
+      applyTrackerHitPointsToHealth(character, { current: 18, temporary: 7 }),
     ).toEqual({ ...health, current: 18, temporary: 7 });
   });
 
   it('снимает временные хиты листа нулём', () => {
     expect(
       applyTrackerHitPointsToHealth(
-        { ...health, temporary: 5 },
+        { ...character, health: { ...health, temporary: 5 } },
         { current: 10, temporary: 0 },
       ).temporary,
     ).toBe(0);
@@ -88,14 +121,31 @@ describe('applyTrackerHitPointsToHealth', () => {
 
   it('зажимает текущие хиты максимумом листа, временные — нулём снизу', () => {
     expect(
-      applyTrackerHitPointsToHealth(health, { current: 45, temporary: -3 }),
+      applyTrackerHitPointsToHealth(character, { current: 45, temporary: -3 }),
     ).toEqual({ ...health, current: 30, temporary: 0 });
+  });
+
+  it('зажимает текущие хиты итоговым максимумом, а не записанным', () => {
+    const boosted = withBoostedConstitution({
+      ...health,
+      max: BOOSTED_RECORDED_MAX,
+    });
+
+    expect(
+      applyTrackerHitPointsToHealth(boosted, { current: 34, temporary: 0 })
+        .current,
+    ).toBe(34);
+
+    expect(
+      applyTrackerHitPointsToHealth(boosted, { current: 99, temporary: 0 })
+        .current,
+    ).toBe(BOOSTED_RECORDED_MAX + BOOSTED_LEVEL);
   });
 
   it('не режет текущие хиты сверху, пока максимум листа неизвестен', () => {
     expect(
       applyTrackerHitPointsToHealth(
-        { ...health, max: 0 },
+        { ...character, health: { ...health, max: 0 } },
         { current: 12, temporary: 0 },
       ).current,
     ).toBe(12);
@@ -126,5 +176,20 @@ describe('buildSheetPlayerOption', () => {
 
     expect(option.currentHitPoints).toBe(12);
     expect(option.temporaryHitPoints).toBe(6);
+  });
+
+  it('берёт итоговый максимум хитов с учётом эффектов на Телосложение', () => {
+    const option = buildSheetPlayerOption(
+      withBoostedConstitution({
+        ...DEFAULT_CHARACTER.health,
+        current: 35,
+        max: BOOSTED_RECORDED_MAX,
+        temporary: 0,
+      }),
+      link,
+    );
+
+    expect(option.maxHitPoints).toBe(BOOSTED_RECORDED_MAX + BOOSTED_LEVEL);
+    expect(option.currentHitPoints).toBe(35);
   });
 });
