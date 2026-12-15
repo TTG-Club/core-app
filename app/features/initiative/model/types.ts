@@ -225,7 +225,19 @@ export type ConditionKey =
   | 'slowed'
   | 'enlarged'
   | 'reduced'
-  | 'polymorphed';
+  | 'polymorphed'
+  | 'shielded'
+  | 'shield-of-faith'
+  | 'half-cover'
+  | 'three-quarters-cover'
+  | 'armor-class-modifier';
+
+/**
+ * Группа эффектов КД, которые не складываются: из наложенных одной группы
+ * считается только наибольший (укрытие на половину и на три четверти разом
+ * дают +5, а не +7).
+ */
+export type ArmorClassEffectGroup = 'cover';
 
 /** Состояние в справочнике: подпись, иконка и статья с правилами. */
 export interface ConditionOption {
@@ -233,6 +245,22 @@ export interface ConditionOption {
   icon: string;
   /** Адрес статьи глоссария с описанием; нет — состояние не из правил. */
   glossaryUrl?: string;
+
+  /** Поправка КД, которую даёт эффект (Щит, укрытие). */
+  armorClass?: number;
+
+  /** Группа, в которой поправки КД не складываются, а берётся наибольшая. */
+  armorClassGroup?: ArmorClassEffectGroup;
+
+  /** Поправку КД вписывает мастер при наложении (поле `value` состояния). */
+  isCustomArmorClass?: boolean;
+}
+
+/** Одна поправка КД от наложенного эффекта — для расшифровки итога. */
+export interface ArmorClassModifier {
+  key: ConditionKey;
+  label: string;
+  value: number;
 }
 
 /** Загрузка описания состояния из глоссария. */
@@ -257,6 +285,12 @@ export interface ParticipantCondition {
 
   /** Когда именно спадает состояние с вышедшим сроком. */
   expiresOn: ConditionExpiry;
+
+  /**
+   * Число эффекта, вписанное мастером, — поправка КД у «Изменения КД».
+   * `null` — у эффекта своего числа нет.
+   */
+  value?: number | null;
 }
 
 /**

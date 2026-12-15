@@ -19,7 +19,10 @@
   import {
     DEFAULT_PARTICIPANT_COLOR,
     extractArmorClassValue,
+    formatArmorClassBreakdown,
     formatInitiativeBonus,
+    getArmorClassModifiers,
+    getArmorClassToneClass,
     getCreatureRoute,
     getSheetPlayerRoute,
     MAX_INITIATIVE_BONUS,
@@ -31,6 +34,7 @@
     PARTICIPANT_COLORS,
     PARTICIPANT_TYPE_LABEL,
     SHEET_PLAYER_ROW_LABEL,
+    sumArmorClassModifiers,
   } from '~initiative/model';
 
   import ParticipantArmorClassControl from './ParticipantArmorClassControl.vue';
@@ -78,6 +82,7 @@
       key: ConditionKey,
       rounds: number,
       expiry: ConditionExpiry,
+      value?: number,
     ];
     'remove-condition': [id: string, key: ConditionKey];
   }>();
@@ -157,7 +162,25 @@
     extractArmorClassValue(armorClassText.value),
   );
 
-  const armorClassDisplay = computed(() => armorClassValue.value || '—');
+  // Временные поправки КД от наложенных эффектов (Щит, укрытие и прочее).
+  const armorClassModifiers = computed(() =>
+    getArmorClassModifiers(participant.conditions),
+  );
+
+  const armorClassBonus = computed(() =>
+    sumArmorClassModifiers(armorClassModifiers.value),
+  );
+
+  const armorClassToneClass = computed(() =>
+    getArmorClassToneClass(armorClassBonus.value),
+  );
+
+  // В плитке — итог с эффектами: по нему мастер сверяет попадание.
+  const armorClassDisplay = computed(() =>
+    armorClassValue.value
+      ? String(Number(armorClassValue.value) + armorClassBonus.value)
+      : '—',
+  );
 
   // Заданный мастером максимум приоритетнее среднего из статблока.
   const maxHitPoints = computed(
@@ -168,11 +191,27 @@
 
   // Полная строка статблока («15 (кожаный доспех)») — в тултипе и только
   // когда она содержит что-то сверх числа из плитки.
+  // Расшифровка итога — когда на существе висят эффекты КД.
   const hasArmorClassDetails = computed(
-    () => armorClassText.value.trim() !== armorClassDisplay.value,
+    () =>
+      armorClassBonus.value !== 0
+      || armorClassText.value.trim() !== armorClassValue.value,
   );
 
-  const armorClassTooltip = computed(() => `КД: ${armorClassText.value}`);
+  const armorClassTooltip = computed(() => {
+    const statblock = `КД: ${armorClassText.value}`;
+
+    if (armorClassBonus.value === 0 || !armorClassValue.value) {
+      return statblock;
+    }
+
+    const breakdown = formatArmorClassBreakdown(
+      Number(armorClassValue.value),
+      armorClassModifiers.value,
+    );
+
+    return `${statblock} · ${breakdown}`;
+  });
 
   // В подготовке показываем локальный черновик (реагирует на шаги ±), в бою —
   // серверное значение.
@@ -348,13 +387,16 @@
    * Пробрасывает наложение состояния с id участника.
    * @param key Ключ состояния.
    * @param rounds Длительность в раундах (0 — до снятия вручную).
+   * @param expiry Момент снятия состояния с вышедшим сроком.
+   * @param value Поправка КД, вписанная мастером («Изменение КД»).
    */
   function onAddCondition(
     key: ConditionKey,
     rounds: number,
     expiry: ConditionExpiry,
+    value?: number,
   ): void {
-    emit('add-condition', participant.id, key, rounds, expiry);
+    emit('add-condition', participant.id, key, rounds, expiry, value);
   }
 
   /**
@@ -547,6 +589,7 @@
           <ParticipantArmorClassControl
             v-if="participant.type === 'PLAYER'"
             :current="participant.armorClass"
+            :modifiers="armorClassModifiers"
             :disabled
             :class="dimmedClass"
             @change="onChangeArmorClass"
@@ -563,7 +606,7 @@
               class="w-full transition-colors"
               :class="dimmedClass"
             >
-              {{ armorClassDisplay }}
+              <span :class="armorClassToneClass">{{ armorClassDisplay }}</span>
             </ParticipantStatTile>
           </UTooltip>
         </div>

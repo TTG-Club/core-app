@@ -61,6 +61,7 @@
       key: ConditionKey,
       rounds: number,
       expiry: ConditionExpiry,
+      value?: number,
     ];
     'remove-condition': [id: string, key: ConditionKey];
     'roll': [];
@@ -142,8 +143,9 @@
     key: ConditionKey,
     rounds: number,
     expiry: ConditionExpiry,
+    value?: number,
   ): void {
-    emit('add-condition', id, key, rounds, expiry);
+    emit('add-condition', id, key, rounds, expiry, value);
   }
 
   function onRemoveCondition(id: string, key: ConditionKey): void {

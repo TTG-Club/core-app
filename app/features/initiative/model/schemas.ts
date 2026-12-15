@@ -26,6 +26,7 @@ const conditionSchema = z.object({
   expiresOn: z
     .enum(['round-end', 'turn-start', 'turn-end'])
     .catch(DEFAULT_CONDITION_EXPIRY),
+  value: z.coerce.number().int().nullable().optional().catch(null),
 });
 
 /**
