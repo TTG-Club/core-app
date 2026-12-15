@@ -34,6 +34,8 @@ const myBugReportSchema = z.object({
   type: z.enum(BUG_REPORT_TYPES).catch(DEFAULT_BUG_REPORT_TYPE),
   sourcePlatform: z.enum(SOURCE_PLATFORMS),
   screenshotUrl: z.string().nullish(),
+  // Старый сервис поля не отдаёт — тогда остаётся одно screenshotUrl
+  screenshotUrls: z.array(z.string()).nullish(),
   createdAt: z.string(),
   statusUpdatedAt: z.string().nullish(),
   statusComment: z.string().nullish(),

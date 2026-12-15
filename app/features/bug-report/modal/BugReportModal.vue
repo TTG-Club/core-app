@@ -6,14 +6,21 @@
 
   import { useBugReport } from '../composables';
   import {
+    BUG_REPORT_ADD_SCREENSHOT_TITLE,
     BUG_REPORT_DESCRIPTION_MAX_LENGTH,
     BUG_REPORT_DESCRIPTION_TOO_LONG_ERROR,
     BUG_REPORT_MODAL_TEXTS,
+    BUG_REPORT_REMOVE_SCREENSHOT_TITLE,
+    BUG_REPORT_SCREENSHOTS_LIMIT_ICON,
+    BUG_REPORT_SCREENSHOTS_LIMIT_TITLE,
     BUG_REPORT_TYPE_TABS,
     DEFAULT_BRUSH_COLOR,
     DEFAULT_BRUSH_SIZE,
     DEFAULT_BUG_REPORT_TYPE,
+    getBugReportScreenshotLabel,
     isBugReportType,
+    SCREENSHOT_THUMBNAIL_CLASS,
+    SCREENSHOT_THUMBNAIL_INACTIVE_CLASS,
   } from '../model';
   import {
     BugReportAuthor,
@@ -25,16 +32,66 @@
   const {
     isModalOpen,
     capturedPageUrl,
-    screenshot,
+    screenshots,
+    canAddScreenshot,
     textSelection,
-    setScreenshot,
-    clearScreenshot,
+    addScreenshot,
+    removeScreenshot,
     clearTextSelection,
     cancel,
     submit,
   } = useBugReport();
 
-  const canvasRef = ref<InstanceType<typeof BugReportCanvas>>();
+  const $toast = useToast();
+
+  type BugReportCanvasInstance = InstanceType<typeof BugReportCanvas>;
+
+  /** Холсты по ключу скриншота: у каждого снимка свои пометки */
+  const canvasRefs = shallowReactive(
+    new Map<string, BugReportCanvasInstance>(),
+  );
+
+  /**
+   * Функции-рефы холстов, по одной на скриншот. Функция обязана быть одной и
+   * той же между отрисовками: новая на каждый рендер заставляла бы Vue снимать
+   * и ставить реф заново, а это правка реактивной карты прямо из рендера.
+   */
+  const canvasRefSetters = new Map<string, (element: unknown) => void>();
+
+  /**
+   * Проверяет, что реф указывает на смонтированный холст, а не на `null` при
+   * размонтировании.
+   *
+   * @param value Значение, которое Vue передаёт в функцию-реф.
+   */
+  function isCanvasInstance(value: unknown): value is BugReportCanvasInstance {
+    return (
+      typeof value === 'object' && value !== null && 'exportToBlob' in value
+    );
+  }
+
+  /**
+   * Возвращает постоянную функцию-реф холста для скриншота.
+   *
+   * @param id Ключ скриншота.
+   */
+  function getCanvasRefSetter(id: string): (element: unknown) => void {
+    let setter = canvasRefSetters.get(id);
+
+    if (!setter) {
+      setter = (element: unknown) => {
+        if (isCanvasInstance(element)) {
+          canvasRefs.set(id, element);
+        } else {
+          canvasRefs.delete(id);
+        }
+      };
+
+      canvasRefSetters.set(id, setter);
+    }
+
+    return setter;
+  }
 
   const description = ref('');
   const brushColor = ref(DEFAULT_BRUSH_COLOR.value);
@@ -59,9 +116,36 @@
     }
   }
 
-  const screenshotUrl = ref('');
+  /** Адреса картинок для показа: создаются при добавлении, освобождаются при удалении */
+  const screenshotObjectUrls = shallowReactive(new Map<string, string>());
 
-  const hasScreenshot = computed(() => Boolean(screenshotUrl.value));
+  /** Скриншот, который сейчас открыт на холсте */
+  const activeScreenshotId = ref<string | null>(null);
+
+  /** Плитки скриншотов: адрес картинки, подпись и признак открытого снимка */
+  const screenshotTiles = computed(() =>
+    screenshots.value.map((screenshot, index) => {
+      const isActive = screenshot.id === activeScreenshotId.value;
+
+      return {
+        id: screenshot.id,
+        url: screenshotObjectUrls.get(screenshot.id) ?? '',
+        label: getBugReportScreenshotLabel(index),
+        isActive,
+        thumbnailClass: isActive
+          ? SCREENSHOT_THUMBNAIL_CLASS
+          : SCREENSHOT_THUMBNAIL_INACTIVE_CLASS,
+      };
+    }),
+  );
+
+  const hasScreenshot = computed(() => screenshotTiles.value.length > 0);
+
+  const activeCanvas = computed(() =>
+    activeScreenshotId.value
+      ? canvasRefs.get(activeScreenshotId.value)
+      : undefined,
+  );
 
   const isMac = ref(false);
   const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -74,29 +158,105 @@
     fileInputRef.value?.click();
   }
 
+  /**
+   * Прикладывает картинки по очереди и открывает последнюю приложенную.
+   * Не влезшие в лимит отбрасываются с уведомлением.
+   *
+   * @param files Картинки из буфера обмена или выбора файлов.
+   */
+  function addScreenshots(files: ReadonlyArray<Blob>): void {
+    let lastAddedId: string | null = null;
+    let isLimitReached = false;
+
+    for (const file of files) {
+      const id = addScreenshot(file);
+
+      if (id) {
+        lastAddedId = id;
+      } else {
+        isLimitReached = true;
+      }
+    }
+
+    if (lastAddedId) {
+      activeScreenshotId.value = lastAddedId;
+    }
+
+    if (isLimitReached) {
+      $toast.add({
+        color: 'warning',
+        title: BUG_REPORT_SCREENSHOTS_LIMIT_TITLE,
+        icon: BUG_REPORT_SCREENSHOTS_LIMIT_ICON,
+      });
+    }
+  }
+
+  /**
+   * Прикладывает файлы, выбранные в окне выбора, и очищает поле, чтобы тот же
+   * файл можно было выбрать снова.
+   *
+   * @param event Событие изменения поля выбора файлов.
+   */
   function handleFileChange(event: Event): void {
     const target = event.target;
 
     if (target instanceof HTMLInputElement) {
-      const file = target.files?.[0];
+      const files = Array.from(target.files ?? []);
 
-      if (file) {
-        setScreenshot(file);
-        target.value = '';
+      if (files.length) {
+        addScreenshots(files);
       }
+
+      target.value = '';
     }
   }
 
+  /** Убирает открытый скриншот и открывает соседний */
+  function removeActiveScreenshot(): void {
+    const id = activeScreenshotId.value;
+
+    if (!id) {
+      return;
+    }
+
+    const index = screenshots.value.findIndex(
+      (screenshot) => screenshot.id === id,
+    );
+
+    removeScreenshot(id);
+
+    const neighbour =
+      screenshots.value[Math.min(index, screenshots.value.length - 1)];
+
+    activeScreenshotId.value = neighbour?.id ?? null;
+  }
+
   watch(
-    screenshot,
-    (newFile) => {
-      if (screenshotUrl.value) {
-        URL.revokeObjectURL(screenshotUrl.value);
-        screenshotUrl.value = '';
+    screenshots,
+    (currentScreenshots) => {
+      const ids = new Set(
+        currentScreenshots.map((screenshot) => screenshot.id),
+      );
+
+      for (const [id, url] of screenshotObjectUrls) {
+        if (!ids.has(id)) {
+          URL.revokeObjectURL(url);
+          screenshotObjectUrls.delete(id);
+          canvasRefSetters.delete(id);
+        }
       }
 
-      if (newFile) {
-        screenshotUrl.value = URL.createObjectURL(newFile);
+      for (const screenshot of currentScreenshots) {
+        if (!screenshotObjectUrls.has(screenshot.id)) {
+          screenshotObjectUrls.set(
+            screenshot.id,
+            URL.createObjectURL(screenshot.blob),
+          );
+        }
+      }
+
+      if (!activeScreenshotId.value || !ids.has(activeScreenshotId.value)) {
+        activeScreenshotId.value = currentScreenshots.at(-1)?.id ?? null;
       }
     },
     { immediate: true },
@@ -138,13 +298,18 @@
     isSubmitting.value = true;
 
     try {
-      const screenshotBlob = canvasRef.value
-        ? await canvasRef.value.exportToBlob()
-        : null;
+      // Скриншоты уходят в порядке миниатюр, каждый — со своими пометками
+      const screenshotBlobs = await Promise.all(
+        screenshots.value.map((screenshot) => {
+          const canvas = canvasRefs.get(screenshot.id);
+
+          return canvas ? canvas.exportToBlob() : screenshot.blob;
+        }),
+      );
 
       const success = await submit(
         descriptionSource.value,
-        screenshotBlob,
+        screenshotBlobs,
         reportType.value,
       );
 
@@ -175,7 +340,7 @@
   }
 
   function handleUndo(): void {
-    canvasRef.value?.undo();
+    activeCanvas.value?.undo();
   }
 
   watch(isModalOpen, (opened) => {
@@ -190,8 +355,9 @@
     }
   });
 
-  // Поддержка вставки скриншота из буфера обмена (Ctrl+V)
-  // Используем фазу capture, чтобы перехватить событие до UTextarea
+  // Поддержка вставки скриншотов из буфера обмена (Ctrl+V): каждый вставленный
+  // снимок добавляется к уже приложенным.
+  // Используем фазу capture, чтобы перехватить событие до редактора описания
   useEventListener(
     'paste',
     (event: ClipboardEvent) => {
@@ -199,34 +365,25 @@
         return;
       }
 
-      const items = event.clipboardData?.items;
+      const files = Array.from(event.clipboardData?.items ?? [])
+        .filter((clipboardItem) => clipboardItem.type.includes('image'))
+        .map((clipboardItem) => clipboardItem.getAsFile())
+        .filter((file) => file !== null);
 
-      if (!items) {
+      if (!files.length) {
         return;
       }
 
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-
-        if (item && item.type.includes('image')) {
-          const file = item.getAsFile();
-
-          if (file) {
-            setScreenshot(file);
-            event.preventDefault();
-            event.stopPropagation();
-
-            break;
-          }
-        }
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      addScreenshots(files);
     },
     { capture: true },
   );
 
   onUnmounted(() => {
-    if (screenshotUrl.value) {
-      URL.revokeObjectURL(screenshotUrl.value);
+    for (const url of screenshotObjectUrls.values()) {
+      URL.revokeObjectURL(url);
     }
   });
 </script>
@@ -245,93 +402,143 @@
         <!-- Левая колонка: скриншот + инструменты -->
         <!-- На маленьких экранах скриншот-колонка скрыта -->
         <div class="hidden shrink-0 gap-2 lg:flex">
-          <!-- Область скриншота -->
-          <div
-            :class="[
-              'max-h-[70vh] min-w-[300px] overflow-auto rounded-lg border border-default',
-              !hasScreenshot && 'flex flex-col self-stretch',
-            ]"
-          >
-            <input
-              ref="fileInputRef"
-              type="file"
-              accept="image/*"
-              class="hidden"
-              @change="handleFileChange"
-            />
-
-            <BugReportCanvas
-              v-if="hasScreenshot"
-              ref="canvasRef"
-              :screenshot-url="screenshotUrl"
-              :brush-color="brushColor"
-              :brush-size="DEFAULT_BRUSH_SIZE"
-              :drawing-tool="drawingTool"
-            />
-
+          <div class="flex flex-col gap-2">
+            <!-- Область скриншота -->
             <div
-              v-else
-              class="flex min-h-100 w-75 flex-1 cursor-pointer flex-col items-center justify-center gap-2 bg-elevated text-muted transition-colors hover:bg-elevated/80"
-              @click.left.exact.prevent="triggerFileSelect"
+              :class="[
+                'max-h-[70vh] min-w-[300px] overflow-auto rounded-lg border border-default',
+                !hasScreenshot && 'flex flex-col self-stretch',
+              ]"
             >
-              <UIcon
-                name="tabler:photo-plus"
-                class="size-10"
+              <input
+                ref="fileInputRef"
+                type="file"
+                accept="image/*"
+                multiple
+                class="hidden"
+                @change="handleFileChange"
               />
 
-              <span class="text-sm font-medium text-dimmed">
-                Вставьте скриншот
-              </span>
+              <!-- Холсты всех скриншотов смонтированы: при переключении пометки не теряются -->
+              <template v-if="hasScreenshot">
+                <BugReportCanvas
+                  v-for="tile in screenshotTiles"
+                  v-show="tile.isActive"
+                  :key="tile.id"
+                  :ref="getCanvasRefSetter(tile.id)"
+                  :screenshot-url="tile.url"
+                  :brush-color="brushColor"
+                  :brush-size="DEFAULT_BRUSH_SIZE"
+                  :drawing-tool="drawingTool"
+                  :active="tile.isActive"
+                />
+              </template>
 
-              <span
-                class="flex max-w-70 flex-wrap items-center justify-center gap-1 text-center text-xs leading-5 text-muted"
+              <div
+                v-else
+                class="flex min-h-100 w-75 flex-1 cursor-pointer flex-col items-center justify-center gap-2 bg-elevated text-muted transition-colors hover:bg-elevated/80"
+                @click.left.exact.prevent="triggerFileSelect"
               >
-                Сделайте снимок экрана
-                <template v-if="isMac">
+                <UIcon
+                  name="tabler:photo-plus"
+                  class="size-10"
+                />
+
+                <span class="text-sm font-medium text-dimmed">
+                  Вставьте скриншот
+                </span>
+
+                <span
+                  class="flex max-w-70 flex-wrap items-center justify-center gap-1 text-center text-xs leading-5 text-muted"
+                >
+                  Сделайте снимок экрана
+                  <template v-if="isMac">
+                    <UKbd
+                      value="meta"
+                      size="sm"
+                    />
+                    +
+                    <UKbd
+                      value="Shift"
+                      size="sm"
+                    />
+                    +
+                    <UKbd
+                      value="4"
+                      size="sm"
+                    />
+                  </template>
+
+                  <template v-else>
+                    <UKbd size="sm"> Win </UKbd>
+                    +
+                    <UKbd
+                      value="Shift"
+                      size="sm"
+                    />
+                    +
+                    <UKbd
+                      value="S"
+                      size="sm"
+                    />
+                  </template>
+                  и нажмите
                   <UKbd
                     value="meta"
                     size="sm"
                   />
                   +
                   <UKbd
-                    value="Shift"
+                    value="V"
                     size="sm"
                   />
-                  +
-                  <UKbd
-                    value="4"
-                    size="sm"
-                  />
-                </template>
+                </span>
 
-                <template v-else>
-                  <UKbd size="sm"> Win </UKbd>
-                  +
-                  <UKbd
-                    value="Shift"
-                    size="sm"
-                  />
-                  +
-                  <UKbd
-                    value="S"
-                    size="sm"
-                  />
-                </template>
-                и нажмите
-                <UKbd
-                  value="meta"
-                  size="sm"
-                />
-                +
-                <UKbd
-                  value="V"
-                  size="sm"
-                />
-              </span>
+                <span class="text-xs text-muted">
+                  или нажмите для выбора файла с ПК
+                </span>
+              </div>
+            </div>
 
-              <span class="text-xs text-muted">
-                или нажмите для выбора файла с ПК
-              </span>
+            <!-- Миниатюры приложенных скриншотов и плитка «добавить ещё» -->
+            <div
+              v-if="hasScreenshot"
+              class="flex gap-2 overflow-x-auto"
+            >
+              <UButton
+                v-for="tile in screenshotTiles"
+                :key="tile.id"
+                :title="tile.label"
+                :aria-label="tile.label"
+                :aria-pressed="tile.isActive"
+                variant="outline"
+                color="neutral"
+                :class="tile.thumbnailClass"
+                @click.left.exact.prevent="activeScreenshotId = tile.id"
+              >
+                <img
+                  :src="tile.url"
+                  :alt="tile.label"
+                  class="size-full object-cover"
+                />
+
+                <!-- Рамка открытого снимка поверх картинки: у кнопки своя рамка под ней не видна -->
+                <span
+                  v-if="tile.isActive"
+                  class="pointer-events-none absolute inset-0 rounded-md ring-2 ring-primary ring-inset"
+                />
+              </UButton>
+
+              <UButton
+                v-if="canAddScreenshot"
+                icon="tabler:plus"
+                variant="outline"
+                color="neutral"
+                :title="BUG_REPORT_ADD_SCREENSHOT_TITLE"
+                :aria-label="BUG_REPORT_ADD_SCREENSHOT_TITLE"
+                class="size-14 shrink-0 justify-center border-dashed"
+                @click.left.exact.prevent="triggerFileSelect"
+              />
             </div>
           </div>
 
@@ -384,7 +591,7 @@
               variant="ghost"
               color="neutral"
               size="sm"
-              :disabled="!hasScreenshot || !canvasRef?.hasStrokes"
+              :disabled="!hasScreenshot || !activeCanvas?.hasStrokes"
               @click.left.exact.prevent="handleUndo"
             />
 
@@ -397,8 +604,10 @@
               variant="ghost"
               color="error"
               size="sm"
+              :title="BUG_REPORT_REMOVE_SCREENSHOT_TITLE"
+              :aria-label="BUG_REPORT_REMOVE_SCREENSHOT_TITLE"
               :disabled="!hasScreenshot"
-              @click.left.exact.prevent="clearScreenshot"
+              @click.left.exact.prevent="removeActiveScreenshot"
             />
           </div>
         </div>

@@ -1,6 +1,10 @@
 <script setup lang="ts">
   import {
+    getScreenshotModalPositionLabel,
+    getScreenshotModalTitle,
     SCREENSHOT_MODAL_FIT_LABEL,
+    SCREENSHOT_MODAL_NEXT_LABEL,
+    SCREENSHOT_MODAL_PREVIOUS_LABEL,
     SCREENSHOT_MODAL_UI,
     SCREENSHOT_MODAL_ZOOM_LABEL,
     SCREENSHOT_ORIGINAL_LINK_LABEL,
@@ -13,10 +17,13 @@
    * Снимок приходит в разрешении экрана того, кто его прислал (бывает и 4K), а
    * окно вписывает его в экран целиком. Чтобы разглядеть мелочи, по щелчку
    * снимок увеличивается, а рамка уезжает в прокрутку.
+   *
+   * Скриншотов у записи бывает несколько: между ними листают стрелками окна
+   * или клавишами ← и →.
    */
   const props = defineProps<{
-    /** Адрес файла скриншота. */
-    url: string;
+    /** Адреса файлов скриншотов по порядку. */
+    urls: ReadonlyArray<string>;
 
     /** Заголовок окна. */
     title: string;
@@ -26,6 +33,50 @@
   }>();
 
   const isOpen = defineModel<boolean>('open', { required: true });
+
+  /** Номер показанного скриншота, с нуля. */
+  const index = defineModel<number>('index', { default: 0 });
+
+  const currentUrl = computed(
+    () => props.urls[index.value] ?? props.urls[0] ?? '',
+  );
+
+  const hasSeveral = computed(() => props.urls.length > 1);
+
+  /** Заголовок с позицией: «… · 2 из 3», если скриншотов несколько. */
+  const modalTitle = computed(() =>
+    getScreenshotModalTitle(props.title, index.value, props.urls.length),
+  );
+
+  /** Позиция показанного скриншота: «2 из 3». */
+  const positionLabel = computed(() =>
+    getScreenshotModalPositionLabel(index.value, props.urls.length),
+  );
+
+  /**
+   * Листает скриншоты по кругу.
+   *
+   * @param step +1 — следующий, −1 — предыдущий.
+   */
+  function shift(step: number): void {
+    const count = props.urls.length;
+
+    if (count > 1) {
+      index.value = (index.value + step + count) % count;
+    }
+  }
+
+  onKeyStroke('ArrowLeft', () => {
+    if (isOpen.value) {
+      shift(-1);
+    }
+  });
+
+  onKeyStroke('ArrowRight', () => {
+    if (isOpen.value) {
+      shift(1);
+    }
+  });
 
   // Увеличенный снимок: по щелчку вместо вписанного в экран.
   const isZoomed = ref(false);
@@ -65,25 +116,24 @@
     isZoomed.value = !isZoomed.value;
   }
 
-  // Закрытое окно забывает увеличение: открывать снимок всегда лучше целиком.
-  watch(isOpen, (open) => {
-    if (!open) {
-      isZoomed.value = false;
-    }
+  // Закрытое окно и другой снимок забывают увеличение: открывать снимок
+  // всегда лучше целиком.
+  watch([isOpen, index], () => {
+    isZoomed.value = false;
   });
 </script>
 
 <template>
   <UModal
     v-model:open="isOpen"
-    :title="title"
+    :title="modalTitle"
     :ui="SCREENSHOT_MODAL_UI"
   >
     <template #body>
       <div class="flex flex-col gap-2">
         <div :class="frameClass">
           <img
-            :src="props.url"
+            :src="currentUrl"
             :alt="alt"
             :class="imageClass"
             @click.left.exact.prevent="toggleZoom"
@@ -91,6 +141,33 @@
         </div>
 
         <div class="flex items-center justify-end gap-4 text-xs text-muted">
+          <div
+            v-if="hasSeveral"
+            class="mr-auto flex items-center gap-1"
+          >
+            <UButton
+              icon="tabler:chevron-left"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              :title="SCREENSHOT_MODAL_PREVIOUS_LABEL"
+              :aria-label="SCREENSHOT_MODAL_PREVIOUS_LABEL"
+              @click.left.exact.prevent="shift(-1)"
+            />
+
+            <span>{{ positionLabel }}</span>
+
+            <UButton
+              icon="tabler:chevron-right"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              :title="SCREENSHOT_MODAL_NEXT_LABEL"
+              :aria-label="SCREENSHOT_MODAL_NEXT_LABEL"
+              @click.left.exact.prevent="shift(1)"
+            />
+          </div>
+
           <button
             type="button"
             class="flex cursor-pointer items-center gap-1 hover:text-primary"
@@ -105,7 +182,7 @@
           </button>
 
           <a
-            :href="props.url"
+            :href="currentUrl"
             target="_blank"
             rel="noopener"
             class="flex items-center gap-1 hover:text-primary"

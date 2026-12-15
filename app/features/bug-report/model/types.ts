@@ -24,6 +24,15 @@ export interface TextSelection {
 
 export type { BugReportStatus, BugReportType, SourcePlatform };
 
+/** Скриншот, приложенный в форме баг-репорта, но ещё не отправленный */
+export interface BugReportScreenshot {
+  /** Ключ для списка и холста рисования: по нему пометки не путаются между снимками */
+  id: string;
+
+  /** Исходное изображение без пометок */
+  blob: Blob;
+}
+
 /** Запрос на создание баг-репорта для API */
 export interface BugReportCreateRequest {
   /** Описание бага */
@@ -84,8 +93,11 @@ export interface BugReportResponse {
   /** Платформа-источник */
   sourcePlatform: SourcePlatform;
 
-  /** URL скриншота в S3-хранилище */
+  /** URL первого скриншота (старое поле; новые сборки сервиса шлют и `screenshotUrls`) */
   screenshotUrl?: string;
+
+  /** URL всех скриншотов по порядку (старый сервис поле не отдаёт) */
+  screenshotUrls?: string[];
 
   /** Логин пользователя */
   userLogin?: string;
@@ -139,8 +151,11 @@ export interface MyBugReportResponse {
   /** Платформа-источник */
   sourcePlatform: SourcePlatform;
 
-  /** URL скриншота в S3-хранилище */
+  /** URL первого скриншота (старое поле; новые сборки сервиса шлют и `screenshotUrls`) */
   screenshotUrl?: string;
+
+  /** URL всех скриншотов по порядку (старый сервис поле не отдаёт) */
+  screenshotUrls?: string[];
 
   /** Дата создания баг-репорта */
   createdAt: string;
