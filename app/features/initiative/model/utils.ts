@@ -5,6 +5,7 @@ import type {
   HitPointsState,
   ManualInitiativeMode,
   ManualInitiativeRange,
+  ManualInitiativeUpdate,
   ParticipantColor,
   ParticipantSheetLink,
   ParticipantType,
@@ -32,10 +33,12 @@ import {
   MAX_ARMOR_CLASS,
   MAX_D20,
   MAX_INITIATIVE_BONUS,
+  MAX_INITIATIVE_TOTAL,
   MAX_PARTICIPANT_NAME_LENGTH,
   MIN_ARMOR_CLASS,
   MIN_D20,
   MIN_INITIATIVE_BONUS,
+  MIN_INITIATIVE_TOTAL,
   PARTICIPANT_COLOR_CLASS,
   SHEET_PLAYER_FORM_LABELS,
 } from './constants';
@@ -70,21 +73,19 @@ export function formatInitiativeBonus(bonus: number): string {
 
 /**
  * Пределы числа в поле ручного ввода инициативы: в режиме броска — грани к20,
- * в режиме итога — те же грани со сдвигом на бонус.
+ * в режиме итога — общие пределы итога без привязки к бонусу.
  *
- * Сервер хранит итог как «бросок + бонус», а бросок держит в пределах к20,
- * поэтому итог, названный игроком, вносится через бросок и должен в эти
- * пределы попадать.
+ * Итог уходит на сервер как есть (`initiativeTotal`), и тот выводит бросок
+ * «итог − бонус», даже вне к20: призванное существо ходит на инициативе
+ * призывателя, которую «к20 + бонус» может и не дать.
  * @param mode Режим ручного ввода.
- * @param bonus Бонус инициативы участника.
  */
 export function getManualInitiativeRange(
   mode: ManualInitiativeMode,
-  bonus: number,
 ): ManualInitiativeRange {
-  const shift = mode === 'total' ? bonus : 0;
-
-  return { min: MIN_D20 + shift, max: MAX_D20 + shift };
+  return mode === 'total'
+    ? { min: MIN_INITIATIVE_TOTAL, max: MAX_INITIATIVE_TOTAL }
+    : { min: MIN_D20, max: MAX_D20 };
 }
 
 /**
@@ -103,20 +104,47 @@ export function getManualInitiativeValue(
 }
 
 /**
- * Бросок к20 по числу из поля ручного ввода: итог переводится в бросок
- * (итог − бонус), и результат в любом режиме прижимается к граням к20.
+ * Правка инициативы по числу из поля ручного ввода. Итог уходит как есть
+ * (`initiativeTotal`, сервер сам выводит бросок «итог − бонус»), поэтому он
+ * не прижимается к «к20 + бонус» — только к общим пределам итога. Бросок
+ * прижимается к граням к20.
  * @param mode Режим ручного ввода.
  * @param value Число из поля.
- * @param bonus Бонус инициативы участника.
  */
-export function getRollFromManualInitiative(
+export function getManualInitiativeUpdate(
   mode: ManualInitiativeMode,
   value: number,
-  bonus: number,
-): number {
-  const roll = mode === 'total' ? value - bonus : value;
+): ManualInitiativeUpdate {
+  return mode === 'total'
+    ? {
+        initiativeTotal: clamp(
+          value,
+          MIN_INITIATIVE_TOTAL,
+          MAX_INITIATIVE_TOTAL,
+        ),
+      }
+    : { initiativeRoll: clamp(value, MIN_D20, MAX_D20) };
+}
 
-  return clamp(roll, MIN_D20, MAX_D20);
+/**
+ * Меняет ли правка из поля ручного ввода инициативу участника. Итог-заглушка
+ * без броска (0 у не бросавших при старте боя) с вписанным итогом не
+ * совпадает: вписанный 0 делает его настоящим итогом.
+ * @param update Правка из поля.
+ * @param participant Участник.
+ */
+export function isManualInitiativeChange(
+  update: ManualInitiativeUpdate,
+  participant: TrackerParticipant,
+): boolean {
+  if ('initiativeTotal' in update) {
+    return (
+      participant.initiativeRoll === undefined
+      || update.initiativeTotal !== participant.initiativeTotal
+    );
+  }
+
+  return update.initiativeRoll !== participant.initiativeRoll;
 }
 
 /**

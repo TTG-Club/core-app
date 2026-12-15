@@ -4,6 +4,7 @@
   import type {
     ConditionExpiry,
     ConditionKey,
+    ManualInitiativeUpdate,
     ParticipantColor,
     TrackerParticipant,
     UpdateParticipantRequest,
@@ -408,6 +409,10 @@
   function onSetRoll(id: string, roll: number): void {
     emit('edit', id, { initiativeRoll: roll });
   }
+
+  function onSetManual(id: string, update: ManualInitiativeUpdate): void {
+    emit('edit', id, update);
+  }
 </script>
 
 <template>
@@ -623,6 +628,7 @@
             :disabled="disabled"
             @roll="onRoll"
             @set-roll="onSetRoll"
+            @set-manual="onSetManual"
           />
         </div>
 

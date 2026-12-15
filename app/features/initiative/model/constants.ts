@@ -4,7 +4,6 @@ import type {
   ConditionOption,
   ManualInitiativeMode,
   ManualInitiativeModeTab,
-  ManualInitiativeRange,
   ParticipantColor,
   ParticipantType,
   SheetPlayerSource,
@@ -324,6 +323,15 @@ export const MIN_D20 = 1;
 export const MAX_D20 = 20;
 
 /**
+ * Пределы итога инициативы, вписанного вручную. Итог не привязан к «к20 +
+ * бонус»: призванное существо ходит на инициативе призывателя, и зомби с −2
+ * должен суметь встать на 20.
+ */
+export const MIN_INITIATIVE_TOTAL = -20;
+
+export const MAX_INITIATIVE_TOTAL = 50;
+
+/**
  * Ключ localStorage с выбранным режимом ручного ввода инициативы: мастер
  * обычно ведёт игру одним способом, и переключать его на каждой строке незачем.
  */
@@ -346,8 +354,8 @@ export const MANUAL_INITIATIVE_MODE_TABS: Array<ManualInitiativeModeTab> = [
 export const MANUAL_INITIATIVE_LABELS = {
   total: 'Итог инициативы',
   roll: 'Значение d20',
-  totalHint: (bonus: string, range: ManualInitiativeRange) =>
-    `Как назвал игрок, бонус ${bonus} уже внутри: от ${range.min} до ${range.max}`,
+  totalHint: (bonus: string) =>
+    `Как назвал игрок, бонус ${bonus} уже внутри. Подойдёт и инициатива призывателя`,
   rollHint: (bonus: string) => `К выпавшему добавится бонус ${bonus}`,
 } as const;
 
