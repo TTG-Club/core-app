@@ -24,3 +24,10 @@ export const SOURCE_CATEGORIES_DATA_KEY = 'dictionaries-source-categories';
 
 /** Подсказка в пустом поле категории */
 export const SOURCE_CATEGORY_SELECT_PLACEHOLDER = 'Выбери категорию источника';
+
+/**
+ * Поля источника, которые не переносятся в источник, созданный на его основе:
+ * аббревиатура обязана быть своей, иначе новый источник совпадёт с исходным в
+ * адресах всех своих записей.
+ */
+export const SOURCE_COPY_RESET_FIELDS: ReadonlyArray<string> = ['acronym'];
