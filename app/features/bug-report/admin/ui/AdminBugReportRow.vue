@@ -15,6 +15,8 @@
     BUG_REPORT_TYPE_ICONS,
     BUG_REPORT_TYPE_LABELS,
     BUG_REPORT_UUID_TITLE,
+    getBugReportScreenshotsCountTitle,
+    getBugReportScreenshotUrls,
     getBugReportStatusColor,
     getBugReportStatusLabel,
     resolveBugReportType,
@@ -114,11 +116,18 @@
     return props.isOpened ? OPENED_ROW_CLASS : ROW_CLASS;
   });
 
+  /** Сколько скриншотов приложено к записи. */
+  const screenshotCount = computed(
+    () => getBugReportScreenshotUrls(props.bugReport).length,
+  );
+
   /** Признак наличия скриншота. */
   const screenshotIndicator = computed(() => {
     return buildMediaIndicator(
-      Boolean(props.bugReport.screenshotUrl),
-      BUG_REPORT_SCREENSHOT_PRESENT_TITLE,
+      screenshotCount.value > 0,
+      screenshotCount.value > 1
+        ? getBugReportScreenshotsCountTitle(screenshotCount.value)
+        : BUG_REPORT_SCREENSHOT_PRESENT_TITLE,
       BUG_REPORT_SCREENSHOT_ABSENT_TITLE,
     );
   });
@@ -217,13 +226,25 @@
 
       <!-- Наличие скриншота, выделенного текста и комментария -->
       <div class="flex items-center gap-2">
-        <!-- Скриншот -->
-        <UIcon
-          name="tabler:photo"
-          class="size-5 transition-colors"
-          :class="screenshotIndicator.iconClass"
+        <!-- Скриншот; если их несколько — рядом число -->
+        <span
+          class="flex items-center gap-0.5"
           :title="screenshotIndicator.title"
-        />
+        >
+          <UIcon
+            name="tabler:photo"
+            class="size-5 transition-colors"
+            :class="screenshotIndicator.iconClass"
+          />
+
+          <span
+            v-if="screenshotCount > 1"
+            class="text-xs font-medium tabular-nums"
+            :class="screenshotIndicator.iconClass"
+          >
+            {{ screenshotCount }}
+          </span>
+        </span>
 
         <!-- Выделенный текст -->
         <UIcon

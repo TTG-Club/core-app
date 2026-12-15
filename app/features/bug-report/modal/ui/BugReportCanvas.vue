@@ -74,6 +74,12 @@
 
     /** Текущий инструмент рисования */
     drawingTool: DrawingTool;
+
+    /**
+     * Холст сейчас на экране. Скриншотов в форме несколько, и у каждого свой
+     * холст — Ctrl+Z отменяет штрих только на видимом.
+     */
+    active?: boolean;
   }>();
 
   const canvasRef = ref<HTMLCanvasElement>();
@@ -336,7 +342,7 @@
   const hasStrokes = computed(() => strokes.value.length > 0);
 
   onKeyStroke(['z', 'я'], (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey) {
+    if (props.active !== false && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       undo();
     }

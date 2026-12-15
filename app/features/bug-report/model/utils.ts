@@ -4,6 +4,7 @@ import type {
   BugReportStatus,
   BugReportStatusUpdatePayload,
   BugReportType,
+  MyBugReportResponse,
   ParsedSelection,
 } from './types';
 
@@ -251,4 +252,24 @@ export function isBugReportWithdrawOutdated(
   status: number | undefined,
 ): boolean {
   return status === StatusCodes.CONFLICT || status === StatusCodes.NOT_FOUND;
+}
+
+/**
+ * Адреса всех скриншотов записи по порядку.
+ *
+ * Старая сборка сервиса отдаёт только `screenshotUrl` — тогда скриншот один.
+ *
+ * @param bugReport Запись из админки или из «Моих» репортов.
+ */
+export function getBugReportScreenshotUrls(
+  bugReport: Pick<
+    BugReportResponse | MyBugReportResponse,
+    'screenshotUrl' | 'screenshotUrls'
+  >,
+): string[] {
+  if (bugReport.screenshotUrls?.length) {
+    return bugReport.screenshotUrls;
+  }
+
+  return bugReport.screenshotUrl ? [bugReport.screenshotUrl] : [];
 }

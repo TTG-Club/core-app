@@ -12,6 +12,8 @@
     BUG_REPORT_TYPE_LABELS,
     canWithdrawBugReport,
     getBugReportDescriptionText,
+    getBugReportScreenshotsBlockTitle,
+    getBugReportScreenshotUrls,
     getBugReportStatusColor,
     getBugReportStatusLabel,
     MY_BUGS_CHANGE_COMMENT_LABEL,
@@ -26,7 +28,6 @@
     MY_BUGS_READ_DELAY_MS,
     MY_BUGS_SCREENSHOT_ALT,
     MY_BUGS_SCREENSHOT_MODAL_TITLE,
-    MY_BUGS_SCREENSHOT_TITLE,
     MY_BUGS_SELECTION_TITLE,
     MY_BUGS_STATUS_UPDATED_AT_LABEL,
     MY_BUGS_URL_TITLE,
@@ -38,7 +39,7 @@
     parseSelectedText,
     toBugReportDescriptionBlocks,
   } from '../../model';
-  import { BugReportScreenshotModal } from '../../screenshot';
+  import { BugReportScreenshotGallery } from '../../screenshot';
 
   /** Оформление карточки с непросмотренным изменением статуса. */
   const UPDATED_CARD_CLASS =
@@ -68,7 +69,6 @@
   const cardElement = useTemplateRef<HTMLElement>('cardElement');
 
   const isOpen = ref(false);
-  const isScreenshotModalOpen = ref(false);
   const isWithdrawOpen = ref(false);
   const isWithdrawing = ref(false);
 
@@ -110,12 +110,22 @@
     parseSelectedText(props.bugReport.selectedText ?? ''),
   );
 
+  /** Все скриншоты записи по порядку */
+  const screenshotUrls = computed(() =>
+    getBugReportScreenshotUrls(props.bugReport),
+  );
+
+  /** Заголовок блока: «Скриншот» или «Скриншоты» */
+  const screenshotsTitle = computed(() =>
+    getBugReportScreenshotsBlockTitle(screenshotUrls.value.length),
+  );
+
   /** Есть ли что показать в раскрытой части, кроме полного описания. */
   const hasDetails = computed(
     () =>
       !!props.bugReport.url
       || !!props.bugReport.selectedText
-      || !!props.bugReport.screenshotUrl,
+      || screenshotUrls.value.length > 0,
   );
 
   /** Абзацы описания для рендера разметки: новые репорты — с оформлением, старые — текст. */
@@ -199,11 +209,6 @@
     } finally {
       isWithdrawing.value = false;
     }
-  }
-
-  /** Открывает скриншот в полном размере. */
-  function openScreenshotModal(): void {
-    isScreenshotModalOpen.value = true;
   }
 
   // Прочитанным репорт считается, когда карточка задержалась на экране: таймер
@@ -415,42 +420,28 @@
               </blockquote>
             </div>
 
-            <!-- Скриншот -->
+            <!-- Скриншоты -->
             <div
-              v-if="bugReport.screenshotUrl"
+              v-if="screenshotUrls.length"
               class="space-y-1.5"
             >
               <div
                 class="text-xs font-medium tracking-wide text-muted uppercase"
               >
-                {{ MY_BUGS_SCREENSHOT_TITLE }}
+                {{ screenshotsTitle }}
               </div>
 
-              <div
-                class="relative max-w-md overflow-hidden rounded-xl border border-default bg-muted transition-colors hover:border-accented"
-              >
-                <img
-                  :src="bugReport.screenshotUrl"
-                  :alt="MY_BUGS_SCREENSHOT_ALT"
-                  loading="lazy"
-                  class="max-h-64 w-full cursor-zoom-in object-contain"
-                  @click.left.exact.prevent="openScreenshotModal"
-                />
-              </div>
+              <BugReportScreenshotGallery
+                :urls="screenshotUrls"
+                :title="MY_BUGS_SCREENSHOT_MODAL_TITLE"
+                :alt="MY_BUGS_SCREENSHOT_ALT"
+                compact
+              />
             </div>
           </div>
         </template>
       </UCollapsible>
     </div>
-
-    <!-- Скриншот в полном размере -->
-    <BugReportScreenshotModal
-      v-if="bugReport.screenshotUrl"
-      v-model:open="isScreenshotModalOpen"
-      :url="bugReport.screenshotUrl"
-      :title="MY_BUGS_SCREENSHOT_MODAL_TITLE"
-      :alt="MY_BUGS_SCREENSHOT_ALT"
-    />
 
     <ConfirmDialog
       v-model:open="isWithdrawOpen"

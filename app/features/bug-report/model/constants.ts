@@ -74,6 +74,43 @@ export const SCREENSHOT_FILE_NAME_WEBP = 'screenshot.webp';
 /** Имя файла скриншота, когда браузер не умеет кодировать webp и вернул png */
 export const SCREENSHOT_FILE_NAME_PNG = 'screenshot.png';
 
+/**
+ * Сколько скриншотов можно приложить к одной записи. Совпадает с лимитом
+ * сервиса баг-репортов (`BugReportService.MAX_SCREENSHOTS`): больше он не примет.
+ */
+export const MAX_BUG_REPORT_SCREENSHOTS = 5;
+
+/** Имя части multipart-запроса, в которой уходят скриншоты */
+export const BUG_REPORT_SCREENSHOTS_FORM_FIELD = 'screenshots';
+
+/** Подсказка к плитке «добавить ещё скриншот» */
+export const BUG_REPORT_ADD_SCREENSHOT_TITLE = 'Добавить скриншот';
+
+/** Подсказка к кнопке удаления открытого скриншота */
+export const BUG_REPORT_REMOVE_SCREENSHOT_TITLE = 'Убрать этот скриншот';
+
+/** Уведомление, когда скриншотов уже максимум */
+export const BUG_REPORT_SCREENSHOTS_LIMIT_TITLE = `Можно приложить не больше ${MAX_BUG_REPORT_SCREENSHOTS} скриншотов`;
+
+/** Иконка уведомления о лимите скриншотов */
+export const BUG_REPORT_SCREENSHOTS_LIMIT_ICON = 'tabler:photo-off';
+
+/** Миниатюра открытого скриншота в форме */
+export const SCREENSHOT_THUMBNAIL_CLASS =
+  'relative size-14 shrink-0 overflow-hidden p-0';
+
+/** Миниатюра неоткрытого скриншота: приглушена, проявляется при наведении */
+export const SCREENSHOT_THUMBNAIL_INACTIVE_CLASS = `${SCREENSHOT_THUMBNAIL_CLASS} opacity-60 hover:opacity-100`;
+
+/**
+ * Подпись миниатюры скриншота в форме: «Скриншот 2».
+ *
+ * @param index Номер скриншота, с нуля.
+ */
+export function getBugReportScreenshotLabel(index: number): string {
+  return `Скриншот ${index + 1}`;
+}
+
 /** URL API микросервиса баг-репортов через локальный прокси */
 export const BUG_REPORT_API_URL = '/api/bug-report';
 
@@ -401,6 +438,15 @@ export const BUG_REPORT_CREATED_AT_TITLE = 'Дата создания';
 
 /** Подсказки к иконке скриншота: приложен и не приложен */
 export const BUG_REPORT_SCREENSHOT_PRESENT_TITLE = 'Есть скриншот';
+
+/**
+ * Подсказка к иконке, когда скриншотов несколько: «Скриншотов: 3».
+ *
+ * @param count Сколько скриншотов приложено.
+ */
+export function getBugReportScreenshotsCountTitle(count: number): string {
+  return `Скриншотов: ${count}`;
+}
 export const BUG_REPORT_SCREENSHOT_ABSENT_TITLE = 'Нет скриншота';
 
 /** Подсказки к иконке выделенного текста: есть и нет */
@@ -690,6 +736,57 @@ export const MY_BUGS_SELECTION_TITLE = 'Выделенный текст';
 /** Заголовок блока со скриншотом */
 export const MY_BUGS_SCREENSHOT_TITLE = 'Скриншот';
 
+/** Заголовок блока, когда скриншотов несколько */
+export const MY_BUGS_SCREENSHOTS_TITLE = 'Скриншоты';
+
+/**
+ * Заголовок блока скриншотов: в единственном или множественном числе.
+ *
+ * @param count Сколько скриншотов приложено.
+ */
+export function getBugReportScreenshotsBlockTitle(count: number): string {
+  return count > 1 ? MY_BUGS_SCREENSHOTS_TITLE : MY_BUGS_SCREENSHOT_TITLE;
+}
+
+/** Подпись картинки скриншота в админке */
+export const ADMIN_BUG_SCREENSHOT_ALT = 'Скриншот ошибки';
+
+/**
+ * Заголовок окна просмотра скриншотов в админке.
+ *
+ * @param author Логин автора или подпись анонима в родительном падеже.
+ */
+export function getAdminBugScreenshotModalTitle(author: string): string {
+  return `Скриншот баг-репорта от ${author}`;
+}
+
+/**
+ * Подпись миниатюры в плитке скриншотов: «Скриншот к баг-репорту 2».
+ *
+ * @param alt Общая подпись скриншотов.
+ * @param index Номер скриншота, с нуля.
+ */
+export function getScreenshotThumbnailAlt(alt: string, index: number): string {
+  return `${alt} ${index + 1}`;
+}
+
+/**
+ * Заголовок окна просмотра с позицией, если скриншотов несколько.
+ *
+ * @param title Заголовок окна.
+ * @param index Номер показанного скриншота, с нуля.
+ * @param count Сколько всего скриншотов.
+ */
+export function getScreenshotModalTitle(
+  title: string,
+  index: number,
+  count: number,
+): string {
+  return count > 1
+    ? `${title} · ${getScreenshotModalPositionLabel(index, count)}`
+    : title;
+}
+
 /** Заголовок модалки с полным скриншотом */
 export const MY_BUGS_SCREENSHOT_MODAL_TITLE = 'Скриншот к баг-репорту';
 
@@ -711,6 +808,23 @@ export const SCREENSHOT_MODAL_UI = {
  * шире окна, то в его настоящем размере.
  */
 export const SCREENSHOT_MODAL_ZOOM_LABEL = 'Увеличить';
+
+/** Кнопки листания скриншотов в окне просмотра */
+export const SCREENSHOT_MODAL_PREVIOUS_LABEL = 'Предыдущий скриншот';
+export const SCREENSHOT_MODAL_NEXT_LABEL = 'Следующий скриншот';
+
+/**
+ * Позиция скриншота в окне просмотра: «2 из 3».
+ *
+ * @param index Номер скриншота, с нуля.
+ * @param count Сколько всего скриншотов.
+ */
+export function getScreenshotModalPositionLabel(
+  index: number,
+  count: number,
+): string {
+  return `${index + 1} из ${count}`;
+}
 
 /** Переключатель окна: вернуть снимок, вписанный в экран. */
 export const SCREENSHOT_MODAL_FIT_LABEL = 'Вписать в экран';
