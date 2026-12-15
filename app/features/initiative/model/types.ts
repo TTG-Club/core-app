@@ -126,6 +126,12 @@ export interface UpdateParticipantRequest {
   name?: string;
   initiativeBonus?: number;
   initiativeRoll?: number;
+
+  /**
+   * Итог инициативы напрямую: бэк выводит бросок как итог − бонус, так что итог
+   * может выйти за пределы «к20 + бонус». Приоритетнее `initiativeRoll`.
+   */
+  initiativeTotal?: number;
   dead?: boolean;
   currentHitPoints?: number;
   maxHitPoints?: number;
@@ -152,6 +158,11 @@ export interface ManualInitiativeModeTab {
   label: string;
   value: ManualInitiativeMode;
 }
+
+/** Правка инициативы из поля ручного ввода: бросок к20 либо готовый итог. */
+export type ManualInitiativeUpdate =
+  | { initiativeRoll: number }
+  | { initiativeTotal: number };
 
 /** Допустимые пределы числа в поле ручного ввода инициативы. */
 export interface ManualInitiativeRange {
