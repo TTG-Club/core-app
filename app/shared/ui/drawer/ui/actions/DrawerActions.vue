@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { DmScreenAddButton } from '~dm-screen/add-button';
   import { CopyButton, CopyMarkdownButton } from '~ui/copy-button';
+  import { WorkshopCopyButton } from '~workshop/copy/ui';
 
   defineEmits<{
     (e: 'close'): void;
@@ -37,6 +38,12 @@
       size="sm"
     />
   </UTooltip>
+
+  <WorkshopCopyButton
+    v-if="editUrl"
+    :edit-url="editUrl"
+    size="sm"
+  />
 
   <UTooltip
     v-if="url"

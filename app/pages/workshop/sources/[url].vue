@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { SourceEditor } from '~sources/editor';
+  import { WorkshopCopyButton } from '~workshop/copy/ui';
 </script>
 
 <template>
@@ -8,6 +9,8 @@
     name="detail"
   >
     <template #actions>
+      <WorkshopCopyButton :edit-url="$route.path" />
+
       <UTooltip text="Закрыть">
         <UButton
           icon="tabler:x"
