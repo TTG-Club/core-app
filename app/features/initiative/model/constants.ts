@@ -54,96 +54,120 @@ export const TRACKER_KEY_HEADER = 'X-Tracker-Key';
  * эффектов сверх правил (ускорение, превращение и прочие) статьи нет.
  */
 export const CONDITION_CATALOG: Record<ConditionKey, ConditionOption> = {
-  blinded: {
+  'blinded': {
     label: 'Ослеплённый',
     icon: 'ttg:status-blinded',
     glossaryUrl: 'blinded-phb',
   },
-  bloodied: {
+  'bloodied': {
     label: 'Окровавленный',
     icon: 'tabler:droplet',
     glossaryUrl: 'bloodied-phb',
   },
-  charmed: {
+  'charmed': {
     label: 'Очарованный',
     icon: 'ttg:status-charmed',
     glossaryUrl: 'charmed-phb',
   },
-  deafened: {
+  'deafened': {
     label: 'Оглохший',
     icon: 'ttg:status-deafened',
     glossaryUrl: 'deafened-phb',
   },
-  exhaustion: {
+  'exhaustion': {
     label: 'Истощённый',
     icon: 'ttg:status-exhaustion',
     glossaryUrl: 'exhaustion-phb',
   },
-  frightened: {
+  'frightened': {
     label: 'Испуганный',
     icon: 'ttg:status-frightened',
     glossaryUrl: 'frightened-phb',
   },
-  grappled: {
+  'grappled': {
     label: 'Схваченный',
     icon: 'ttg:status-grappled',
     glossaryUrl: 'grappled-phb',
   },
-  incapacitated: {
+  'incapacitated': {
     label: 'Недееспособный',
     icon: 'tabler:ban',
     glossaryUrl: 'incapacitated-phb',
   },
-  invisible: {
+  'invisible': {
     label: 'Невидимый',
     icon: 'tabler:eye-closed',
     glossaryUrl: 'invisible-phb',
   },
-  paralyzed: {
+  'paralyzed': {
     label: 'Парализованный',
     icon: 'ttg:status-paralyzed',
     glossaryUrl: 'paralyzed-phb',
   },
-  petrified: {
+  'petrified': {
     label: 'Окаменевший',
     icon: 'ttg:status-petrified',
     glossaryUrl: 'petrified-phb',
   },
-  poisoned: {
+  'poisoned': {
     label: 'Отравленный',
     icon: 'ttg:status-poisoned',
     glossaryUrl: 'poisoned-phb',
   },
-  prone: {
+  'prone': {
     label: 'Лежащий ничком',
     icon: 'ttg:status-prone',
     glossaryUrl: 'prone-phb',
   },
-  restrained: {
+  'restrained': {
     label: 'Опутанный',
     icon: 'ttg:status-restrained',
     glossaryUrl: 'restrained-phb',
   },
-  stunned: {
+  'stunned': {
     label: 'Ошеломлённый',
     icon: 'ttg:status-stunned',
     glossaryUrl: 'stunned-phb',
   },
-  unconscious: {
+  'unconscious': {
     label: 'Бессознательный',
     icon: 'ttg:status-unconscious',
     glossaryUrl: 'unconscious-phb',
   },
-  concentration: {
+  'concentration': {
     label: 'Концентрация',
     icon: 'tabler:brain',
     glossaryUrl: 'concentration-phb',
   },
-  hasted: { label: 'Ускоренный', icon: 'tabler:run' },
-  slowed: { label: 'Замедленный', icon: 'tabler:hourglass-low' },
-  enlarged: { label: 'Увеличенный', icon: 'tabler:arrows-maximize' },
-  reduced: { label: 'Уменьшенный', icon: 'tabler:arrows-minimize' },
-  polymorphed: { label: 'Превращённый', icon: 'tabler:transform' },
+  'hasted': { label: 'Ускоренный', icon: 'tabler:run' },
+  'slowed': { label: 'Замедленный', icon: 'tabler:hourglass-low' },
+  'enlarged': { label: 'Увеличенный', icon: 'tabler:arrows-maximize' },
+  'reduced': { label: 'Уменьшенный', icon: 'tabler:arrows-minimize' },
+  'polymorphed': { label: 'Превращённый', icon: 'tabler:transform' },
+  // Эффекты, меняющие КД на время: итог КД в строке считается с ними.
+  'shielded': { label: 'Щит', icon: 'tabler:shield-plus', armorClass: 5 },
+  'shield-of-faith': {
+    label: 'Щит веры',
+    icon: 'tabler:shield-check',
+    armorClass: 2,
+  },
+  'half-cover': {
+    label: 'Укрытие на половину',
+    icon: 'tabler:square-half',
+    armorClass: 2,
+    armorClassGroup: 'cover',
+  },
+  'three-quarters-cover': {
+    label: 'Укрытие на три четверти',
+    icon: 'tabler:wall',
+    armorClass: 5,
+    armorClassGroup: 'cover',
+  },
+  'armor-class-modifier': {
+    label: 'Изменение КД',
+    icon: 'tabler:shield-bolt',
+    isCustomArmorClass: true,
+  },
 };
 
 /**
@@ -173,6 +197,11 @@ export const CONDITION_KEYS: Array<ConditionKey> = [
   'enlarged',
   'reduced',
   'polymorphed',
+  'shielded',
+  'shield-of-faith',
+  'half-cover',
+  'three-quarters-cover',
+  'armor-class-modifier',
 ];
 
 /** Момент снятия состояния по умолчанию — начало хода того, на кого наложено. */
@@ -220,7 +249,17 @@ export const CONDITION_LABELS = {
   showDescription: 'Показать описание',
   hideDescription: 'Скрыть описание',
   descriptionError: 'Не удалось загрузить описание',
+  armorClassModifier: 'Поправка КД',
+  armorClassModifierHint: 'Для «Изменения КД»',
 } as const;
+
+/** Пределы поправки КД, вписанной мастером для «Изменения КД». */
+export const MIN_ARMOR_CLASS_MODIFIER = -10;
+
+export const MAX_ARMOR_CLASS_MODIFIER = 10;
+
+/** Поправка КД в поле окна состояний по умолчанию. */
+export const DEFAULT_ARMOR_CLASS_MODIFIER = 2;
 
 /** Путь статьи глоссария: из неё берётся описание состояния. */
 export const GLOSSARY_API_PATH = '/api/v2/glossary';

@@ -233,12 +233,14 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
    * @param key Ключ состояния.
    * @param rounds Длительность в раундах; `0` — до снятия вручную.
    * @param expiresOn Момент, когда состояние с вышедшим сроком спадает.
+   * @param value Число эффекта, вписанное мастером (поправка «Изменения КД»).
    */
   function addCondition(
     participantId: string,
     key: ConditionKey,
     rounds: number,
     expiresOn: ConditionExpiry,
+    value?: number,
   ): Promise<boolean> {
     const participant = findParticipant(participantId);
 
@@ -256,7 +258,10 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     );
 
     return editParticipant(participantId, {
-      conditions: [...rest, { key, expiresAtRound, expiresOn }],
+      conditions: [
+        ...rest,
+        { key, expiresAtRound, expiresOn, value: value ?? null },
+      ],
     });
   }
 

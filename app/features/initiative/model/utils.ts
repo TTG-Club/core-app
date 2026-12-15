@@ -1,12 +1,14 @@
 import type { Character, CharacterHealth } from '~character-sheet/model';
 
 import type {
+  ArmorClassModifier,
   ConditionKey,
   HitPointsState,
   ManualInitiativeMode,
   ManualInitiativeRange,
   ManualInitiativeUpdate,
   ParticipantColor,
+  ParticipantCondition,
   ParticipantSheetLink,
   ParticipantType,
   SheetPlayerOption,
@@ -180,6 +182,104 @@ export function getCreatureRoute(creatureUrl: string): string {
  */
 export function extractArmorClassValue(armorClass: string): string {
   return armorClass.match(/\d+/)?.[0] ?? '';
+}
+
+/**
+ * Поправка КД одного наложенного состояния: из справочника или вписанная
+ * мастером; у состояний, КД не меняющих, — `0`.
+ * @param condition Наложенное состояние.
+ */
+export function getConditionArmorClass(
+  condition: ParticipantCondition,
+): number {
+  const option = CONDITION_CATALOG[condition.key];
+
+  if (option.isCustomArmorClass) {
+    return condition.value ?? 0;
+  }
+
+  return option.armorClass ?? 0;
+}
+
+/**
+ * Поправки КД от наложенных эффектов. Из одной группы (укрытие) остаётся
+ * только наибольшая — по правилам такие бонусы не складываются.
+ * @param conditions Наложенные состояния участника.
+ */
+export function getArmorClassModifiers(
+  conditions: Array<ParticipantCondition>,
+): Array<ArmorClassModifier> {
+  const modifiers: Array<ArmorClassModifier> = [];
+  const bestInGroup = new Map<string, number>();
+
+  for (const condition of conditions) {
+    const value = getConditionArmorClass(condition);
+
+    if (value === 0) {
+      continue;
+    }
+
+    const option = CONDITION_CATALOG[condition.key];
+    const modifier = { key: condition.key, label: option.label, value };
+    const group = option.armorClassGroup;
+
+    if (!group) {
+      modifiers.push(modifier);
+
+      continue;
+    }
+
+    const index = bestInGroup.get(group);
+
+    if (index === undefined) {
+      bestInGroup.set(group, modifiers.length);
+      modifiers.push(modifier);
+    } else if (value > (modifiers[index]?.value ?? 0)) {
+      modifiers[index] = modifier;
+    }
+  }
+
+  return modifiers;
+}
+
+/**
+ * Сумма поправок КД.
+ * @param modifiers Поправки от наложенных эффектов.
+ */
+export function sumArmorClassModifiers(
+  modifiers: Array<ArmorClassModifier>,
+): number {
+  return modifiers.reduce((total, modifier) => total + modifier.value, 0);
+}
+
+/**
+ * Цвет итога КД в плитке: поднятый эффектами — зелёный, сниженный — красный.
+ * @param bonus Сумма поправок КД.
+ */
+export function getArmorClassToneClass(bonus: number): string {
+  if (bonus > 0) {
+    return 'text-success';
+  }
+
+  return bonus < 0 ? 'text-error' : '';
+}
+
+/**
+ * Расшифровка итога КД для подсказки: «15 +5 Щит +2 Укрытие на половину = 22».
+ * @param base КД без эффектов.
+ * @param modifiers Поправки от наложенных эффектов.
+ */
+export function formatArmorClassBreakdown(
+  base: number,
+  modifiers: Array<ArmorClassModifier>,
+): string {
+  const parts = modifiers.map(
+    (modifier) => `${formatInitiativeBonus(modifier.value)} ${modifier.label}`,
+  );
+
+  const total = base + sumArmorClassModifiers(modifiers);
+
+  return `${base} ${parts.join(' ')} = ${total}`;
 }
 
 /**

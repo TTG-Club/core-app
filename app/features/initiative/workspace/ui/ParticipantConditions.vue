@@ -13,9 +13,14 @@
     CONDITION_KEYS,
     CONDITION_LABELS,
     CONDITION_ROUNDS_PLURAL,
+    DEFAULT_ARMOR_CLASS_MODIFIER,
     DEFAULT_CONDITION_EXPIRY,
     DEFAULT_CONDITION_ROUNDS,
+    formatInitiativeBonus,
+    getConditionArmorClass,
+    MAX_ARMOR_CLASS_MODIFIER,
     MAX_CONDITION_ROUNDS,
+    MIN_ARMOR_CLASS_MODIFIER,
     MIN_CONDITION_ROUNDS,
   } from '~initiative/model';
 
@@ -38,7 +43,12 @@
   }>();
 
   const emit = defineEmits<{
-    add: [key: ConditionKey, rounds: number, expiry: ConditionExpiry];
+    add: [
+      key: ConditionKey,
+      rounds: number,
+      expiry: ConditionExpiry,
+      value?: number,
+    ];
     remove: [key: ConditionKey];
   }>();
 
@@ -53,6 +63,14 @@
   // умолчанию», то есть до снятия вручную.
   const rounds = ref<number | undefined>(DEFAULT_CONDITION_ROUNDS);
   const expiry = ref<ConditionExpiry>(DEFAULT_CONDITION_EXPIRY);
+
+  // Поправка КД для «Изменения КД» — так же одна на открытие палитры.
+  // Очищенное поле или 0 — поправки нет, кнопка эффекта тогда неактивна.
+  const armorClassModifier = ref<number | undefined>(
+    DEFAULT_ARMOR_CLASS_MODIFIER,
+  );
+
+  const armorClassModifierValue = computed(() => armorClassModifier.value ?? 0);
 
   // Наложенные состояния, у которых раскрыто описание. Раскрытие касанием, а не
   // подсказкой при наведении: на телефоне наведения нет.
@@ -78,13 +96,22 @@
         ? CONDITION_LABELS.hideDescription
         : CONDITION_LABELS.showDescription;
 
+      const armorClass = getConditionArmorClass(condition);
+
+      // Эффект КД подписан своей поправкой: у «Изменения КД» её вписал мастер,
+      // и без числа в списке не понять, на сколько изменён КД.
+      const label = armorClass
+        ? `${option.label} · КД ${formatInitiativeBonus(armorClass)}`
+        : option.label;
+
       return {
         condition,
         option,
+        label,
         isExpanded,
         expandIcon: isExpanded ? 'tabler:chevron-up' : 'tabler:chevron-down',
         expandLabel: `${expandAction}: ${option.label}`,
-        removeLabel: `${CONDITION_LABELS.remove}: ${option.label}`,
+        removeLabel: `${CONDITION_LABELS.remove}: ${label}`,
         expandedGlossaryUrl: isExpanded ? option.glossaryUrl : undefined,
       };
     }),
@@ -186,7 +213,23 @@
    * @param key Ключ состояния.
    */
   function add(key: ConditionKey): void {
-    emit('add', key, roundsValue.value, expiry.value);
+    const value = CONDITION_CATALOG[key].isCustomArmorClass
+      ? armorClassModifierValue.value
+      : undefined;
+
+    emit('add', key, roundsValue.value, expiry.value, value);
+  }
+
+  /**
+   * Недоступна ли кнопка эффекта: «Изменение КД» без поправки ничего не меняет.
+   * @param key Ключ состояния.
+   */
+  function isPaletteDisabled(key: ConditionKey): boolean {
+    return (
+      disabled
+      || (CONDITION_CATALOG[key].isCustomArmorClass === true
+        && armorClassModifierValue.value === 0)
+    );
   }
 
   /**
@@ -272,7 +315,7 @@
 
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-sm font-medium text-highlighted">
-                    {{ row.option.label }}
+                    {{ row.label }}
                   </div>
 
                   <div class="truncate text-xs text-muted">
@@ -349,6 +392,20 @@
                 class="w-full"
               />
             </UFormField>
+
+            <UFormField
+              class="sm:w-36"
+              :label="CONDITION_LABELS.armorClassModifier"
+              :help="CONDITION_LABELS.armorClassModifierHint"
+            >
+              <UInputNumber
+                v-model="armorClassModifier"
+                :min="MIN_ARMOR_CLASS_MODIFIER"
+                :max="MAX_ARMOR_CLASS_MODIFIER"
+                :format-options="{ signDisplay: 'exceptZero' }"
+                class="w-full"
+              />
+            </UFormField>
           </div>
 
           <div class="grid grid-cols-5 gap-1 sm:grid-cols-7">
@@ -379,7 +436,7 @@
                 :icon="row.option.icon"
                 :color="paletteColor(row.key)"
                 :variant="paletteVariant(row.key)"
-                :disabled
+                :disabled="isPaletteDisabled(row.key)"
                 :aria-label="row.option.label"
                 @click.left.exact.prevent="add(row.key)"
               />

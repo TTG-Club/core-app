@@ -226,6 +226,18 @@ Finishing the fight («Пересоздать бой») clears the conditions al
 rolls, since the backend revives the defeated at the same moment; hit points it
 leaves alone — the end of a fight does not heal.
 
+Five more effects change the armour class for a while — Щит (+5), Щит веры
+(+2), cover on a half (+2) and on three quarters (+5), and «Изменение КД», whose
+modifier the master types in the condition window (`value` of the condition,
+−10…10; the server stores it without reading it). The modifier sits in the
+catalogue entry (`armorClass`, `armorClassGroup`, `isCustomArmorClass`), and the
+AC tile of the row shows the total with them (`getArmorClassModifiers` — the two
+covers do not stack, only the larger counts), green when raised and red when
+lowered, with the breakdown in the tooltip; a player's AC popover still edits
+the base value and spells out the total under the field. They drop like any
+condition, so Щит for one round with the default moment ends at the start of
+its owner's next turn.
+
 #### `character-sheet` in detail
 
 The largest tool domain (`body/ui` alone holds 50+ `Sheet*.vue` panels and
