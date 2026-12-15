@@ -55,6 +55,9 @@ export default defineConfig({
         new URL('./app/features/classes', import.meta.url),
       ),
       '~feats': fileURLToPath(new URL('./app/features/feats', import.meta.url)),
+      '~workshop': fileURLToPath(
+        new URL('./app/features/workshop', import.meta.url),
+      ),
       '~backgrounds': fileURLToPath(
         new URL('./app/features/backgrounds', import.meta.url),
       ),
