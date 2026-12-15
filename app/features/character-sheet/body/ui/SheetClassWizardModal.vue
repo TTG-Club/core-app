@@ -741,28 +741,37 @@
   });
 
   /**
+   * Старший круг заклинаний класса на уровне, который берут в мастере: по нему
+   * режутся список класса и выбор «не выше доступных ячеек». Считается по
+   * таблице класса, а не по листу — класс на лист ещё не лёг.
+   */
+  const maxSpellLevel = computed(() => {
+    const base = classDetail.value;
+
+    return base
+      ? getCasterMaxSpellLevel(
+          getSelectedCasterType(base, subclassDetail.value),
+          level.value,
+        )
+      : 0;
+  });
+
+  /**
    * Заклинания «весь список класса», открытые на этом уровне, по
    * идентификаторам умений. Умения без такой выдачи здесь не значатся: о выборе
    * списка спрашивают только их.
    */
   const classSpellListPools = computed<Record<string, CharacterSpell[]>>(() => {
-    const base = classDetail.value;
-
-    if (!base) {
+    if (!classDetail.value) {
       return {};
     }
-
-    const maxSpellLevel = getCasterMaxSpellLevel(
-      getSelectedCasterType(base, subclassDetail.value),
-      level.value,
-    );
 
     return Object.fromEntries(
       featureRows.value.flatMap((row) => {
         const pool = getClassListSpellPool(
           row.spells,
           level.value,
-          maxSpellLevel,
+          maxSpellLevel.value,
         );
 
         return pool.length ? [[row.id, pool]] : [];
@@ -937,6 +946,7 @@
       ...Object.values(pickedFeatChoices.value).map((choices) => ({ choices })),
     ],
     answers: selections,
+    maxSpellLevel: () => maxSpellLevel.value,
   });
 
   /**

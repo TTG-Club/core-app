@@ -22,6 +22,7 @@ import {
   getClassesDisplayLabel,
   getDisplayLevel,
   getInitiativeBonus,
+  getMaxHitPoints,
   HIT_POINTS_MIN,
 } from '~character-sheet/model';
 
@@ -183,6 +184,9 @@ export function isParticipantColor(value: string): value is ParticipantColor {
  * хиты лист считает сам, поэтому трекер берёт их готовыми. Значения приводятся
  * к пределам трекера — иначе бэк отклонил бы слишком длинное имя, а контролы
  * строки не показали бы бонус или КД за границей своего диапазона.
+ *
+ * Максимум хитов — итоговый, как его показывает лист (Телосложение с учётом
+ * эффектов, прибавки предметов и умений), а не записанный `health.max`.
  * @param character Персонаж листа.
  * @param link Идентификация листа: id, источник и токен ссылки.
  */
@@ -191,7 +195,7 @@ export function buildSheetPlayerOption(
   link: Omit<ParticipantSheetLink, 'avatarUrl'>,
 ): SheetPlayerOption {
   const classes = getClassesDisplayLabel(character);
-  const maxHitPoints = Math.max(0, character.health.max);
+  const maxHitPoints = Math.max(0, getMaxHitPoints(character));
 
   return {
     ...link,
@@ -263,20 +267,22 @@ export function mergeTemporaryHitPoints(
 }
 
 /**
- * Здоровье листа персонажа с хитами из боя: текущие зажимаются максимумом
- * листа по правилу самого листа (`clampHitPoints`: максимум `0` — неизвестен,
- * сверху не режет), временные — не ниже нуля. Максимум считает лист, трекер
- * может прислать устаревшее. Остальные поля здоровья остаются листа.
- * @param health Здоровье из свежего документа листа.
+ * Здоровье листа персонажа с хитами из боя: текущие зажимаются итоговым
+ * максимумом листа (`getMaxHitPoints` — с Телосложением под эффектами и
+ * прибавками предметов, а не записанный `health.max`) по правилу самого листа
+ * (`clampHitPoints`: максимум `0` — неизвестен, сверху не режет), временные —
+ * не ниже нуля. Максимум считает лист, трекер может прислать устаревшее.
+ * Остальные поля здоровья остаются листа.
+ * @param character Персонаж из свежего документа листа.
  * @param hitPoints Текущие и временные хиты из трекера.
  */
 export function applyTrackerHitPointsToHealth(
-  health: CharacterHealth,
+  character: Character,
   hitPoints: HitPointsState,
 ): CharacterHealth {
   return {
-    ...health,
-    current: clampHitPoints(hitPoints.current, health.max),
+    ...character.health,
+    current: clampHitPoints(hitPoints.current, getMaxHitPoints(character)),
     temporary: Math.max(HIT_POINTS_MIN, hitPoints.temporary),
   };
 }

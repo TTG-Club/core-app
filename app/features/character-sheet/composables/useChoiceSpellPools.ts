@@ -36,6 +36,14 @@ interface ChoiceSpellPoolsOptions {
   answers: Ref<Record<string, string[]>>;
 
   /**
+   * Старший круг заклинаний, доступный персонажу при этом выборе: им ограничен
+   * пул «не выше доступных ячеек». Своим колбэком, потому что мастера класса и
+   * повышения считают его по уровню, который персонаж только берёт, — у
+   * мастера повышения ещё и свой на каждом шаге.
+   */
+  maxSpellLevel: (choice: ClassChoice) => number;
+
+  /**
    * Классы, из списков которых собирается пул выбора; пусто — пул не сужен.
    * Своим колбэком, потому что источник черты может назвать класс сам:
    * предыстория «Мудрец» даёт «Посвящённого в магию (Волшебник)» и за игрока
@@ -136,7 +144,7 @@ function getClassAnswers(
 export function useChoiceSpellPools(
   options: ChoiceSpellPoolsOptions,
 ): ChoiceSpellPools {
-  const { sources, answers, resolveClassUrls } = options;
+  const { sources, answers, resolveClassUrls, maxSpellLevel } = options;
 
   // Источники из профиля: пул поиском по каталогу иначе показывал бы книги,
   // отключённые игроком. Грузятся лениво перед первым запросом пула и
@@ -211,6 +219,7 @@ export function useChoiceSpellPools(
     return fetchChoiceSpells(
       filter,
       getClassUrls(choice, source),
+      maxSpellLevel(choice),
       sourceQuery.value,
     );
   }

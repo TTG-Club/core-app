@@ -83,7 +83,7 @@
 <template>
   <!-- Порядок карточек повторяет форму системы: во что целится → чем достаёт →
     что наносит → как растёт → что кидает цель -->
-  <div class="grid gap-8">
+  <div class="grid grid-cols-1 gap-8">
     <UCard variant="subtle">
       <template #header>
         <h2 class="truncate text-base text-highlighted">

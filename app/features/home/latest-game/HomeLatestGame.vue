@@ -41,11 +41,14 @@
    * Последняя созданная игра. Выдача каталога упорядочена по позиции в
    * списке, а не по дате создания (поднятая игра встаёт наверх), поэтому
    * самую свежую выбираем сами — см. `HOME_LATEST_GAME_LOOKUP_SIZE`.
+   * Игры без загруженной обложки на главную не попадают: карточка панели
+   * строится вокруг картинки, и пустая заглушка выглядит сломанной.
    */
   const latestGame = computed(
     () =>
-      maxBy(gamesPage.value?.content ?? [], (game) =>
-        Date.parse(game.createdAt),
+      maxBy(
+        (gamesPage.value?.content ?? []).filter((game) => !!game.imageUrl),
+        (game) => Date.parse(game.createdAt),
       ) ?? null,
   );
 

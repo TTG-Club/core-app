@@ -31,6 +31,7 @@
     FEATS_SELECT_PATH,
     FEATURE_ORIGIN_LABELS,
     fetchFeatDetail,
+    getCharacterMaxSpellLevel,
     getCharacterProficiencyBonus,
     getFeatAbilityIncreases,
     getFeatSpellcastingAbility,
@@ -284,6 +285,7 @@
   } = useChoiceSpellPools({
     sources: () => loadedSummaries.value,
     answers: choiceAnswers,
+    maxSpellLevel: () => getCharacterMaxSpellLevel(character.value),
   });
 
   // Каталог инструментов грузится фоном: выбор инструмента появляется только на

@@ -40,6 +40,7 @@
     FEATS_FILTERS_PATH,
     FEATS_SELECT_PATH,
     FEATURE_ORIGIN_LABELS,
+    getCharacterMaxSpellLevel,
     getOriginFeatOptions,
     getOwnedSkillHints,
     getOwnedWeaponNames,
@@ -240,6 +241,7 @@
   } = useChoiceSpellPools({
     sources: () => [{ choices: featChoices.value }],
     answers: selections,
+    maxSpellLevel: () => getCharacterMaxSpellLevel(character.value),
   });
 
   /** Примета выборов заклинаний черты: пул догружается по её смене. */

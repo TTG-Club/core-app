@@ -48,6 +48,14 @@ export interface UseSectionDetailOptions<TDetail = unknown> {
    * дальше. Спискам без пагинации не задаётся.
    */
   hasMoreItems?: MaybeRefOrGetter<boolean>;
+  /**
+   * Ключ query, в котором рядом с `detail` лежит контекст записи — например,
+   * класс, от которого показан подкласс. Подкласс может быть доступен
+   * нескольким классам, и без контекста сервис отдал бы его от родного класса.
+   * Контекст уходит в запрос записи, в адрес отдельной страницы и сбрасывается
+   * вместе с карточкой.
+   */
+  contextQueryKey?: string;
 }
 
 export interface UseSectionDetailReturn<TDetail> {
@@ -69,7 +77,7 @@ export interface UseSectionDetailReturn<TDetail> {
   handleCloseDetail: () => void;
   /** Соседи открытой записи в списке; нет — запись не из списка */
   detailNeighbours: ComputedRef<DetailPaneNeighbours | undefined>;
-  /** Открывает запись раздела в панели */
+  /** Открывает запись раздела в панели (без контекста прежней записи) */
   openDetail: (url: string) => void;
 }
 
@@ -145,13 +153,34 @@ export function useSectionDetail<TDetail>(
     return typeof detail === 'string' && detail ? detail : '';
   });
 
+  /** Контекст открытой записи из query (см. `contextQueryKey`). */
+  const detailContext = computed(() => {
+    if (!options.contextQueryKey) {
+      return undefined;
+    }
+
+    const context = route.query[options.contextQueryKey];
+
+    return typeof context === 'string' && context ? context : undefined;
+  });
+
+  /** Ключи query, которые принадлежат карточке и уходят вместе с ней. */
+  const detailQueryReset = computed(() =>
+    options.contextQueryKey
+      ? { detail: undefined, [options.contextQueryKey]: undefined }
+      : { detail: undefined },
+  );
+
   /**
-   * Путь детальной страницы для узкого режима (например, '/classes/bard-phb').
+   * Путь детальной страницы для узкого режима (например, '/classes/bard-phb',
+   * а для записи с контекстом — '/classes/wizard-phb/valor-college-phb').
    * Используется для редиректа с query.detail на отдельную страницу,
    * когда сплит-режим неактивен (зеркальный к useSectionDetailRedirect случай).
    */
-  const detailPagePath = computed(
-    () => `${options.sectionPath}/${detailUrl.value}`,
+  const detailPagePath = computed(() =>
+    detailContext.value
+      ? `${options.sectionPath}/${detailContext.value}/${detailUrl.value}`
+      : `${options.sectionPath}/${detailUrl.value}`,
   );
 
   // Серверный redirect: если сплит-режим неактивен, но в query есть detail
@@ -203,8 +232,12 @@ export function useSectionDetail<TDetail>(
    * Использует кэширование во избежание повторных запросов.
    *
    * @param url Идентификатор сущности.
+   * @param context Контекст записи (см. `contextQueryKey`).
    */
-  async function fetchDetail(url: string): Promise<void> {
+  async function fetchDetail(
+    url: string,
+    context: string | undefined,
+  ): Promise<void> {
     if (!url) {
       detailData.value = null;
       detailStatus.value = FetchStatus.Idle;
@@ -212,8 +245,11 @@ export function useSectionDetail<TDetail>(
       return;
     }
 
-    if (detailCache.has(url)) {
-      detailData.value = detailCache.get(url) || null;
+    // Одна запись в разных контекстах — разные ответы: родитель у них свой
+    const cacheKey = context ? `${context}/${url}` : url;
+
+    if (detailCache.has(cacheKey)) {
+      detailData.value = detailCache.get(cacheKey) || null;
       detailStatus.value = FetchStatus.Success;
 
       return;
@@ -224,9 +260,12 @@ export function useSectionDetail<TDetail>(
     try {
       const response = (await $fetch<TDetail>(
         `${options.apiBasePath}/${url}`,
+        options.contextQueryKey && context
+          ? { query: { [options.contextQueryKey]: context } }
+          : {},
       )) as TDetail;
 
-      detailCache.set(url, response);
+      detailCache.set(cacheKey, response);
       detailData.value = response;
       detailStatus.value = FetchStatus.Success;
 
@@ -237,7 +276,11 @@ export function useSectionDetail<TDetail>(
     }
   }
 
-  watch(detailUrl, fetchDetail, { immediate: true });
+  watch(
+    [detailUrl, detailContext],
+    ([url, context]) => fetchDetail(url, context),
+    { immediate: true },
+  );
 
   watch(detailData, (detail) => {
     detailParentUrl.value =
@@ -255,7 +298,7 @@ export function useSectionDetail<TDetail>(
   // С якорем: делятся ссылкой на конкретный раздел записи.
   const detailUrlForCopy = computed(() =>
     detailUrl.value
-      ? `${getOrigin()}${options.sectionPath}/${detailUrl.value}${route.hash}`
+      ? `${getOrigin()}${detailPagePath.value}${route.hash}`
       : undefined,
   );
 
@@ -270,7 +313,7 @@ export function useSectionDetail<TDetail>(
       router.replace({
         query: {
           ...route.query,
-          detail: undefined,
+          ...detailQueryReset.value,
         },
       });
     }
@@ -289,7 +332,14 @@ export function useSectionDetail<TDetail>(
   // Запрос списка — весь query, кроме самой карточки: фильтры, источники и
   // поиск синхронизируются в адрес.
   const listQuery = computed(() =>
-    JSON.stringify(omit(route.query, ['detail'])),
+    JSON.stringify(
+      omit(
+        route.query,
+        options.contextQueryKey
+          ? ['detail', options.contextQueryKey]
+          : ['detail'],
+      ),
+    ),
   );
 
   // Флаг, а не проверка на месте: адрес меняется сразу, а новая выдача
@@ -363,7 +413,7 @@ export function useSectionDetail<TDetail>(
     router.replace({
       query: {
         ...route.query,
-        detail: undefined,
+        ...detailQueryReset.value,
       },
     });
   }
@@ -380,7 +430,7 @@ export function useSectionDetail<TDetail>(
     router.push({
       query: {
         ...route.query,
-        detail: undefined,
+        ...detailQueryReset.value,
       },
     });
   }
@@ -428,6 +478,7 @@ export function useSectionDetail<TDetail>(
     router.push({
       query: {
         ...route.query,
+        ...detailQueryReset.value,
         detail: url,
       },
     });

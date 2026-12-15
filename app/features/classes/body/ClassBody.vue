@@ -10,6 +10,7 @@
 
   import { getClassEquipmentNode } from '../model';
   import {
+    ClassAvailability,
     ClassEquipment,
     ClassPageNavigation,
     ClassProficiency,
@@ -45,9 +46,30 @@
   const emit = defineEmits<{
     /**
      * Навигация к другому классу/подклассу внутри текущего контейнера.
+     * У подкласса вторым аргументом идёт класс, от которого он выбран: один
+     * подкласс бывает доступен нескольким классам.
      */
-    (event: 'navigate', classUrl: string): void;
+    (event: 'navigate', entityUrl: string, contextClassUrl?: string): void;
   }>();
+
+  /**
+   * Передаёт навигацию контейнеру вместе с классом, от которого выбран
+   * подкласс.
+   *
+   * @param entityUrl Адрес класса или подкласса.
+   * @param contextClassUrl Класс, от которого показан подкласс.
+   */
+  function handleNavigate(entityUrl: string, contextClassUrl?: string): void {
+    emit('navigate', entityUrl, contextClassUrl);
+  }
+
+  /**
+   * Подкласс доступен нескольким классам: тогда страница перечисляет их, и
+   * читатель видит, что из класса из другой книги его тоже можно взять.
+   */
+  const hasSeveralClasses = computed(
+    () => (detail.availableFor?.length ?? 0) > 1,
+  );
 
   /** Снаряжение: варианты «А или Б» либо прежний свободный текст. */
   const equipmentNode = computed<RenderNode>(() =>
@@ -125,9 +147,17 @@
             :navigate-in-place="navigateInPlace"
             :in-split="inSplit"
             :hide-navigation="hideNavigation"
-            @navigate="emit('navigate', $event)"
+            @navigate="handleNavigate"
           />
         </div>
+
+        <ClassAvailability
+          v-if="hasSeveralClasses"
+          :url="detail.url"
+          :available-for="detail.availableFor ?? []"
+          :context-url="detail.parent?.url"
+          :links-disabled="navigateInPlace || inSplit || hideNavigation"
+        />
 
         <ClassTable
           :table="detail.table"

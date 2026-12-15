@@ -29,7 +29,7 @@
       </h2>
     </template>
 
-    <div class="grid gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <UForm
         class="col-span-full grid grid-cols-1 gap-4 md:grid-cols-24"
         attach

@@ -11,6 +11,7 @@
   import { SourceTag } from '~ui/source-tag';
 
   import { useSubclassSourceFilter } from '../../composable';
+  import { CLASS_CONTEXT_QUERY_KEY, getSubclassPath } from '../../model';
   import { CLASS_SECTION_ANCHOR } from './constants';
 
   const {
@@ -47,8 +48,10 @@
   const emit = defineEmits<{
     /**
      * Навигация к другому классу/подклассу внутри текущего контейнера.
+     * У подкласса вторым аргументом идёт класс, от которого он выбран: один
+     * подкласс бывает доступен нескольким классам.
      */
-    (event: 'navigate', classUrl: string): void;
+    (event: 'navigate', entityUrl: string, contextClassUrl?: string): void;
   }>();
 
   const { data: subclasses, status } = await useAsyncData(
@@ -70,6 +73,9 @@
   const visibleSubclassCount = computed(
     () => visibleSubclasses.value?.length || undefined,
   );
+
+  /** Класс, подклассы которого выбираются: сам класс либо класс подкласса. */
+  const classUrl = computed(() => (parent ? parent.url : url));
 
   const search = ref<string>();
 
@@ -120,13 +126,14 @@
         query: {
           ...route.query,
           detail: subclassUrl,
+          [CLASS_CONTEXT_QUERY_KEY]: classUrl.value,
         },
       });
 
       return;
     }
 
-    emit('navigate', subclassUrl);
+    emit('navigate', subclassUrl, classUrl.value);
   }
 
   /**
@@ -147,6 +154,7 @@
         query: {
           ...route.query,
           detail: classUrl,
+          [CLASS_CONTEXT_QUERY_KEY]: undefined,
         },
       });
 
@@ -184,7 +192,7 @@
           source: subclass.source,
           ...(isInlineNavigation.value
             ? { onSelect: () => handleSubclassSelect(subclass.url) }
-            : { to: `/classes/${subclass.url}` }),
+            : { to: getSubclassPath(classUrl.value, subclass.url) }),
         })),
     }));
   });

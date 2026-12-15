@@ -19,7 +19,11 @@
     createFeatMechanics,
     ORIGIN_FEAT_CATEGORIES,
   } from '~feats/model';
-  import { EditorBaseInfo, StartingEquipmentEditor } from '~ui/editor';
+  import {
+    EDITOR_TABS_UI,
+    EditorBaseInfo,
+    StartingEquipmentEditor,
+  } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
   import {
     SelectAbilities,
@@ -137,7 +141,7 @@
 <template>
   <UForm
     :state
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     @submit="onSubmit"
     @error="onError"
   >
@@ -154,8 +158,9 @@
     <UTabs
       :items="tabItems"
       variant="pill"
+      class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: 'mb-6' }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>
@@ -178,7 +183,7 @@
 
       <!-- ПАРАМЕТРЫ -->
       <template #params>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -278,7 +283,7 @@
               </h2>
             </template>
 
-            <div class="grid gap-4">
+            <div class="grid grid-cols-1 gap-4">
               <BackgroundToolGrant
                 v-model:fixed="state.toolProficiencies"
                 v-model:choice="toolChoice"
@@ -302,7 +307,7 @@
 
       <!-- СНАРЯЖЕНИЕ -->
       <template #equipment>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <StartingEquipmentEditor v-model="state.startingEquipment" />
 
           <UCard variant="subtle">
@@ -346,7 +351,7 @@
 
       <!-- ЗАКЛИНАНИЯ -->
       <template #spells>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">

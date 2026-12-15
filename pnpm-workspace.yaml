@@ -13,6 +13,10 @@ overrides:
   # поднимается в корень и ломает Nitro-сервер (TypeError getSetCookie в
   # deleteCookie). Nitro/Nuxt работают на h3 v1 — фиксируем единственную версию.
   h3: 1.15.11
+  # GHSA-9239-v992-p74f: tar < 8 обходит maxDecompressionRatio (DoS по памяти).
+  # Приходит транзитивно (nitropack → @vercel/nft → @mapbox/node-pre-gyp,
+  # который держит tar ^7), исправления в 7.x нет. tar 8 требует Node >= 22.
+  tar: '>=8.0.0'
 
 onlyBuiltDependencies:
   - '@parcel/watcher'

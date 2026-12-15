@@ -42,10 +42,19 @@
 
   const isOpen = defineModel<boolean>('open', { required: true });
 
-  const { game, loading = false } = defineProps<{
+  const {
+    game,
+    loading = false,
+    title = APPLY_TITLE,
+    submitLabel = APPLY_LABEL,
+  } = defineProps<{
     /** Игра, в которую подаётся заявка; `null` — окно закрыто. */
     game: Game | null;
     loading?: boolean;
+    /** Заголовок окна: то же окно служит и для принятия приглашения мастера. */
+    title?: string;
+    /** Подпись кнопки отправки. */
+    submitLabel?: string;
   }>();
 
   const emit = defineEmits<{
@@ -230,7 +239,7 @@
 <template>
   <UModal
     v-model:open="isOpen"
-    :title="APPLY_TITLE"
+    :title="title"
     :description="game?.title"
   >
     <template #body>
@@ -318,7 +327,7 @@
     <template #footer>
       <UiModalActions
         :cancel-label="CANCEL_LABEL"
-        :submit-label="APPLY_LABEL"
+        :submit-label="submitLabel"
         submit-icon="tabler:send"
         :loading="loading || isSharing"
         :disabled="!isValid"

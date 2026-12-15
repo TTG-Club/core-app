@@ -13,12 +13,12 @@
     CLASS_LEVEL_MAX,
     CLASS_LEVEL_MIN,
     createSpellPickRow,
-    FEAT_SPELL_LEVEL_OPTIONS,
+    FEAT_GRANTED_SPELL_LEVEL_OPTIONS,
     FEAT_SPELL_PICK_SOURCE_OPTIONS,
     getFeatEditorLabels,
-    getFeatSpellLevelValue,
+    getFeatGrantedSpellLevelValue,
     getTakenChoiceKeys,
-    parseFeatSpellLevelValue,
+    parseFeatGrantedSpellLevelValue,
     SPELL_PICK_COUNT_MAX,
   } from '../../model';
   import FeatChoiceScaling from './FeatChoiceScaling.vue';
@@ -111,7 +111,7 @@
    * @returns значение селекта.
    */
   function getLevelValue(row: FeatSpellPickRow): string {
-    return getFeatSpellLevelValue(row.mode, row.level);
+    return getFeatGrantedSpellLevelValue(row.mode, row.level);
   }
 
   /**
@@ -121,7 +121,7 @@
    * @param value значение селекта.
    */
   function setLevelValue(row: FeatSpellPickRow, value: string) {
-    const parsed = parseFeatSpellLevelValue(value);
+    const parsed = parseFeatGrantedSpellLevelValue(value);
 
     row.mode = parsed.mode;
     row.level = parsed.level;
@@ -223,7 +223,7 @@
           <USelect
             v-if="!isListSource(row)"
             :model-value="getLevelValue(row)"
-            :items="FEAT_SPELL_LEVEL_OPTIONS"
+            :items="FEAT_GRANTED_SPELL_LEVEL_OPTIONS"
             value-key="value"
             class="w-full"
             @update:model-value="setLevelValue(row, $event)"
@@ -318,6 +318,17 @@
           <UCheckbox
             v-model="row.alwaysPrepared"
             :label="texts.alwaysPrepared"
+          />
+        </InfoTooltip>
+
+        <!-- Замена по одному заклинанию за уровень: «Магические открытия» барда -->
+        <InfoTooltip
+          :text="texts.spellChoiceRechooseOnLevelUpHint"
+          icon="tabler:info-circle-filled"
+        >
+          <UCheckbox
+            v-model="row.rechooseOnLevelUp"
+            :label="texts.spellChoiceRechooseOnLevelUp"
           />
         </InfoTooltip>
       </div>

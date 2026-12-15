@@ -56,6 +56,7 @@ const classLinkResponseSchema: z.ZodType<ClassLinkResponse> = z.object({
   imageFrame: imageFrameSchema.nullish(),
   updatedAt: z.string(),
   hasSubclasses: z.boolean().optional(),
+  linked: z.boolean().optional(),
 });
 
 const hitDiceSchema: z.ZodType<HitDice> = z.object({

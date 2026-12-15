@@ -295,7 +295,7 @@
   <UForm
     ref="formRef"
     :schema
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     :state
     @submit="handleSubmit"
     @error="handleError"

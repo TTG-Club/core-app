@@ -17,7 +17,7 @@
 </script>
 
 <template>
-  <div class="grid gap-4">
+  <div class="grid grid-cols-1 gap-4">
     <div class="flex items-center justify-between">
       <h3 class="text-base text-highlighted">Шаблон характеристик</h3>
 

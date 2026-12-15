@@ -3662,6 +3662,24 @@ export const CLASS_SPELL_LIST_DEFAULT_MODE: ClassSpellListMode = 'chosen';
  */
 export const CLASS_SPELL_LIST_PICK_ID_SEGMENT = 'class-list';
 
+/**
+ * Сегменты ключей замены заклинания в черновике шага мастера повышения: «что
+ * убрать» и «что взять взамен». За сегментом идёт уровень в классе
+ * (`…:spell-swap-out-7`), перед ним — идентификатор выбора.
+ */
+export const CHOICE_SPELL_SWAP_ID_SEGMENTS = {
+  remove: 'spell-swap-out',
+  take: 'spell-swap-in',
+} as const;
+
+/** Подписи замены заклинания в мастере повышения уровня. */
+export const CHOICE_SPELL_SWAP_LABELS = {
+  title: 'Замена заклинаний',
+  hint: 'Получая уровень, можно заменить одно из выбранных заклинаний другим из того же списка. Замена необязательна.',
+  remove: 'Какое заклинание заменить',
+  take: 'На какое заклинание',
+} as const;
+
 /** Сокращение уровня в подписях («3 ур.»). */
 export const LEVEL_SHORT_SUFFIX = 'ур.';
 
@@ -6283,6 +6301,7 @@ export const SHEET_CHOICE_SPELL_EXPLANATION = {
   spell: 'заклинание',
   maxLevelPrefix: 'не выше',
   levelSuffix: 'уровня',
+  fromSlots: 'заговор или заклинание уровня, для которого есть ячейки,',
   classPrefix: 'из списка класса',
   listedSuffix: 'из перечисленных в записи',
   suffix: 'на выбор',

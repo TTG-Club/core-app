@@ -5,7 +5,7 @@
 
   import { ActiveEffects } from '~active-effects/editor';
   import { EFFECT_FORM_CONTEXT, EFFECT_ORIGIN } from '~active-effects/model';
-  import { EditorBaseInfo } from '~ui/editor';
+  import { EDITOR_TABS_UI, EditorBaseInfo } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
   import { SelectFeatCategory } from '~ui/select';
   import { InfoTooltip } from '~ui/tooltip';
@@ -123,7 +123,7 @@
   <UForm
     ref="formRef"
     :state
-    class="grid gap-8"
+    class="grid grid-cols-1 gap-8"
     @submit="onSubmit"
     @error="onError"
   >
@@ -140,12 +140,13 @@
     <UTabs
       :items="tabItems"
       variant="pill"
+      class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: 'mb-6' }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -214,7 +215,7 @@
 
       <!-- ЗАКЛИНАНИЯ -->
       <template #spells>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -266,7 +267,7 @@
 
       <!-- АВТОМАТИЗАЦИЯ -->
       <template #automation>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -294,7 +295,7 @@
 
       <!-- ТРЕБОВАНИЯ -->
       <template #prerequisites>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">

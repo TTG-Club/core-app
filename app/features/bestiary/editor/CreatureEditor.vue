@@ -8,7 +8,7 @@
   import { DictionaryService } from '~/shared/api';
   import { ActiveEffects } from '~active-effects/editor';
   import { EFFECT_FORM_CONTEXT, EFFECT_ORIGIN } from '~active-effects/model';
-  import { EditorBaseInfo } from '~ui/editor';
+  import { EDITOR_TABS_UI, EditorBaseInfo } from '~ui/editor';
   import { MarkupEditor } from '~ui/markup-editor';
   import { SelectAlignment, SelectCreature } from '~ui/select';
   import { UploadCover, UploadGallery } from '~ui/upload';
@@ -134,20 +134,6 @@
     state.value.url ? [state.value.url] : [],
   );
 
-  /**
-   * Лента вкладок: прокручивается по горизонтали, полоса прокрутки скрыта.
-   * Своей константой, а не объектом в шаблоне: строка длинная, и в атрибуте
-   * `:ui` её было не прочитать.
-   */
-  const TAB_LIST_CLASS =
-    'mb-6 max-w-full overflow-x-auto overscroll-x-contain hidden-scrollbar';
-
-  /**
-   * Вкладка не ужимается под ширину ленты: без этого восемь подписей делили
-   * экран телефона поровну и от каждой оставалась одна буква с многоточием.
-   */
-  const TAB_TRIGGER_CLASS = 'shrink-0';
-
   const tabItems: Array<TabsItem> = [
     { label: CREATURE_EDITOR_TABS.main, slot: 'main' },
     { label: CREATURE_EDITOR_TABS.statblock, slot: 'statblock' },
@@ -163,7 +149,7 @@
 <template>
   <UForm
     :state
-    class="grid gap-6 pb-24"
+    class="grid grid-cols-1 gap-6 pb-24"
     @error="onError"
     @submit="onSubmit"
   >
@@ -184,7 +170,7 @@
       variant="pill"
       class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: TAB_LIST_CLASS, trigger: TAB_TRIGGER_CLASS }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>

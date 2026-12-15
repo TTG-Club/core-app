@@ -51,7 +51,7 @@
 <template>
   <UForm
     ref="formRef"
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     :schema
     :state
     @submit="onSubmit"
@@ -70,9 +70,9 @@
         </h2>
       </template>
 
-      <div class="grid gap-6">
+      <div class="grid grid-cols-1 gap-6">
         <UFormField
-          class="col-span-24"
+          class="col-span-full"
           label="Категория тегов"
           help="Категория для записей глоссария"
           name="tagCategory"
@@ -85,7 +85,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-24"
+          class="col-span-full"
           label="Описание"
           name="description"
           required

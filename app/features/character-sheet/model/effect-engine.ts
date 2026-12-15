@@ -20,6 +20,7 @@ import type {
   ArmorDexterityMod,
   Character,
   CharacterInventoryItem,
+  InventoryWeapon,
   RollMode,
   RollModeSource,
 } from './types';
@@ -28,14 +29,20 @@ import { uniqBy } from 'es-toolkit';
 
 import {
   buildSaveVsConditionFlag,
+  conditionHolds,
   EFFECT_CARRIER_ARMOR_CONDITION_PREFIX,
   EFFECT_DAMAGE_TYPE_OPTIONS,
   EFFECT_SKILL_OPTIONS,
   hasConditionAlternatives,
   splitConditionParts,
+  splitQuotedList,
+  WEAPON_CATEGORY_CONDITION_PREFIX,
+  WEAPON_PROPERTY_CONDITION_PREFIX,
+  WEAPON_RANGE_CONDITION_PREFIX,
 } from '~active-effects/model';
 
 import { INVENTORY_QUANTITY_MIN } from './constants';
+import { matchesAttackAbilityCondition } from './effects';
 
 /** Вид броска, для которого подбирается режим. */
 export type SheetRollKind =
@@ -222,6 +229,99 @@ function matchesArmorConditionPart(
   }
 
   return armor.category === kind;
+}
+
+/** Обстоятельства удара оружием, которые лист знает без броска. */
+export interface SheetWeaponRollState {
+  /** Оружие удара. */
+  weapon: InventoryWeapon;
+
+  /** Характеристика удара (`strength`). */
+  ability: string;
+
+  /** Состояние доспеха персонажа. */
+  armor: SheetArmorState;
+}
+
+/**
+ * Выполняется ли условие изменения при ударе этим оружием.
+ *
+ * Лист проверяет только то, что знает сам: доспех носителя, характеристику
+ * удара и оружие — его свойство, категорию и дальность. Часть о броске или о
+ * цели («с преимуществом», «цель ранена») не выполняется: её проверяет стол
+ * VTTG. Поэтому ветка «или» с такой частью листом не засчитывается.
+ *
+ * @param condition условие изменения.
+ * @param state обстоятельства удара.
+ * @returns признак выполнения.
+ */
+export function matchesWeaponRollCondition(
+  condition: string,
+  state: SheetWeaponRollState,
+): boolean {
+  return conditionHolds(
+    condition,
+    (part) =>
+      matchesArmorConditionPart(part, state.armor)
+      || matchesAttackAbilityCondition(part, state.ability)
+      || matchesWeaponConditionPart(part, state.weapon),
+  );
+}
+
+/**
+ * Свойства оружия ключами VTTG. «Фехтовальное» и «тяжёлое» берутся и из
+ * признаков: у своего оружия и у старых листов списка свойств нет.
+ *
+ * @param weapon параметры оружия.
+ * @returns ключи свойств.
+ */
+function getWeaponPropertyKeys(weapon: InventoryWeapon): ReadonlySet<string> {
+  const keys = new Set(weapon.properties);
+
+  if (weapon.finesse) {
+    keys.add('finesse');
+  }
+
+  if (weapon.heavy) {
+    keys.add('heavy');
+  }
+
+  return keys;
+}
+
+/**
+ * Выполнение одной части условия об оружии удара: свойство, категория,
+ * дальность. Список в кавычках — подходит любое значение из него.
+ *
+ * @param conditionPart часть условия, уже обрезанная по краям.
+ * @param weapon параметры оружия.
+ * @returns признак выполнения; часть другого семейства — `false`.
+ */
+function matchesWeaponConditionPart(
+  conditionPart: string,
+  weapon: InventoryWeapon,
+): boolean {
+  if (conditionPart.startsWith(WEAPON_PROPERTY_CONDITION_PREFIX)) {
+    const propertyKeys = getWeaponPropertyKeys(weapon);
+
+    return splitQuotedList(
+      conditionPart.slice(WEAPON_PROPERTY_CONDITION_PREFIX.length),
+    ).some((property) => propertyKeys.has(property));
+  }
+
+  if (conditionPart.startsWith(WEAPON_CATEGORY_CONDITION_PREFIX)) {
+    return splitQuotedList(
+      conditionPart.slice(WEAPON_CATEGORY_CONDITION_PREFIX.length),
+    ).includes(weapon.category);
+  }
+
+  if (conditionPart.startsWith(WEAPON_RANGE_CONDITION_PREFIX)) {
+    return splitQuotedList(
+      conditionPart.slice(WEAPON_RANGE_CONDITION_PREFIX.length),
+    ).includes(weapon.ranged ? 'ranged' : 'melee');
+  }
+
+  return false;
 }
 
 /**

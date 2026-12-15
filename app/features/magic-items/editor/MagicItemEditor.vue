@@ -5,7 +5,7 @@
 
   import { ActiveEffects } from '~active-effects/editor';
   import { EFFECT_ACTIVATION_MODE, EFFECT_ORIGIN } from '~active-effects/model';
-  import { EditorBaseInfo } from '~ui/editor';
+  import { EDITOR_TABS_UI, EditorBaseInfo } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
   import { SelectItem } from '~ui/select';
   import { UploadCover } from '~ui/upload';
@@ -197,7 +197,7 @@
 <template>
   <UForm
     :state
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     @error="onError"
     @submit="onSubmit"
   >
@@ -215,12 +215,13 @@
       v-model="activeTab"
       :items="tabItems"
       variant="pill"
+      class="min-w-0"
       :unmount-on-hide="false"
-      :ui="{ list: 'mb-6' }"
+      :ui="EDITOR_TABS_UI"
     >
       <!-- ОСНОВНОЕ -->
       <template #main>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <h2 class="truncate text-base text-highlighted">
@@ -329,7 +330,7 @@
 
       <!-- СВОЙСТВА -->
       <template #properties>
-        <div class="grid gap-8">
+        <div class="grid grid-cols-1 gap-8">
           <UCard variant="subtle">
             <template #header>
               <div class="flex min-w-0 flex-col">

@@ -58,7 +58,7 @@
 </script>
 
 <template>
-  <div class="grid gap-8">
+  <div class="grid grid-cols-1 gap-8">
     <UCard variant="subtle">
       <template #header>
         <h2 class="truncate text-base text-highlighted">

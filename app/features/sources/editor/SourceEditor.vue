@@ -127,7 +127,7 @@
 <template>
   <UForm
     :schema="baseInfoSchema"
-    class="grid gap-8 pb-24"
+    class="grid grid-cols-1 gap-8 pb-24"
     :state
     @submit="onSubmit"
     @error="onError"
@@ -140,7 +140,7 @@
         <h2 class="truncate text-base text-highlighted">Основная информация</h2>
       </template>
 
-      <div class="grid grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <UFormField
           label="Название"
           name="name.rus"
@@ -214,7 +214,7 @@
 
       <div class="grid grid-cols-12 gap-6">
         <UFormField
-          class="col-span-6"
+          class="col-span-full md:col-span-6"
           label="Официальность"
           name="officiality"
           required
@@ -223,7 +223,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-6"
+          class="col-span-full md:col-span-6"
           label="Категория"
           name="category"
           required
@@ -232,7 +232,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-10"
+          class="col-span-full md:col-span-8 xl:col-span-10"
           label="Издатель"
           name="publisher.name"
           required
@@ -244,7 +244,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-2"
+          class="col-span-full md:col-span-4 xl:col-span-2"
           label="Дата публикации"
           name="publisher.date"
           required
@@ -253,7 +253,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-10"
+          class="col-span-full md:col-span-8 xl:col-span-10"
           label="Перевод"
           name="translation.authors"
           required
@@ -265,7 +265,7 @@
         </UFormField>
 
         <UFormField
-          class="col-span-2"
+          class="col-span-full md:col-span-4 xl:col-span-2"
           label="Дата перевода"
           name="translation.date"
           required
@@ -301,7 +301,7 @@
 
       <div class="grid grid-cols-24 gap-4">
         <UFormField
-          class="col-span-12"
+          class="col-span-full md:col-span-12"
           label="Основное"
           help="Эта картинка отображается при просмотре страницы источника"
           name="image"
