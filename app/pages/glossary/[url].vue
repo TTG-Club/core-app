@@ -52,6 +52,7 @@
 <template>
   <NuxtLayout
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :title="glossary?.name.rus"
     :subtitle="glossary?.name.eng"

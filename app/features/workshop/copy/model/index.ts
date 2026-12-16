@@ -6,6 +6,8 @@ export {
 
 export {
   getWorkshopCopyUrl,
+  isVersionedWorkshopSection,
   omitWorkshopCopyFields,
   readWorkshopCopySource,
+  withWorkshopCopyBaseUrl,
 } from './utils';
