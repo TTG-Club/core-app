@@ -483,6 +483,18 @@ export const TRACKER_STATUS_BADGE: Record<
   ACTIVE: { color: 'success', icon: 'tabler:flame' },
 };
 
+/** Минимальный максимум хитов участника (бэк принимает только положительный). */
+export const MIN_MAX_HIT_POINTS = 1;
+
+/** Подписи максимума хитов игрока в попапе хитов и форме добавления. */
+export const MAX_HIT_POINTS_LABELS = {
+  title: 'Максимум хитов',
+  hint: 'Текущие хиты не изменятся, если не превышают новый максимум.',
+  apply: 'Задать',
+  field: 'Макс. хиты',
+  fieldPlaceholder: '—',
+} as const;
+
 /** Подписи временных хитов в попапе хитов участника. */
 export const TEMPORARY_HIT_POINTS_LABELS = {
   title: 'Временные хиты',

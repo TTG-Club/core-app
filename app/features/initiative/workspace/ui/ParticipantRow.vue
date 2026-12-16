@@ -75,6 +75,7 @@
     'set-hit-points': [id: string, value: number, temporary?: number];
     'set-temporary-hit-points': [id: string, value: number];
     'set-max-hit-points': [id: string, value: number];
+    'change-max-hit-points': [id: string, value: number];
     'set-armor-class': [id: string, value: number];
     'set-color': [id: string, value: ParticipantColor];
     'add-condition': [
@@ -437,6 +438,14 @@
   }
 
   /**
+   * Пробрасывает заданный мастером максимум хитов игрока с id участника.
+   * @param value Новый максимум хитов.
+   */
+  function onChangeMaxHitPoints(value: number): void {
+    emit('change-max-hit-points', participant.id, value);
+  }
+
+  /**
    * Пробрасывает новый КД игрока с id участника.
    * @param value Новое значение КД.
    */
@@ -581,6 +590,7 @@
             @change="onChangeHitPoints"
             @set-temporary="onSetTemporaryHitPoints"
             @set-max="onSetMaxHitPoints"
+            @change-max="onChangeMaxHitPoints"
           />
         </div>
 

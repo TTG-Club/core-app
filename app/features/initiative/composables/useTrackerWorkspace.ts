@@ -27,6 +27,7 @@ import {
   rollParticipant as requestRollParticipant,
   REROLL_EACH_ROUND_ERROR_TITLE,
   resetTracker,
+  resolveMaxHitPointsChange,
   rollInitiative,
   startTracker,
   toParticipantSheetLink,
@@ -198,6 +199,27 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
 
     if (isUpdated) {
       await syncDeadByHitPoints(participantId, maxHitPoints);
+    }
+  }
+
+  /**
+   * Меняет максимум хитов игрока, не трогая полученный урон
+   * (`resolveMaxHitPointsChange`). Максимум листа персонажа считает сам лист;
+   * туда уходят только текущие хиты, если новый максимум их срезал.
+   * @param participantId Идентификатор участника.
+   * @param value Новый максимум хитов.
+   */
+  async function changeMaxHitPoints(
+    participantId: string,
+    value: number,
+  ): Promise<void> {
+    const previousHitPoints = findParticipant(participantId)?.currentHitPoints;
+    const patch = resolveMaxHitPointsChange(value, previousHitPoints);
+
+    const isUpdated = await editParticipant(participantId, patch);
+
+    if (isUpdated && patch.currentHitPoints !== previousHitPoints) {
+      syncSheetHitPoints(participantId);
     }
   }
 
@@ -440,12 +462,16 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     name: string,
     initiativeBonus: number,
     armorClass: number,
+    maxHitPoints?: number,
   ): Promise<boolean> {
+    const hitPoints =
+      maxHitPoints === undefined ? {} : resolveMaxHitPointsChange(maxHitPoints);
+
     return runMutation(
       () =>
         addParticipants(
           trackerId.value,
-          { type: 'PLAYER', name, initiativeBonus, armorClass },
+          { type: 'PLAYER', name, initiativeBonus, armorClass, ...hitPoints },
           accessKey.value,
         ),
       'Не удалось добавить игрока',
@@ -790,6 +816,7 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     setHitPoints,
     setTemporaryHitPoints,
     setMaxHitPoints,
+    changeMaxHitPoints,
     setArmorClass,
     setParticipantColor,
     addCondition,
