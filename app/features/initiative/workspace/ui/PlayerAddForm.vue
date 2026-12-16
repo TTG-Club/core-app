@@ -1,12 +1,15 @@
 <script setup lang="ts">
+  import { HIT_POINTS_MAX } from '~character-sheet/model';
   import {
     DEFAULT_ARMOR_CLASS,
     MAX_ARMOR_CLASS,
+    MAX_HIT_POINTS_LABELS,
     MAX_INITIATIVE_BONUS,
     MAX_PARTICIPANT_NAME_LENGTH,
     MAX_PLAYERS,
     MIN_ARMOR_CLASS,
     MIN_INITIATIVE_BONUS,
+    MIN_MAX_HIT_POINTS,
   } from '~initiative/model';
 
   const {
@@ -20,7 +23,12 @@
   }>();
 
   const emit = defineEmits<{
-    add: [name: string, bonus: number, armorClass: number];
+    add: [
+      name: string,
+      bonus: number,
+      armorClass: number,
+      maxHitPoints?: number,
+    ];
   }>();
 
   const name = ref('');
@@ -28,6 +36,8 @@
   // У игрока нет статблока — КД задаёт мастер; дефолт совпадает с контролом КД
   // в строке участника.
   const armorClass = ref(DEFAULT_ARMOR_CLASS);
+  // Максимум хитов необязателен: пустое поле — игрок без известного максимума.
+  const maxHitPoints = ref<number | null>(null);
 
   const canSubmit = computed(() => Boolean(name.value.trim()) && !disabled);
 
@@ -41,10 +51,18 @@
       return;
     }
 
-    emit('add', name.value.trim(), bonus.value, armorClass.value);
+    emit(
+      'add',
+      name.value.trim(),
+      bonus.value,
+      armorClass.value,
+      maxHitPoints.value ?? undefined,
+    );
+
     name.value = '';
     bonus.value = 0;
     armorClass.value = DEFAULT_ARMOR_CLASS;
+    maxHitPoints.value = null;
   }
 </script>
 
@@ -79,6 +97,20 @@
           :maxlength="MAX_PARTICIPANT_NAME_LENGTH"
           :disabled
           class="w-full"
+        />
+      </UFormField>
+
+      <UFormField
+        :label="MAX_HIT_POINTS_LABELS.field"
+        class="shrink-0"
+      >
+        <UInputNumber
+          v-model="maxHitPoints"
+          :min="MIN_MAX_HIT_POINTS"
+          :max="HIT_POINTS_MAX"
+          :placeholder="MAX_HIT_POINTS_LABELS.fieldPlaceholder"
+          :disabled
+          class="w-24"
         />
       </UFormField>
 

@@ -55,6 +55,7 @@
     setHitPoints,
     setTemporaryHitPoints,
     setMaxHitPoints,
+    changeMaxHitPoints,
     setArmorClass,
     setParticipantColor,
     addCondition,
@@ -216,6 +217,7 @@
         @set-hit-points="setHitPoints"
         @set-temporary-hit-points="setTemporaryHitPoints"
         @set-max-hit-points="setMaxHitPoints"
+        @change-max-hit-points="changeMaxHitPoints"
         @set-armor-class="setArmorClass"
         @set-color="setParticipantColor"
         @add-condition="addCondition"

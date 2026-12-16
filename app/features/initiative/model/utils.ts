@@ -26,6 +26,7 @@ import {
   getDisplayLevel,
   getInitiativeBonus,
   getMaxHitPoints,
+  HIT_POINTS_MAX,
   HIT_POINTS_MIN,
 } from '~character-sheet/model';
 
@@ -41,6 +42,7 @@ import {
   MIN_D20,
   MIN_INITIATIVE_BONUS,
   MIN_INITIATIVE_TOTAL,
+  MIN_MAX_HIT_POINTS,
   PARTICIPANT_COLOR_CLASS,
   SHEET_PLAYER_FORM_LABELS,
 } from './constants';
@@ -392,6 +394,25 @@ export function mergeTemporaryHitPoints(
   incoming: number,
 ): number {
   return Math.max(current, incoming, 0);
+}
+
+/**
+ * Хиты игрока после смены максимума: текущие сохраняются и лишь зажимаются
+ * новым максимумом — уже полученный урон не пропадает. Если текущие ещё не
+ * заданы, игрок стоит на полных. Максимум держится в допустимых пределах.
+ * @param value Новый максимум хитов.
+ * @param current Текущие хиты игрока, если заданы.
+ */
+export function resolveMaxHitPointsChange(
+  value: number,
+  current?: number,
+): { maxHitPoints: number; currentHitPoints: number } {
+  const maxHitPoints = clamp(value, MIN_MAX_HIT_POINTS, HIT_POINTS_MAX);
+
+  return {
+    maxHitPoints,
+    currentHitPoints: Math.min(current ?? maxHitPoints, maxHitPoints),
+  };
 }
 
 /**

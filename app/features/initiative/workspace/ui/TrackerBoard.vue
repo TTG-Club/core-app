@@ -44,7 +44,12 @@
   }>();
 
   const emit = defineEmits<{
-    'add-player': [name: string, bonus: number, armorClass: number];
+    'add-player': [
+      name: string,
+      bonus: number,
+      armorClass: number,
+      maxHitPoints?: number,
+    ];
     'add-sheet-player': [option: SheetPlayerOption];
     'add-creatures': [url: string, count: number, name?: string];
     'edit-participant': [id: string, patch: UpdateParticipantRequest];
@@ -54,6 +59,7 @@
     'set-hit-points': [id: string, value: number, temporary?: number];
     'set-temporary-hit-points': [id: string, value: number];
     'set-max-hit-points': [id: string, value: number];
+    'change-max-hit-points': [id: string, value: number];
     'set-armor-class': [id: string, value: number];
     'set-color': [id: string, value: ParticipantColor];
     'add-condition': [
@@ -87,8 +93,13 @@
     return participant.id === currentParticipantId;
   }
 
-  function onAddPlayer(name: string, bonus: number, armorClass: number): void {
-    emit('add-player', name, bonus, armorClass);
+  function onAddPlayer(
+    name: string,
+    bonus: number,
+    armorClass: number,
+    maxHitPoints?: number,
+  ): void {
+    emit('add-player', name, bonus, armorClass, maxHitPoints);
   }
 
   function onAddSheetPlayer(option: SheetPlayerOption): void {
@@ -128,6 +139,10 @@
 
   function onSetMaxHitPoints(id: string, value: number): void {
     emit('set-max-hit-points', id, value);
+  }
+
+  function onChangeMaxHitPoints(id: string, value: number): void {
+    emit('change-max-hit-points', id, value);
   }
 
   function onSetArmorClass(id: string, value: number): void {
@@ -287,6 +302,7 @@
         @set-hit-points="onSetHitPoints"
         @set-temporary-hit-points="onSetTemporaryHitPoints"
         @set-max-hit-points="onSetMaxHitPoints"
+        @change-max-hit-points="onChangeMaxHitPoints"
         @set-armor-class="onSetArmorClass"
         @set-color="onSetColor"
         @add-condition="onAddCondition"

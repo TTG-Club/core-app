@@ -5,6 +5,7 @@
   import {
     applyHitPointsDelta,
     clampHitPoints,
+    MAX_HIT_POINTS_LABELS,
     mergeTemporaryHitPoints,
     parseHitPointsExpression,
     TEMPORARY_HIT_POINTS_LABELS,
@@ -22,7 +23,7 @@
   } = defineProps<{
     /** Текущие хиты (нет записи — существо на полных, игрок — не задано). */
     current?: number;
-    /** Максимум хитов из статблока (`0` — неизвестен / игрок). */
+    /** Максимум хитов: из статблока или заданный игроку (`0` — неизвестен). */
     max?: number;
     /** Временные хиты (`0` — нет). */
     temporary?: number;
@@ -40,6 +41,8 @@
     'set-temporary': [value: number];
     /** Новый максимум хитов, прокинутый по формуле статблока. */
     'set-max': [value: number];
+    /** Новый максимум хитов игрока; текущие сохраняются. */
+    'change-max': [value: number];
   }>();
 
   const { rollValue, validateWithError } = useDiceRoller();
@@ -76,6 +79,11 @@
   /** Подсказка в пустом поле временных хитов — их текущее значение. */
   const temporaryPlaceholder = computed(() => String(temporary));
 
+  /** Подсказка в пустом поле максимума — текущий максимум, если известен. */
+  const maxPlaceholder = computed(() =>
+    isKnown.value ? String(max) : MAX_HIT_POINTS_LABELS.fieldPlaceholder,
+  );
+
   const display = computed(() => {
     if (isKnown.value) {
       return `${currentValue.value}/${max}`;
@@ -111,16 +119,19 @@
 
   const temporaryDraft = ref('');
 
-  // Поле временных хитов каждый раз открывается пустым: значение в нём —
-  // новые временные хиты, а не правка прежних.
+  const maxDraft = ref('');
+
+  // Поля временных хитов и максимума каждый раз открываются пустыми: значение
+  // в них — новое, а не правка прежнего; прежнее видно подсказкой.
   watch(isOpen, (open) => {
     if (open) {
       temporaryDraft.value = '';
+      maxDraft.value = '';
     }
   });
 
-  /** Ввод временных хитов — только целое неотрицательное число. */
-  const TEMPORARY_DRAFT_PATTERN = /^\d+$/;
+  /** Ввод временных хитов и максимума — только целое неотрицательное число. */
+  const WHOLE_NUMBER_PATTERN = /^\d+$/;
 
   /**
    * Отправляет хиты после урона/лечения. Временные хиты уходят вместе с
@@ -231,7 +242,7 @@
 
     const value = temporaryDraft.value.trim();
 
-    if (!TEMPORARY_DRAFT_PATTERN.test(value)) {
+    if (!WHOLE_NUMBER_PATTERN.test(value)) {
       return;
     }
 
@@ -239,6 +250,26 @@
 
     if (next !== temporary) {
       emit('set-temporary', next);
+    }
+  }
+
+  /**
+   * Задаёт максимум хитов игрока. Ноль, прежнее значение и невалидный ввод
+   * закрывают попап без изменений.
+   */
+  function applyMaxDraft(): void {
+    isOpen.value = false;
+
+    const value = maxDraft.value.trim();
+
+    if (!WHOLE_NUMBER_PATTERN.test(value)) {
+      return;
+    }
+
+    const next = Number(value);
+
+    if (next > 0 && next !== max) {
+      emit('change-max', next);
     }
   }
 
@@ -441,6 +472,39 @@
               @click.left.exact.prevent="clearTemporary"
             />
           </div>
+
+          <!-- Максимум хитов задаёт мастер: у игрока нет статблока. -->
+          <template v-if="isPlayer">
+            <UTooltip :text="MAX_HIT_POINTS_LABELS.hint">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0 text-xs text-secondary">
+                  {{ MAX_HIT_POINTS_LABELS.title }}
+                </span>
+
+                <div class="h-px flex-1 bg-default" />
+              </div>
+            </UTooltip>
+
+            <div class="flex gap-2">
+              <UInput
+                v-model="maxDraft"
+                class="flex-1"
+                inputmode="numeric"
+                :placeholder="maxPlaceholder"
+                :ui="{ base: 'text-center' }"
+                :aria-label="MAX_HIT_POINTS_LABELS.title"
+                @keydown.enter.prevent="applyMaxDraft"
+              />
+
+              <UButton
+                color="neutral"
+                variant="subtle"
+                @click.left.exact.prevent="applyMaxDraft"
+              >
+                {{ MAX_HIT_POINTS_LABELS.apply }}
+              </UButton>
+            </div>
+          </template>
         </div>
       </template>
     </UPopover>

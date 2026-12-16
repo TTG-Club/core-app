@@ -12,6 +12,7 @@ import {
   applyTrackerHitPointsToHealth,
   buildSheetPlayerOption,
   mergeTemporaryHitPoints,
+  resolveMaxHitPointsChange,
 } from '~initiative/model';
 
 describe('applyHitPointsDelta', () => {
@@ -48,6 +49,32 @@ describe('applyHitPointsDelta', () => {
       current: 15,
       temporary: 0,
     });
+  });
+});
+
+describe('resolveMaxHitPointsChange', () => {
+  it('без текущих хитов ставит игрока на полные', () => {
+    expect(resolveMaxHitPointsChange(30)).toEqual({
+      maxHitPoints: 30,
+      currentHitPoints: 30,
+    });
+  });
+
+  it('сохраняет текущие хиты, в том числе ноль', () => {
+    expect(resolveMaxHitPointsChange(30, 12).currentHitPoints).toBe(12);
+    expect(resolveMaxHitPointsChange(30, 0).currentHitPoints).toBe(0);
+  });
+
+  it('зажимает текущие хиты новым максимумом', () => {
+    expect(resolveMaxHitPointsChange(20, 25)).toEqual({
+      maxHitPoints: 20,
+      currentHitPoints: 20,
+    });
+  });
+
+  it('держит максимум в допустимых пределах', () => {
+    expect(resolveMaxHitPointsChange(0).maxHitPoints).toBe(1);
+    expect(resolveMaxHitPointsChange(5000).maxHitPoints).toBe(999);
   });
 });
 

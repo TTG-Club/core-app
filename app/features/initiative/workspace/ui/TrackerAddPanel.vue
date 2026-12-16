@@ -29,13 +29,23 @@
 
   const emit = defineEmits<{
     'update:open': [value: boolean];
-    'add-player': [name: string, bonus: number, armorClass: number];
+    'add-player': [
+      name: string,
+      bonus: number,
+      armorClass: number,
+      maxHitPoints?: number,
+    ];
     'add-sheet-player': [option: SheetPlayerOption];
     'add-creatures': [url: string, count: number, name?: string];
   }>();
 
-  function onAddPlayer(name: string, bonus: number, armorClass: number): void {
-    emit('add-player', name, bonus, armorClass);
+  function onAddPlayer(
+    name: string,
+    bonus: number,
+    armorClass: number,
+    maxHitPoints?: number,
+  ): void {
+    emit('add-player', name, bonus, armorClass, maxHitPoints);
   }
 
   function onAddSheetPlayer(option: SheetPlayerOption): void {
