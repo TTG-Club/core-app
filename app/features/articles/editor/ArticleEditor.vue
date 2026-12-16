@@ -28,6 +28,7 @@
     ARTICLE_DISCORD_MENTION_OPTIONS,
     ARTICLE_DISCORD_MENTIONS,
     ARTICLE_FALLBACK_IMAGE,
+    ARTICLE_HIDDEN_FROM_SITE_HINT,
     ARTICLE_IMAGE_MAX_SIZE,
     ARTICLE_IMAGE_SECTION,
     ARTICLE_POST_CHAR_TARGET_DISCORD,
@@ -86,6 +87,7 @@
       draft: false,
       active: true,
       accessibleByLink: false,
+      publishToSite: true,
       publishToTelegram: false,
       telegramFormat: ARTICLE_TELEGRAM_FORMAT_DEFAULT,
       telegramSummaryEnabled: false,
@@ -123,6 +125,8 @@
       normalizeLoaded: (raw) => ({
         ...raw,
         preview: raw.preview ?? '',
+        // До миграции бэка поля нет — запись, как и раньше, на сайте.
+        publishToSite: raw.publishToSite ?? true,
         publishToTelegram: raw.publishToTelegram ?? false,
         publishToDiscord: raw.publishToDiscord ?? false,
         publishToVk: raw.publishToVk ?? false,
@@ -427,7 +431,13 @@
     copy(`${getOrigin()}${getArticleRoute(currentUrl.value)}`);
   }
 
-  // Тумблер одного канала кросс-постинга (по ключу флага в state).
+  // Запись не попадёт на сайт — подсказка под кнопками каналов, чтобы выключенный
+  // «Сайт» не остался незамеченным.
+  const isHiddenFromSite = computed(
+    () => !state.value.draft && !state.value.publishToSite,
+  );
+
+  // Тумблер одного канала публикации (по ключу флага в state).
   function toggleChannel(channel: ArticlePublishChannel): void {
     state.value[channel] = !state.value[channel];
   }
@@ -490,6 +500,7 @@
     draft: z.boolean(),
     active: z.boolean(),
     accessibleByLink: z.boolean(),
+    publishToSite: z.boolean(),
     publishToTelegram: z.boolean(),
     telegramFormat: z.enum(ARTICLE_TELEGRAM_FORMATS),
     // Текст выжимки необязателен: пустой равнозначен выключенной галочке —
@@ -733,6 +744,13 @@
           Везде
         </UButton>
       </div>
+
+      <p
+        v-if="isHiddenFromSite"
+        class="mt-2 text-sm text-muted"
+      >
+        {{ ARTICLE_HIDDEN_FROM_SITE_HINT }}
+      </p>
 
       <div
         v-if="state.publishToTelegram"

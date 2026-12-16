@@ -116,8 +116,9 @@ export const ARTICLE_ADMIN_TABS: Array<{
 
 /**
  * Статусы записей для каждой вкладки админ-списка. `/search/unpublished` отдаёт
- * общий набор (черновики + снятые + запланированные), поэтому вкладки
- * «Неопубликованные» и «Черновики» разделяем по `status` на клиенте. `null` =
+ * общий набор (черновики + снятые + запланированные + только в соцсетях),
+ * поэтому вкладки «Неопубликованные» и «Черновики» разделяем по `status` на
+ * клиенте. `null` =
  * без фильтра: `/search` уже возвращает ровно опубликованные (активные).
  */
 export const ARTICLE_ADMIN_TAB_STATUSES: Record<
@@ -125,7 +126,7 @@ export const ARTICLE_ADMIN_TAB_STATUSES: Record<
   readonly ArticleStatus[] | null
 > = {
   published: null,
-  unpublished: ['INACTIVE', 'SCHEDULED'],
+  unpublished: ['INACTIVE', 'SCHEDULED', 'SOCIAL_ONLY'],
   draft: ['DRAFT'],
 };
 
@@ -168,6 +169,7 @@ export const ARTICLE_STATUS_COLORS = {
   DRAFT: 'neutral',
   SCHEDULED: 'warning',
   ACTIVE: 'success',
+  SOCIAL_ONLY: 'info',
   INACTIVE: 'error',
 } as const satisfies Record<ArticleStatus, string>;
 
@@ -191,15 +193,21 @@ export const ARTICLE_PUBLISH_MODES: Array<{
 ];
 
 /**
- * Каналы кросс-постинга для кнопок-тумблеров в редакторе: ключ флага в
- * `ArticleRequest`, подпись кнопки и иконка (локальная коллекция `ttg`). Порядок
- * = порядок кнопок. Добавление нового канала — одна строка здесь.
+ * Каналы публикации (сайт и соцсети) для кнопок-тумблеров в редакторе: ключ
+ * флага в `ArticleRequest`, подпись кнопки и иконка (соцсети — локальная
+ * коллекция `ttg`, сайт — `tabler`). Порядок = порядок кнопок. Добавление нового
+ * канала — одна строка здесь.
  */
+/** Подсказка в редакторе, когда канал «Сайт» выключен. */
+export const ARTICLE_HIDDEN_FROM_SITE_HINT =
+  'На сайте запись не появится — только в выбранных соцсетях.';
+
 export const ARTICLE_PUBLISH_CHANNELS: ReadonlyArray<{
   key: ArticlePublishChannel;
   label: string;
   icon: string;
 }> = [
+  { key: 'publishToSite', label: 'Сайт', icon: 'tabler:world' },
   { key: 'publishToTelegram', label: 'Telegram', icon: 'ttg:telegram' },
   { key: 'publishToDiscord', label: 'Discord', icon: 'ttg:discord' },
   { key: 'publishToVk', label: 'ВКонтакте', icon: 'ttg:vk' },
