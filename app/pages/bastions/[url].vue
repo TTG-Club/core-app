@@ -80,6 +80,7 @@
 <template>
   <NuxtLayout
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :title="facility?.name.rus"
     :subtitle="facility?.name.eng"

@@ -53,6 +53,7 @@
 <template>
   <NuxtLayout
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :title="creature?.name.rus"
     :subtitle="creature?.name.eng"

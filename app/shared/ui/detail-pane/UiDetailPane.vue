@@ -74,7 +74,7 @@
   const emit = defineEmits<{
     /** Событие закрытия панели детального просмотра */
     (event: 'close'): void;
-    /** Открыть соседнюю запись по её адресу */
+    /** Открыть соседнюю запись или другую версию открытой по её адресу */
     (event: 'navigate', url: string): void;
   }>();
 
@@ -83,9 +83,9 @@
   );
 
   /**
-   * Открывает соседнюю запись, если она есть.
+   * Открывает соседнюю запись или другую версию открытой, если адрес есть.
    *
-   * @param url Адрес соседней записи.
+   * @param url Адрес записи.
    */
   function handleNeighbour(url: string | undefined): void {
     if (url) {
@@ -143,6 +143,8 @@
         :date-time-format="dateTimeFormat"
         :copy-text="copyTitle"
         :back-to="backTo"
+        :edit-url="editUrl"
+        @select-version="handleNeighbour"
       >
         <template #actions>
           <div

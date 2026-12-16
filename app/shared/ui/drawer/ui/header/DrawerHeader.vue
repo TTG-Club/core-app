@@ -4,7 +4,7 @@
 
   import type { SourceResponse } from '~/shared/types';
 
-  import { SourceTag } from '~ui/source-tag';
+  import { EntityVersionTags } from '~ui/entity-versions';
 
   const {
     copyText = false,
@@ -13,6 +13,8 @@
     dateTime = undefined,
     dateTimeFormat = 'LLL',
     backTo = undefined,
+    editUrl = undefined,
+    linkVersions = false,
   } = defineProps<{
     title: string | undefined;
     copyText?: boolean;
@@ -21,6 +23,15 @@
     dateTimeFormat?: string;
     source?: SourceResponse;
     backTo?: RouteLocationRaw;
+    /** Адрес редактирования записи: по нему грузятся её версии из других источников. */
+    editUrl?: string;
+    /** Открывать другую версию ссылкой в новой вкладке, а не на месте. */
+    linkVersions?: boolean;
+  }>();
+
+  defineEmits<{
+    /** Открыть другую версию записи по её адресу. */
+    (event: 'select-version', url: string): void;
   }>();
 
   const { format } = useDayjs();
@@ -92,11 +103,11 @@
           {{ formattedDateTime }}
         </span>
 
-        <SourceTag
-          v-if="source"
-          :source="source"
-          show-tooltip
-          show-group
+        <EntityVersionTags
+          :edit-url
+          :source
+          :link-versions
+          @select="$emit('select-version', $event)"
         />
       </div>
     </div>

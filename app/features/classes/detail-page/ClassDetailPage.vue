@@ -197,6 +197,7 @@
   <NuxtLayout
     id="classes-base"
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :swipe-paths="subclassPaths"
     :comments-path="commentsPath"

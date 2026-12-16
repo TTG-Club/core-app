@@ -223,6 +223,7 @@
       v-model="state"
       section="classes"
       :prefix="parentClass?.name.eng"
+      :is-child="!!state.parentUrl"
     />
 
     <!-- Вкладки не размонтируются: поля скрытых вкладок остаются в форме, и
