@@ -55,6 +55,7 @@
 <template>
   <NuxtLayout
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :title="background?.name.rus"
     :subtitle="background?.name.eng"

@@ -76,6 +76,7 @@
   <NuxtLayout
     id="species-base"
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :swipe-paths="lineagePaths"
     :title="species?.name.rus"

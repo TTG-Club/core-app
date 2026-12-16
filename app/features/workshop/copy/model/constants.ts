@@ -21,13 +21,6 @@ export const WORKSHOP_COPY_RESET_FIELDS: ReadonlyArray<string> = [
   'gallery',
 ];
 
-/** Адрес раздела мастерской: `/workshop/<раздел>/<url записи>`. */
-export const WORKSHOP_ENTITY_PATH_PATTERN =
-  /^\/workshop\/([a-z-]+)\/([^/?#]+)$/;
-
-/** Адрес страницы создания внутри раздела мастерской. */
-export const WORKSHOP_CREATE_SEGMENT = 'create';
-
 /** Подписи копирования записи. */
 export const WORKSHOP_COPY_LABELS = {
   button: 'Создать на основе',
@@ -37,3 +30,9 @@ export const WORKSHOP_COPY_LABELS = {
   errorTitle: 'Не удалось скопировать запись',
   errorDescription: 'Исходная запись не загрузилась, форма открыта пустой.',
 } as const;
+
+/** Раздел в адресе API формы: `/api/v2/magic-items` → `magic-items`. */
+export const WORKSHOP_API_SECTION_PATTERN = /^\/api\/v2\/([a-z-]+)$/;
+
+/** Поле формы «Основана на»: адрес записи-основы в том же разделе. */
+export const WORKSHOP_BASE_URL_FIELD = 'baseUrl';

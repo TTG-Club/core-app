@@ -56,6 +56,7 @@
 <template>
   <NuxtLayout
     name="detail"
+    :edit-url="editUrl"
     :section-path="sectionPath"
     :title="magicItem?.name.rus"
     :subtitle="magicItem?.name.eng"

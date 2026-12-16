@@ -132,6 +132,8 @@
         :date-time="dateTime"
         :date-time-format="dateTimeFormat"
         :copy-text="copyTitle"
+        :edit-url="editUrl"
+        link-versions
       >
         <template #actions>
           <slot name="actions" />

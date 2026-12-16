@@ -6,8 +6,10 @@ import { cloneDeep, isEqual, toMerged } from 'es-toolkit';
 import { FetchError } from 'ofetch';
 
 import {
+  isVersionedWorkshopSection,
   omitWorkshopCopyFields,
   readWorkshopCopySource,
+  withWorkshopCopyBaseUrl,
   WORKSHOP_COPY_LABELS,
 } from '../copy/model';
 import { useEntityRevisions } from '../revision/composable';
@@ -92,19 +94,28 @@ function createLoadedState<T extends { url: string }>(
 /**
  * Собирает состояние формы создания из чужой записи: та же нормализация, что
  * при загрузке на редактирование, но без полей, которые копия не наследует.
+ * В разделах с версиями копия сразу становится версией исходной записи.
  */
 function createCopiedState<T extends { url: string }>(
   options: WorkshopFormOptions<T>,
   rawState: Record<string, unknown>,
+  sourceUrl: string,
 ): T {
+  const isVersioned = isVersionedWorkshopSection(options.actionUrl);
+
   return createLoadedState(
     {
       ...options,
-      normalizeLoaded: (raw) =>
-        omitWorkshopCopyFields(
+      normalizeLoaded: (raw) => {
+        const copied = omitWorkshopCopyFields(
           options.normalizeLoaded ? options.normalizeLoaded(raw) : raw,
           options.copyResetFields,
-        ),
+        );
+
+        return isVersioned
+          ? withWorkshopCopyBaseUrl(copied, sourceUrl)
+          : copied;
+      },
     },
     rawState,
   );
@@ -207,6 +218,7 @@ export function useWorkshopForm<T extends { url: string }>(
       const copiedState = createCopiedState(
         _options,
         isRecord(rawResponse) ? rawResponse : {},
+        sourceUrl,
       );
 
       $toast.add({
