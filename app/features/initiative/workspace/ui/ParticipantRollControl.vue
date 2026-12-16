@@ -1,12 +1,16 @@
 <script setup lang="ts">
-  import type { TrackerParticipant } from '~initiative/model';
+  import type {
+    ManualInitiativeUpdate,
+    TrackerParticipant,
+  } from '~initiative/model';
 
   import {
     DEFAULT_MANUAL_INITIATIVE_MODE,
     formatInitiativeBonus,
     getManualInitiativeRange,
+    getManualInitiativeUpdate,
     getManualInitiativeValue,
-    getRollFromManualInitiative,
+    isManualInitiativeChange,
     isManualInitiativeMode,
     isParticipantRolled,
     MANUAL_INITIATIVE_LABELS,
@@ -26,6 +30,7 @@
   const emit = defineEmits<{
     'roll': [id: string];
     'set-roll': [id: string, roll: number];
+    'set-manual': [id: string, update: ManualInitiativeUpdate];
   }>();
 
   // Режим ручного ввода общий для всех строк и переживает перезагрузку:
@@ -41,9 +46,7 @@
       : DEFAULT_MANUAL_INITIATIVE_MODE,
   );
 
-  const draftRange = computed(() =>
-    getManualInitiativeRange(manualMode.value, participant.initiativeBonus),
-  );
+  const draftRange = computed(() => getManualInitiativeRange(manualMode.value));
 
   const draftLabel = computed(() => MANUAL_INITIATIVE_LABELS[manualMode.value]);
 
@@ -51,7 +54,7 @@
     const bonus = formatInitiativeBonus(participant.initiativeBonus);
 
     return manualMode.value === 'total'
-      ? MANUAL_INITIATIVE_LABELS.totalHint(bonus, draftRange.value)
+      ? MANUAL_INITIATIVE_LABELS.totalHint(bonus)
       : MANUAL_INITIATIVE_LABELS.rollHint(bonus);
   });
 
@@ -147,16 +150,17 @@
       return;
     }
 
-    // Итог уходит на сервер броском (итог − бонус): сервер хранит итог как
-    // «бросок + бонус», поэтому сортировка и переброс работают как обычно.
-    const roll = getRollFromManualInitiative(
+    // Итог уходит на сервер как есть, без прижатия к «к20 + бонус»: сервер
+    // выводит бросок (итог − бонус) и хранит итог как «бросок + бонус», так
+    // что сортировка и переброс работают как обычно, а призванное существо
+    // может встать на инициативу призывателя.
+    const update = getManualInitiativeUpdate(
       manualMode.value,
       manualDraft.value,
-      participant.initiativeBonus,
     );
 
-    if (roll !== participant.initiativeRoll) {
-      emit('set-roll', participant.id, roll);
+    if (isManualInitiativeChange(update, participant)) {
+      emit('set-manual', participant.id, update);
     }
   }
 </script>

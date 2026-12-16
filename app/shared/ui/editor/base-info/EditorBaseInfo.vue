@@ -2,14 +2,56 @@
   import type { EditorBaseInfoState } from './types';
 
   import { InputUrl } from '~ui/input';
-  import { SelectSource } from '~ui/select';
+  import {
+    CATALOG_PICKER_SECTIONS,
+    CATALOG_PICKER_TITLES,
+    SelectCatalogEntity,
+    SelectSource,
+  } from '~ui/select';
 
-  defineProps<{
+  import {
+    EDITOR_BASE_VERSION_LABELS,
+    EDITOR_BASE_VERSION_PICKERS,
+  } from './constants';
+
+  const {
+    section,
+    prefix = undefined,
+    isChild = false,
+  } = defineProps<{
     section: string;
     prefix?: string | undefined;
+    /**
+     * Запись — подзапись (подкласс, происхождение): основу ей выбирают среди
+     * подзаписей.
+     */
+    isChild?: boolean;
   }>();
 
   const form = defineModel<EditorBaseInfoState>({ required: true });
+
+  /** Раздел окна выбора основы; пусто — основу вписывают адресом. */
+  const basePickerKey = computed(() => {
+    const picker = EDITOR_BASE_VERSION_PICKERS[section];
+
+    return isChild && picker?.child ? picker.child : picker?.entry;
+  });
+
+  /** Сама запись основой себе быть не может. */
+  const baseExcludeUrls = computed(() =>
+    form.value.url ? [form.value.url] : [],
+  );
+
+  /**
+   * Записывает выбранную основу; пустой выбор снимает её.
+   *
+   * @param value адрес выбранной записи.
+   */
+  function handleBaseChange(value: string | Array<string> | undefined): void {
+    if (typeof value === 'string' || value === undefined) {
+      form.value.baseUrl = value || undefined;
+    }
+  }
 
   function handleBookChange(value: string | Array<string> | undefined) {
     if (typeof value !== 'string' && value !== undefined) {
@@ -179,6 +221,29 @@
             />
           </UFormField>
         </UForm>
+
+        <UFormField
+          :label="EDITOR_BASE_VERSION_LABELS.label"
+          :help="EDITOR_BASE_VERSION_LABELS.help"
+          name="baseUrl"
+        >
+          <SelectCatalogEntity
+            v-if="basePickerKey"
+            :model-value="form.baseUrl"
+            :section="CATALOG_PICKER_SECTIONS[basePickerKey]"
+            :title="CATALOG_PICKER_TITLES[basePickerKey]"
+            :exclude-urls="baseExcludeUrls"
+            :placeholder="EDITOR_BASE_VERSION_LABELS.placeholder"
+            @update:model-value="handleBaseChange"
+          />
+
+          <UInput
+            v-else
+            :model-value="form.baseUrl"
+            :placeholder="EDITOR_BASE_VERSION_LABELS.urlPlaceholder"
+            @update:model-value="handleBaseChange"
+          />
+        </UFormField>
 
         <UFormField
           label="Версия SRD"

@@ -1,11 +1,14 @@
 import type { Character, CharacterHealth } from '~character-sheet/model';
 
 import type {
+  ArmorClassModifier,
   ConditionKey,
   HitPointsState,
   ManualInitiativeMode,
   ManualInitiativeRange,
+  ManualInitiativeUpdate,
   ParticipantColor,
+  ParticipantCondition,
   ParticipantSheetLink,
   ParticipantType,
   SheetPlayerOption,
@@ -23,6 +26,7 @@ import {
   getDisplayLevel,
   getInitiativeBonus,
   getMaxHitPoints,
+  HIT_POINTS_MAX,
   HIT_POINTS_MIN,
 } from '~character-sheet/model';
 
@@ -32,10 +36,13 @@ import {
   MAX_ARMOR_CLASS,
   MAX_D20,
   MAX_INITIATIVE_BONUS,
+  MAX_INITIATIVE_TOTAL,
   MAX_PARTICIPANT_NAME_LENGTH,
   MIN_ARMOR_CLASS,
   MIN_D20,
   MIN_INITIATIVE_BONUS,
+  MIN_INITIATIVE_TOTAL,
+  MIN_MAX_HIT_POINTS,
   PARTICIPANT_COLOR_CLASS,
   SHEET_PLAYER_FORM_LABELS,
 } from './constants';
@@ -70,21 +77,19 @@ export function formatInitiativeBonus(bonus: number): string {
 
 /**
  * Пределы числа в поле ручного ввода инициативы: в режиме броска — грани к20,
- * в режиме итога — те же грани со сдвигом на бонус.
+ * в режиме итога — общие пределы итога без привязки к бонусу.
  *
- * Сервер хранит итог как «бросок + бонус», а бросок держит в пределах к20,
- * поэтому итог, названный игроком, вносится через бросок и должен в эти
- * пределы попадать.
+ * Итог уходит на сервер как есть (`initiativeTotal`), и тот выводит бросок
+ * «итог − бонус», даже вне к20: призванное существо ходит на инициативе
+ * призывателя, которую «к20 + бонус» может и не дать.
  * @param mode Режим ручного ввода.
- * @param bonus Бонус инициативы участника.
  */
 export function getManualInitiativeRange(
   mode: ManualInitiativeMode,
-  bonus: number,
 ): ManualInitiativeRange {
-  const shift = mode === 'total' ? bonus : 0;
-
-  return { min: MIN_D20 + shift, max: MAX_D20 + shift };
+  return mode === 'total'
+    ? { min: MIN_INITIATIVE_TOTAL, max: MAX_INITIATIVE_TOTAL }
+    : { min: MIN_D20, max: MAX_D20 };
 }
 
 /**
@@ -103,20 +108,47 @@ export function getManualInitiativeValue(
 }
 
 /**
- * Бросок к20 по числу из поля ручного ввода: итог переводится в бросок
- * (итог − бонус), и результат в любом режиме прижимается к граням к20.
+ * Правка инициативы по числу из поля ручного ввода. Итог уходит как есть
+ * (`initiativeTotal`, сервер сам выводит бросок «итог − бонус»), поэтому он
+ * не прижимается к «к20 + бонус» — только к общим пределам итога. Бросок
+ * прижимается к граням к20.
  * @param mode Режим ручного ввода.
  * @param value Число из поля.
- * @param bonus Бонус инициативы участника.
  */
-export function getRollFromManualInitiative(
+export function getManualInitiativeUpdate(
   mode: ManualInitiativeMode,
   value: number,
-  bonus: number,
-): number {
-  const roll = mode === 'total' ? value - bonus : value;
+): ManualInitiativeUpdate {
+  return mode === 'total'
+    ? {
+        initiativeTotal: clamp(
+          value,
+          MIN_INITIATIVE_TOTAL,
+          MAX_INITIATIVE_TOTAL,
+        ),
+      }
+    : { initiativeRoll: clamp(value, MIN_D20, MAX_D20) };
+}
 
-  return clamp(roll, MIN_D20, MAX_D20);
+/**
+ * Меняет ли правка из поля ручного ввода инициативу участника. Итог-заглушка
+ * без броска (0 у не бросавших при старте боя) с вписанным итогом не
+ * совпадает: вписанный 0 делает его настоящим итогом.
+ * @param update Правка из поля.
+ * @param participant Участник.
+ */
+export function isManualInitiativeChange(
+  update: ManualInitiativeUpdate,
+  participant: TrackerParticipant,
+): boolean {
+  if ('initiativeTotal' in update) {
+    return (
+      participant.initiativeRoll === undefined
+      || update.initiativeTotal !== participant.initiativeTotal
+    );
+  }
+
+  return update.initiativeRoll !== participant.initiativeRoll;
 }
 
 /**
@@ -152,6 +184,104 @@ export function getCreatureRoute(creatureUrl: string): string {
  */
 export function extractArmorClassValue(armorClass: string): string {
   return armorClass.match(/\d+/)?.[0] ?? '';
+}
+
+/**
+ * Поправка КД одного наложенного состояния: из справочника или вписанная
+ * мастером; у состояний, КД не меняющих, — `0`.
+ * @param condition Наложенное состояние.
+ */
+export function getConditionArmorClass(
+  condition: ParticipantCondition,
+): number {
+  const option = CONDITION_CATALOG[condition.key];
+
+  if (option.isCustomArmorClass) {
+    return condition.value ?? 0;
+  }
+
+  return option.armorClass ?? 0;
+}
+
+/**
+ * Поправки КД от наложенных эффектов. Из одной группы (укрытие) остаётся
+ * только наибольшая — по правилам такие бонусы не складываются.
+ * @param conditions Наложенные состояния участника.
+ */
+export function getArmorClassModifiers(
+  conditions: Array<ParticipantCondition>,
+): Array<ArmorClassModifier> {
+  const modifiers: Array<ArmorClassModifier> = [];
+  const bestInGroup = new Map<string, number>();
+
+  for (const condition of conditions) {
+    const value = getConditionArmorClass(condition);
+
+    if (value === 0) {
+      continue;
+    }
+
+    const option = CONDITION_CATALOG[condition.key];
+    const modifier = { key: condition.key, label: option.label, value };
+    const group = option.armorClassGroup;
+
+    if (!group) {
+      modifiers.push(modifier);
+
+      continue;
+    }
+
+    const index = bestInGroup.get(group);
+
+    if (index === undefined) {
+      bestInGroup.set(group, modifiers.length);
+      modifiers.push(modifier);
+    } else if (value > (modifiers[index]?.value ?? 0)) {
+      modifiers[index] = modifier;
+    }
+  }
+
+  return modifiers;
+}
+
+/**
+ * Сумма поправок КД.
+ * @param modifiers Поправки от наложенных эффектов.
+ */
+export function sumArmorClassModifiers(
+  modifiers: Array<ArmorClassModifier>,
+): number {
+  return modifiers.reduce((total, modifier) => total + modifier.value, 0);
+}
+
+/**
+ * Цвет итога КД в плитке: поднятый эффектами — зелёный, сниженный — красный.
+ * @param bonus Сумма поправок КД.
+ */
+export function getArmorClassToneClass(bonus: number): string {
+  if (bonus > 0) {
+    return 'text-success';
+  }
+
+  return bonus < 0 ? 'text-error' : '';
+}
+
+/**
+ * Расшифровка итога КД для подсказки: «15 +5 Щит +2 Укрытие на половину = 22».
+ * @param base КД без эффектов.
+ * @param modifiers Поправки от наложенных эффектов.
+ */
+export function formatArmorClassBreakdown(
+  base: number,
+  modifiers: Array<ArmorClassModifier>,
+): string {
+  const parts = modifiers.map(
+    (modifier) => `${formatInitiativeBonus(modifier.value)} ${modifier.label}`,
+  );
+
+  const total = base + sumArmorClassModifiers(modifiers);
+
+  return `${base} ${parts.join(' ')} = ${total}`;
 }
 
 /**
@@ -264,6 +394,25 @@ export function mergeTemporaryHitPoints(
   incoming: number,
 ): number {
   return Math.max(current, incoming, 0);
+}
+
+/**
+ * Хиты игрока после смены максимума: текущие сохраняются и лишь зажимаются
+ * новым максимумом — уже полученный урон не пропадает. Если текущие ещё не
+ * заданы, игрок стоит на полных. Максимум держится в допустимых пределах.
+ * @param value Новый максимум хитов.
+ * @param current Текущие хиты игрока, если заданы.
+ */
+export function resolveMaxHitPointsChange(
+  value: number,
+  current?: number,
+): { maxHitPoints: number; currentHitPoints: number } {
+  const maxHitPoints = clamp(value, MIN_MAX_HIT_POINTS, HIT_POINTS_MAX);
+
+  return {
+    maxHitPoints,
+    currentHitPoints: Math.min(current ?? maxHitPoints, maxHitPoints),
+  };
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   rollParticipant as requestRollParticipant,
   REROLL_EACH_ROUND_ERROR_TITLE,
   resetTracker,
+  resolveMaxHitPointsChange,
   rollInitiative,
   startTracker,
   toParticipantSheetLink,
@@ -202,6 +203,27 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
   }
 
   /**
+   * Меняет максимум хитов игрока, не трогая полученный урон
+   * (`resolveMaxHitPointsChange`). Максимум листа персонажа считает сам лист;
+   * туда уходят только текущие хиты, если новый максимум их срезал.
+   * @param participantId Идентификатор участника.
+   * @param value Новый максимум хитов.
+   */
+  async function changeMaxHitPoints(
+    participantId: string,
+    value: number,
+  ): Promise<void> {
+    const previousHitPoints = findParticipant(participantId)?.currentHitPoints;
+    const patch = resolveMaxHitPointsChange(value, previousHitPoints);
+
+    const isUpdated = await editParticipant(participantId, patch);
+
+    if (isUpdated && patch.currentHitPoints !== previousHitPoints) {
+      syncSheetHitPoints(participantId);
+    }
+  }
+
+  /**
    * Задаёт КД игрока (у существа КД своё, из статблока).
    * @param participantId Идентификатор участника.
    * @param value Новое значение КД.
@@ -233,12 +255,14 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
    * @param key Ключ состояния.
    * @param rounds Длительность в раундах; `0` — до снятия вручную.
    * @param expiresOn Момент, когда состояние с вышедшим сроком спадает.
+   * @param value Число эффекта, вписанное мастером (поправка «Изменения КД»).
    */
   function addCondition(
     participantId: string,
     key: ConditionKey,
     rounds: number,
     expiresOn: ConditionExpiry,
+    value?: number,
   ): Promise<boolean> {
     const participant = findParticipant(participantId);
 
@@ -256,7 +280,10 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     );
 
     return editParticipant(participantId, {
-      conditions: [...rest, { key, expiresAtRound, expiresOn }],
+      conditions: [
+        ...rest,
+        { key, expiresAtRound, expiresOn, value: value ?? null },
+      ],
     });
   }
 
@@ -435,12 +462,16 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     name: string,
     initiativeBonus: number,
     armorClass: number,
+    maxHitPoints?: number,
   ): Promise<boolean> {
+    const hitPoints =
+      maxHitPoints === undefined ? {} : resolveMaxHitPointsChange(maxHitPoints);
+
     return runMutation(
       () =>
         addParticipants(
           trackerId.value,
-          { type: 'PLAYER', name, initiativeBonus, armorClass },
+          { type: 'PLAYER', name, initiativeBonus, armorClass, ...hitPoints },
           accessKey.value,
         ),
       'Не удалось добавить игрока',
@@ -785,6 +816,7 @@ export function useTrackerWorkspace(trackerIdSource: MaybeRefOrGetter<string>) {
     setHitPoints,
     setTemporaryHitPoints,
     setMaxHitPoints,
+    changeMaxHitPoints,
     setArmorClass,
     setParticipantColor,
     addCondition,

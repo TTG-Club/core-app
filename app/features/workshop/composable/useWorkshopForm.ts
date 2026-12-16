@@ -5,6 +5,13 @@ import type { FormErrorEvent } from '#ui/types';
 import { cloneDeep, isEqual, toMerged } from 'es-toolkit';
 import { FetchError } from 'ofetch';
 
+import {
+  isVersionedWorkshopSection,
+  omitWorkshopCopyFields,
+  readWorkshopCopySource,
+  withWorkshopCopyBaseUrl,
+  WORKSHOP_COPY_LABELS,
+} from '../copy/model';
 import { useEntityRevisions } from '../revision/composable';
 
 const SUBMIT_ERROR_DESCRIPTION = 'При попытке отправить форму произошла ошибка';
@@ -30,6 +37,12 @@ export interface WorkshopFormOptions<T> {
    * сабмит уходит POST-ом и падает на занятом url.
    */
   getEditRoute?: (url: string) => string;
+  /**
+   * Поля раздела, которые не переносятся в запись, созданную на основе другой
+   * (`?from=<url>`), сверх общих: адреса, источника, версии SRD и картинок.
+   * Например, аббревиатура источника обязана быть своей.
+   */
+  copyResetFields?: ReadonlyArray<string>;
 }
 
 /**
@@ -78,6 +91,36 @@ function createLoadedState<T extends { url: string }>(
   return cloneDeep(toMerged(options.getInitialState(), normalizedState));
 }
 
+/**
+ * Собирает состояние формы создания из чужой записи: та же нормализация, что
+ * при загрузке на редактирование, но без полей, которые копия не наследует.
+ * В разделах с версиями копия сразу становится версией исходной записи.
+ */
+function createCopiedState<T extends { url: string }>(
+  options: WorkshopFormOptions<T>,
+  rawState: Record<string, unknown>,
+  sourceUrl: string,
+): T {
+  const isVersioned = isVersionedWorkshopSection(options.actionUrl);
+
+  return createLoadedState(
+    {
+      ...options,
+      normalizeLoaded: (raw) => {
+        const copied = omitWorkshopCopyFields(
+          options.normalizeLoaded ? options.normalizeLoaded(raw) : raw,
+          options.copyResetFields,
+        );
+
+        return isVersioned
+          ? withWorkshopCopyBaseUrl(copied, sourceUrl)
+          : copied;
+      },
+    },
+    rawState,
+  );
+}
+
 export function useWorkshopForm<T extends { url: string }>(
   options: WorkshopFormOptions<T>,
 ) {
@@ -116,6 +159,11 @@ export function useWorkshopForm<T extends { url: string }>(
   );
 
   const isEditForm = computed(() => entityId.value !== undefined);
+
+  /** Url записи, на основе которой создаётся новая; только в режиме создания. */
+  const copySourceUrl = computed(() =>
+    isEditForm.value ? undefined : readWorkshopCopySource(route.query),
+  );
 
   const actionUrl = computed(() => {
     if (isEditForm.value) {
@@ -157,48 +205,99 @@ export function useWorkshopForm<T extends { url: string }>(
       : toValue(state),
   );
 
-  const { refresh: reset } = useAsyncData(async () => {
-    if (isEditForm.value) {
-      try {
-        const rawResponse = await $fetch<T>(`${actionUrl.value}/raw`);
+  /**
+   * Загружает запись-образец для формы создания. При ошибке сообщает о ней и
+   * возвращает `undefined`: форма откроется пустой, как обычное создание.
+   */
+  async function loadCopiedState(sourceUrl: string): Promise<T | undefined> {
+    try {
+      const rawResponse = await $fetch<unknown>(
+        `${_options.actionUrl}/${encodeURIComponent(sourceUrl)}/raw`,
+      );
 
-        const rawData = isRecord(rawResponse) ? rawResponse : {};
+      const copiedState = createCopiedState(
+        _options,
+        isRecord(rawResponse) ? rawResponse : {},
+        sourceUrl,
+      );
 
-        const loadedState = createLoadedState(_options, rawData);
+      $toast.add({
+        title: `${WORKSHOP_COPY_LABELS.loadedTitle} «${sourceUrl}»`,
+        description: WORKSHOP_COPY_LABELS.loadedDescription,
+        color: 'info',
+      });
 
-        state.value = loadedState;
-        previousState.value = cloneDeep(loadedState);
-        clearSelectedRevision();
-        await refreshRevisions();
-      } catch (error) {
-        consola.error(error);
+      return copiedState;
+    } catch (error) {
+      consola.error(error);
 
-        $toast.add({
-          title: 'Ошибка данных',
-          description: 'При попытке отобразить форму произошла ошибка',
-          color: 'error',
-          actions: [
-            {
-              icon: 'tabler:reload',
-              label: 'Перезагрузить',
-              onClick: withModifiers(reset, ['left', 'exact', 'prevent']),
-            },
-          ],
-        });
-      }
-    } else {
-      // Режим создания: `state`/`previousState` живут в useState всю сессию SPA,
-      // поэтому форма может держать данные предыдущей открытой записи ТОГО ЖЕ
-      // раздела. Явно сбрасываем к начальному состоянию — иначе «Создать»
-      // открывается предзаполненным прошлой записью (в edit-режиме это делает
-      // загрузка /raw).
-      const initialState = _options.getInitialState();
+      $toast.add({
+        title: WORKSHOP_COPY_LABELS.errorTitle,
+        description: WORKSHOP_COPY_LABELS.errorDescription,
+        color: 'error',
+      });
 
-      state.value = initialState;
-      previousState.value = cloneDeep(initialState);
-      clearSelectedRevision();
+      return undefined;
     }
-  });
+  }
+
+  const { refresh: reset } = useAsyncData(
+    async () => {
+      if (isEditForm.value) {
+        try {
+          const rawResponse = await $fetch<T>(`${actionUrl.value}/raw`);
+
+          const rawData = isRecord(rawResponse) ? rawResponse : {};
+
+          const loadedState = createLoadedState(_options, rawData);
+
+          state.value = loadedState;
+          previousState.value = cloneDeep(loadedState);
+          clearSelectedRevision();
+          await refreshRevisions();
+        } catch (error) {
+          consola.error(error);
+
+          $toast.add({
+            title: 'Ошибка данных',
+            description: 'При попытке отобразить форму произошла ошибка',
+            color: 'error',
+            actions: [
+              {
+                icon: 'tabler:reload',
+                label: 'Перезагрузить',
+                onClick: withModifiers(reset, ['left', 'exact', 'prevent']),
+              },
+            ],
+          });
+        }
+      } else {
+        // Режим создания: `state`/`previousState` живут в useState всю сессию SPA,
+        // поэтому форма может держать данные предыдущей открытой записи ТОГО ЖЕ
+        // раздела. Явно сбрасываем к начальному состоянию — иначе «Создать»
+        // открывается предзаполненным прошлой записью (в edit-режиме это делает
+        // загрузка /raw).
+        //
+        // Создание на основе другой записи (`?from=<url>`) заполняет форму её
+        // данными, а «сохранённым» оставляет начальное состояние: иначе форма
+        // сочла бы копию неизменённой и ответила бы «Нечего сохранять».
+        const initialState = _options.getInitialState();
+
+        const copiedState = copySourceUrl.value
+          ? await loadCopiedState(copySourceUrl.value)
+          : undefined;
+
+        state.value = copiedState ?? initialState;
+        previousState.value = cloneDeep(initialState);
+        clearSelectedRevision();
+      }
+    },
+    {
+      // Переход между «создать» и «создать на основе» не пересоздаёт страницу:
+      // без слежения форма осталась бы с прежним содержимым.
+      watch: [copySourceUrl],
+    },
+  );
 
   async function onSubmit(): Promise<void> {
     if (!isFormEdited.value) {

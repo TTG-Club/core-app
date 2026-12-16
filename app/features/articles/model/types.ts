@@ -4,8 +4,17 @@ import type { RatingValue } from '~ui/rating';
 /** Ключ типа записи: новость или статья. */
 export type ArticleType = 'NEWS' | 'ARTICLE';
 
-/** Ключ статуса записи в ОТВЕТАХ API (для бейджа состояния). */
-export type ArticleStatus = 'DRAFT' | 'SCHEDULED' | 'ACTIVE' | 'INACTIVE';
+/**
+ * Ключ статуса записи в ОТВЕТАХ API (только для бейджа состояния). `SOCIAL_ONLY` — активная
+ * запись, которая не показывается на сайте (`publishToSite: false`), а живёт
+ * только в соцсетях.
+ */
+export type ArticleStatus =
+  | 'DRAFT'
+  | 'SCHEDULED'
+  | 'ACTIVE'
+  | 'SOCIAL_ONLY'
+  | 'INACTIVE';
 
 /** Режим активной публикации в редакторе: опубликовать сейчас / запланировать. */
 export type ArticlePublishMode = 'now' | 'schedule';
@@ -33,8 +42,9 @@ export type ArticleGrouping = 'NONE';
 /** Значение фильтра по типу (включая «все»). */
 export type ArticleTypeFilter = 'all' | ArticleType;
 
-/** Ключ флага кросс-постинга в `ArticleRequest` (канал публикации в соцсеть). */
+/** Ключ флага канала публикации в `ArticleRequest`: сайт или соцсеть. */
 export type ArticlePublishChannel =
+  | 'publishToSite'
   | 'publishToTelegram'
   | 'publishToDiscord'
   | 'publishToVk';
@@ -70,6 +80,8 @@ export type ArticleTelegramFormat = 'INSTANT_VIEW' | 'FULL_TEXT';
  * - `publishDateTime` — при `draft=false, active=true` будущая дата = запланирована,
  *   не задана = «сейчас»;
  * - `accessibleByLink` — при `draft=false, active=false` (неактивна) открыть по прямой ссылке;
+ * - `publishToSite` — показывать запись на сайте. false — запись уходит только в
+ *   отмеченные соцсети, в ленте сайта её нет и по адресу на сайте она не открывается;
  * - `publishToTelegram` — при сохранении продублировать новость в Telegram-канал;
  * - `telegramFormat` — вид поста в Telegram (учитывается при `publishToTelegram`);
  * - `telegramSummaryEnabled` — добавить под карточку Instant View короткую выжимку
@@ -97,6 +109,7 @@ export interface ArticleRequest {
   draft: boolean;
   active: boolean;
   accessibleByLink: boolean;
+  publishToSite: boolean;
   publishToTelegram: boolean;
   telegramFormat: ArticleTelegramFormat;
   telegramSummaryEnabled: boolean;
@@ -126,6 +139,7 @@ export interface ArticleShortResponse {
   status: ArticleStatus;
   statusName: string;
   accessibleByLink: boolean;
+  publishToSite: boolean;
   title: string;
   publishDateTime: string | null;
   previewImageUrl: string | null;
@@ -150,6 +164,7 @@ export interface ArticleDetailedResponse {
   status: ArticleStatus;
   statusName: string;
   accessibleByLink: boolean;
+  publishToSite: boolean;
   title: string;
   previewImageUrl: string | null;
   videoUrl: string | null;

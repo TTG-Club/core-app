@@ -6,7 +6,7 @@
 
   import { CommentsBlock } from '~comments/section';
   import { AppFooter } from '~infrastructure/footer';
-  import { SourceTag } from '~ui/source-tag';
+  import { EntityVersionTags, getVersionedEntity } from '~ui/entity-versions';
 
   const {
     copyText = false,
@@ -19,6 +19,7 @@
     swipePaths = undefined,
     commentsPath = undefined,
     wide = false,
+    editUrl = undefined,
   } = defineProps<{
     title: string | undefined;
     copyText?: boolean;
@@ -46,10 +47,29 @@
      * 1320px тесно.
      */
     wide?: boolean;
+    /**
+     * Адрес редактирования записи (`/workshop/classes/paladin-phb`): по нему
+     * рядом с источником показываются её версии из других источников.
+     */
+    editUrl?: string;
   }>();
 
   const { format } = useDayjs();
   const { copy } = useCopyAndShare();
+
+  /**
+   * Открывает другую версию записи её отдельной страницей.
+   *
+   * @param url Адрес версии в том же разделе.
+   */
+  function openVersion(url: string): void {
+    const entity = getVersionedEntity(editUrl);
+
+    if (entity) {
+      navigateTo(`/${entity.section}/${url}`);
+    }
+  }
+
   const navbarHidden = useState('navbar-hidden');
   const route = useRoute();
 
@@ -166,11 +186,10 @@
                 {{ formattedDateTime }}
               </span>
 
-              <SourceTag
-                v-if="source"
-                :source="source"
-                show-tooltip
-                show-group
+              <EntityVersionTags
+                :edit-url
+                :source
+                @select="openVersion"
               />
             </div>
           </div>

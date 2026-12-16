@@ -1,17 +1,28 @@
 <script setup lang="ts">
+  import type { ArmorClassModifier } from '~initiative/model';
+
   import { clamp } from 'es-toolkit';
 
   import {
     DEFAULT_ARMOR_CLASS,
+    formatArmorClassBreakdown,
+    getArmorClassToneClass,
     MAX_ARMOR_CLASS,
     MIN_ARMOR_CLASS,
+    sumArmorClassModifiers,
   } from '~initiative/model';
 
   import ParticipantStatTile from './ParticipantStatTile.vue';
 
-  const { current = undefined, disabled = false } = defineProps<{
+  const {
+    current = undefined,
+    modifiers = [],
+    disabled = false,
+  } = defineProps<{
     /** КД игрока (нет записи — не задан, в плитке прочерк). */
     current?: number;
+    /** Временные поправки КД от наложенных эффектов: в плитке итог с ними. */
+    modifiers?: Array<ArmorClassModifier>;
     disabled?: boolean;
   }>();
 
@@ -21,8 +32,20 @@
 
   const isOpen = ref(false);
 
+  const bonus = computed(() => sumArmorClassModifiers(modifiers));
+
+  const toneClass = computed(() => getArmorClassToneClass(bonus.value));
+
   const display = computed(() =>
-    current !== undefined ? String(current) : '—',
+    current !== undefined ? String(current + bonus.value) : '—',
+  );
+
+  // В попапе правится КД без эффектов, поэтому под полем — во что он
+  // превращается с наложенными эффектами.
+  const breakdown = computed(() =>
+    current !== undefined && bonus.value !== 0
+      ? formatArmorClassBreakdown(current, modifiers)
+      : '',
   );
 
   const draft = ref<number | null>(DEFAULT_ARMOR_CLASS);
@@ -69,28 +92,37 @@
         label="КД"
         class="w-full transition-colors hover:border-accented"
       >
-        {{ display }}
+        <span :class="toneClass">{{ display }}</span>
       </ParticipantStatTile>
     </button>
 
     <template #content>
-      <div class="flex w-44 items-center gap-2 p-3">
-        <UInputNumber
-          v-model="draft"
-          :min="MIN_ARMOR_CLASS"
-          :max="MAX_ARMOR_CLASS"
-          class="flex-1"
-          aria-label="КД игрока"
-          @keydown.enter.prevent="applyDraft"
-        />
+      <div class="flex w-56 flex-col gap-1 p-3">
+        <div class="flex items-center gap-2">
+          <UInputNumber
+            v-model="draft"
+            :min="MIN_ARMOR_CLASS"
+            :max="MAX_ARMOR_CLASS"
+            class="flex-1"
+            aria-label="КД игрока"
+            @keydown.enter.prevent="applyDraft"
+          />
 
-        <UButton
-          color="neutral"
-          variant="subtle"
-          @click.left.exact.prevent="applyDraft"
+          <UButton
+            color="neutral"
+            variant="subtle"
+            @click.left.exact.prevent="applyDraft"
+          >
+            ОК
+          </UButton>
+        </div>
+
+        <span
+          v-if="breakdown"
+          class="text-xs text-dimmed"
         >
-          ОК
-        </UButton>
+          Без эффектов. С ними: {{ breakdown }}
+        </span>
       </div>
     </template>
   </UPopover>

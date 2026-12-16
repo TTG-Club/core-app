@@ -1,5 +1,6 @@
 import type {
   BugReportCreateRequest,
+  BugReportScreenshot,
   BugReportType,
   TextSelection,
 } from '../model';
@@ -9,9 +10,11 @@ import { v4 as createUuid } from 'uuid';
 import {
   BUG_REPORT_API_URL,
   BUG_REPORT_MODAL_TEXTS,
+  BUG_REPORT_SCREENSHOTS_FORM_FIELD,
   BUG_REPORT_SUBMIT_ERROR_DESC,
   BUG_REPORT_SUBMIT_ERROR_TITLE,
   BUG_REPORT_TYPE_ICONS,
+  MAX_BUG_REPORT_SCREENSHOTS,
   SCREENSHOT_EXPORT_MIME,
   SCREENSHOT_FILE_NAME_PNG,
   SCREENSHOT_FILE_NAME_WEBP,
@@ -49,7 +52,7 @@ function getScreenshotFileName(blob: Blob): string {
 /**
  * Композабл для управления состоянием баг-репорта.
  *
- * Оркестрирует поток: открытие модалки → вставка скриншота → отправка.
+ * Оркестрирует поток: открытие модалки → вставка скриншотов → отправка.
  * Использует `useState` для глобального реактивного состояния.
  */
 export function useBugReport() {
@@ -58,7 +61,12 @@ export function useBugReport() {
   const $toast = useToast();
 
   const isModalOpen = useState('bug-report:modal-open', () => false);
-  const screenshot = useState<Blob | null>('bug-report:screenshot', () => null);
+
+  const screenshots = useState<Array<BugReportScreenshot>>(
+    'bug-report:screenshots',
+    () => [],
+  );
+
   const capturedPageUrl = useState('bug-report:page-url', () => '');
 
   const textSelection = useState<TextSelection | null>(
@@ -122,7 +130,7 @@ export function useBugReport() {
    */
   function cancel(): void {
     isModalOpen.value = false;
-    screenshot.value = null;
+    screenshots.value = [];
     capturedPageUrl.value = '';
     textSelection.value = null;
   }
@@ -130,17 +138,17 @@ export function useBugReport() {
   /**
    * Отправляет баг-репорт или пожелание на сервер.
    *
-   * Формирует FormData с JSON-объектом запроса и файлом скриншота,
+   * Формирует FormData с JSON-объектом запроса и файлами скриншотов по порядку,
    * передает JWT-токен авторизации из кук при его наличии.
    * Возвращает true при успешной отправке и false при ошибке.
    *
    * @param description Описание в исходнике разметки.
-   * @param screenshotBlob Скриншот с пометками, если приложен.
+   * @param screenshotBlobs Скриншоты с пометками в порядке миниатюр.
    * @param type Тип записи: баг или пожелание.
    */
   async function submit(
     description: string,
-    screenshotBlob: Blob | null,
+    screenshotBlobs: ReadonlyArray<Blob>,
     type: BugReportType,
   ): Promise<boolean> {
     const userTokenCookie = useCookie<string | null>('ttg-user-token');
@@ -166,11 +174,11 @@ export function useBugReport() {
       new Blob([JSON.stringify(requestData)], { type: 'application/json' }),
     );
 
-    if (screenshotBlob) {
+    for (const blob of screenshotBlobs) {
       formData.append(
-        'screenshot',
-        screenshotBlob,
-        getScreenshotFileName(screenshotBlob),
+        BUG_REPORT_SCREENSHOTS_FORM_FIELD,
+        blob,
+        getScreenshotFileName(blob),
       );
     }
 
@@ -211,18 +219,38 @@ export function useBugReport() {
     }
   }
 
+  /** Можно ли приложить ещё один скриншот */
+  const canAddScreenshot = computed(
+    () => screenshots.value.length < MAX_BUG_REPORT_SCREENSHOTS,
+  );
+
   /**
-   * Устанавливает новый скриншот из буфера обмена.
+   * Прикладывает скриншот в конец списка.
+   *
+   * @param blob Изображение из буфера обмена или файла.
+   * @returns Ключ нового скриншота или `null`, если скриншотов уже максимум.
    */
-  function setScreenshot(blob: Blob): void {
-    screenshot.value = blob;
+  function addScreenshot(blob: Blob): string | null {
+    if (!canAddScreenshot.value) {
+      return null;
+    }
+
+    const id = createUuid();
+
+    screenshots.value = [...screenshots.value, { id, blob }];
+
+    return id;
   }
 
   /**
-   * Удаляет текущий скриншот.
+   * Убирает скриншот из списка.
+   *
+   * @param id Ключ скриншота.
    */
-  function clearScreenshot(): void {
-    screenshot.value = null;
+  function removeScreenshot(id: string): void {
+    screenshots.value = screenshots.value.filter(
+      (screenshot) => screenshot.id !== id,
+    );
   }
 
   /**
@@ -234,14 +262,15 @@ export function useBugReport() {
 
   return {
     isModalOpen,
-    screenshot: readonly(screenshot),
+    screenshots: readonly(screenshots),
+    canAddScreenshot,
     capturedPageUrl: readonly(capturedPageUrl),
     textSelection: readonly(textSelection),
 
     openReport,
     openReportWithSelection,
-    setScreenshot,
-    clearScreenshot,
+    addScreenshot,
+    removeScreenshot,
     clearTextSelection,
     cancel,
     submit,

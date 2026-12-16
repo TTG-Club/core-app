@@ -9,6 +9,7 @@
     SOURCE_ACRONYM_HELP,
     SOURCE_ACRONYM_RESTORE_ICON,
     SOURCE_ACRONYM_RESTORE_LABEL,
+    SOURCE_COPY_RESET_FIELDS,
   } from '~sources/types';
   import { DatePicker } from '~ui/date-picker';
   import { EditorFormControls } from '~ui/editor';
@@ -54,6 +55,7 @@
     useWorkshopForm<SourceCreate>({
       actionUrl: '/api/v2/source',
       getInitialState,
+      copyResetFields: SOURCE_COPY_RESET_FIELDS,
     });
 
   const route = useRoute();

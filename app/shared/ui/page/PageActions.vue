@@ -2,6 +2,7 @@
   import type { RouteLocationRaw } from 'vue-router';
 
   import { DmScreenAddButton } from '~dm-screen/add-button';
+  import { WorkshopCopyButton } from '~workshop/copy/ui';
 
   import { CopyButton, CopyMarkdownButton } from '../copy-button';
 
@@ -77,6 +78,11 @@
       no-rel
     />
   </UTooltip>
+
+  <WorkshopCopyButton
+    v-if="editUrl"
+    :edit-url="editUrl"
+  />
 
   <DmScreenAddButton :url="route.path" />
 

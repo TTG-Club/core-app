@@ -4,15 +4,19 @@
   import { MarkupRender } from '~ui/markup';
 
   import {
+    ADMIN_BUG_SCREENSHOT_ALT,
     BUG_REPORT_ANONYMOUS_USER_GENITIVE,
+    getAdminBugScreenshotModalTitle,
+    getBugReportScreenshotsBlockTitle,
+    getBugReportScreenshotUrls,
     parseSelectedText,
     toBugReportDescriptionBlocks,
   } from '../../model';
-  import { BugReportScreenshotModal } from '../../screenshot';
+  import { BugReportScreenshotGallery } from '../../screenshot';
 
   /**
    * Содержимое самого репорта: страница, описание, выделенный фрагмент и
-   * скриншот. Вынесено из детального просмотра, потому что у репортов со
+   * скриншоты. Вынесено из детального просмотра, потому что у репортов со
    * снимком метрик это содержимое живёт во вкладке рядом с диагностикой.
    */
   const { bugReport } = defineProps<{
@@ -20,7 +24,20 @@
     bugReport: BugReportResponse;
   }>();
 
-  const isImageModalOpen = ref(false);
+  /** Все скриншоты записи по порядку */
+  const screenshotUrls = computed(() => getBugReportScreenshotUrls(bugReport));
+
+  /** Заголовок блока: «Скриншот» или «Скриншоты» */
+  const screenshotsTitle = computed(() =>
+    getBugReportScreenshotsBlockTitle(screenshotUrls.value.length),
+  );
+
+  /** Заголовок окна просмотра с автором репорта */
+  const screenshotModalTitle = computed(() =>
+    getAdminBugScreenshotModalTitle(
+      bugReport.userLogin || BUG_REPORT_ANONYMOUS_USER_GENITIVE,
+    ),
+  );
 
   /** Абзацы описания для рендера разметки: новые репорты — с оформлением, старые — текст. */
   const descriptionBlocks = computed(() =>
@@ -33,13 +50,6 @@
   const parsedSelection = computed<ParsedSelection>(() =>
     parseSelectedText(bugReport.selectedText ?? ''),
   );
-
-  /**
-   * Открывает модальное окно просмотра скриншота.
-   */
-  function openScreenshotModal(): void {
-    isImageModalOpen.value = true;
-  }
 </script>
 
 <template>
@@ -114,34 +124,20 @@
       </blockquote>
     </div>
 
-    <!-- Скриншот -->
+    <!-- Скриншоты -->
     <div
-      v-if="bugReport.screenshotUrl"
+      v-if="screenshotUrls.length"
       class="space-y-2"
     >
       <div class="text-xs font-medium tracking-wide text-muted uppercase">
-        Скриншот
+        {{ screenshotsTitle }}
       </div>
 
-      <div
-        class="relative max-w-2xl overflow-hidden rounded-xl border border-default bg-muted transition-colors hover:border-accented"
-      >
-        <img
-          :src="bugReport.screenshotUrl"
-          alt="Скриншот ошибки"
-          class="max-h-[350px] w-full cursor-pointer object-contain"
-          @click.left.exact.prevent="openScreenshotModal"
-        />
-      </div>
+      <BugReportScreenshotGallery
+        :urls="screenshotUrls"
+        :title="screenshotModalTitle"
+        :alt="ADMIN_BUG_SCREENSHOT_ALT"
+      />
     </div>
-
-    <!-- Окно полного скриншота -->
-    <BugReportScreenshotModal
-      v-if="bugReport.screenshotUrl"
-      v-model:open="isImageModalOpen"
-      :url="bugReport.screenshotUrl"
-      :title="`Скриншот баг-репорта от ${bugReport.userLogin || BUG_REPORT_ANONYMOUS_USER_GENITIVE}`"
-      alt="Скриншот ошибки в оригинальном размере"
-    />
   </div>
 </template>

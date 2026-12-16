@@ -127,6 +127,7 @@
     <EditorBaseInfo
       v-model="state"
       section="species"
+      :is-child="!!state.parent"
     />
 
     <!-- Вкладки не размонтируются: поля скрытых вкладок остаются в форме, и
