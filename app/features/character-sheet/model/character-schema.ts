@@ -36,6 +36,7 @@ import {
   EXHAUSTION_LEVEL_MIN,
   INVENTORY_QUANTITY_MAX,
   INVENTORY_QUANTITY_MIN,
+  LANGUAGE_NAME_BY_LEGACY_NAME,
   LEGACY_LANGUAGE_GROUPS,
   LEGACY_NOTE_ID,
   LEGACY_STEALTH_DISADVANTAGE_ARMOR_URLS,
@@ -218,6 +219,26 @@ const toolProficiencySchema = z.union([
 ]);
 
 /**
+ * Нынешнее название языка. Незнакомая запись (свой язык) остаётся как есть.
+ *
+ * @param name название языка из записи листа.
+ * @returns название языка по справочнику сайта.
+ */
+function toCurrentLanguageName(name: string): string {
+  return LANGUAGE_NAME_BY_LEGACY_NAME.get(name) ?? name;
+}
+
+/**
+ * Языки записи листа: прежние названия приходят к нынешним. Журнал выдач и
+ * снимок черты переводятся вместе с самими владениями — иначе снятие источника
+ * не нашло бы выданный им язык.
+ */
+const languageNamesSchema = z
+  .array(z.string())
+  .catch([])
+  .transform((names) => names.map(toCurrentLanguageName));
+
+/**
  * Набор выданных владений. Отдельная схема на два случая: журнал выдач листа и
  * снимок владений на записи черты.
  */
@@ -225,7 +246,7 @@ const grantedProficienciesSchema = z.object({
   armor: z.array(z.string()).catch([]),
   weapons: z.array(z.string()).catch([]),
   tools: z.array(toolProficiencySchema).catch([]),
-  languages: z.array(z.string()).catch([]),
+  languages: languageNamesSchema,
   // Навыки появились в выдаче позже прочего: у записей без поля их просто нет.
   skills: z.array(z.string()).catch([]),
   // Компетентность — ещё позже, вместе с выбором игрока при взятии черты.
@@ -456,7 +477,12 @@ const featureSchema = z.object({
   // Листы до учёта уровня умений его не хранят: снятие уровня такие записи не
   // трогает, пока уровень не будет взят заново.
   level: z.coerce.number().nullable().catch(null),
-  choice: z.string().nullable().catch(null),
+  // Выбранный в умении язык записан названием, несколько — через запятую.
+  choice: z
+    .string()
+    .transform((text) => text.split(', ').map(toCurrentLanguageName).join(', '))
+    .nullable()
+    .catch(null),
   // Снимок механики черты; у записей до её появления поля нет — такая черта
   // лист не двигает, пока её не добавят заново.
   modifiers: featModifiersSchema,
@@ -480,9 +506,9 @@ const featureSchema = z.object({
   // поля нет — такой список взят целиком.
   classSpellListMode: z.enum(['all', 'chosen']).optional().catch(undefined),
   // Ответы игрока на выборы черты по ключу выбора; у записей до их появления
-  // поля нет.
+  // поля нет. Среди ответов бывают языки, поэтому их названия тоже обновляются.
   choiceAnswers: z
-    .record(z.string(), z.array(z.string()).catch([]))
+    .record(z.string(), languageNamesSchema)
     .optional()
     .catch(undefined),
   // Прибавки к характеристикам, уже применённые чертой; у записей до них поля
@@ -975,10 +1001,7 @@ const proficienciesSchema = z
     weaponMasteries: z.array(z.string()).catch([]),
     masteryProperties: z.array(z.string()).catch([]),
     tools: z.array(toolProficiencySchema).catch([]),
-    languages: z
-      .array(z.string())
-      .catch([])
-      .transform(toLanguagesWithoutLegacyGroups),
+    languages: languageNamesSchema.transform(toLanguagesWithoutLegacyGroups),
   })
   .catch(() => structuredClone(DEFAULT_CHARACTER.proficiencies));
 
