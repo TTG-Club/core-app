@@ -3,6 +3,7 @@
 
   import {
     GALLERY_PLACEHOLDER_COUNT,
+    UPLOAD_GALLERY_HINT,
     UPLOAD_PLACEHOLDER_IMAGE,
     UPLOAD_SUCCESS_DESCRIPTION,
     UPLOAD_SUCCESS_TITLE,
@@ -55,27 +56,6 @@
   }
 
   /**
-   * Загрузка картинки по ссылке: data-URL браузер читает сам, остальное
-   * скачивает сервер.
-   *
-   * @param url ссылка на картинку.
-   * @returns ссылка на загруженный файл или null.
-   */
-  async function uploadByUrl(url: string): Promise<string | null> {
-    if (!url.startsWith('data:')) {
-      return uploadImageByUrl(url);
-    }
-
-    try {
-      return await uploadImage(await getFileFromDataUrl(url));
-    } catch (error) {
-      consola.error(error);
-
-      return null;
-    }
-  }
-
-  /**
    * Загружает по очереди файлы и ссылки на картинки и дописывает их в
    * галерею.
    *
@@ -98,7 +78,7 @@
       }
 
       for (const link of images.urls) {
-        const url = await uploadByUrl(link);
+        const url = await uploadImageByUrl(link);
 
         if (url) {
           appendImage(url);
@@ -120,62 +100,10 @@
     handleImages({ files: Array.from(files ?? []), urls: [] }),
   );
 
-  /**
-   * Перетаскивание принимаем любое: с другого сайта браузер отдаёт не файл,
-   * а ссылку и HTML с тегом картинки. Что из этого картинка — разберёт
-   * `getTransferImages`.
-   *
-   * @param items содержимое перетаскивания.
-   * @returns true, если есть что разбирать.
-   */
-  function isDropAcceptable(items: DataTransferItemList): boolean {
-    return items.length > 0;
-  }
-
-  /**
-   * Сброс в дропзону: файлы с диска, картинки и ссылки с других сайтов.
-   *
-   * @param _files файлы, которые нашла `useDropZone`.
-   * @param event событие сброса.
-   */
-  function handleDrop(_files: File[] | null, event: DragEvent): void {
-    handleImages(getTransferImages(event.dataTransfer));
-  }
-
-  const { isOverDropZone } = useDropZone(dropZoneRef, {
-    checkValidity: isDropAcceptable,
-    multiple: true,
-    onDrop: handleDrop,
+  const { isOverDropZone } = useImageTransferZone(dropZoneRef, {
+    onImages: handleImages,
+    isDisabled: isBusy,
   });
-
-  /**
-   * Вставка из буфера обмена: скопированная картинка или ссылка на неё.
-   * В полях ввода вставку не перехватываем — там она нужна как текст.
-   *
-   * @param event событие вставки.
-   */
-  function handlePaste(event: ClipboardEvent): void {
-    const { target } = event;
-
-    const isInsideDropZone =
-      target instanceof Node && !!dropZoneRef.value?.contains(target);
-
-    if (!isInsideDropZone && isEditableTarget(target)) {
-      return;
-    }
-
-    const images = getTransferImages(event.clipboardData);
-
-    if (!images.files.length && !images.urls.length) {
-      return;
-    }
-
-    event.preventDefault();
-
-    handleImages(images);
-  }
-
-  useEventListener(document, 'paste', handlePaste);
 
   /**
    * Клик по дропзоне. Пока идёт загрузка, диалог выбора не открываем.
@@ -221,8 +149,7 @@
       v-else
       class="text-sm"
     >
-      Перетащи картинку с компьютера или другого сайта, вставь её через Ctrl+V
-      или нажми сюда, чтобы выбрать файл. Форматы: .webp, .jpg, .jpeg, .png
+      {{ UPLOAD_GALLERY_HINT }}
     </span>
   </div>
 
