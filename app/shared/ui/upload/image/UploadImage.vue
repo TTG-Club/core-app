@@ -1,5 +1,8 @@
 <script setup lang="ts">
+  import type { TransferImages } from '~/utils/getTransferImages';
+
   import {
+    UPLOAD_SINGLE_HINT,
     UPLOAD_SUCCESS_DESCRIPTION,
     UPLOAD_SUCCESS_TITLE,
   } from '../constants';
@@ -40,26 +43,31 @@
   // картинки (гонка «прикрепил и сразу опубликовал»).
   const uploadingModel = defineModel<boolean>('uploading', { default: false });
 
-  const { isUploading, uploadImage, removeImage } = useImageUpload({
-    section: () => section,
-    maxSize: () => maxSize,
-  });
+  const { isUploading, uploadImage, uploadImageByUrl, removeImage } =
+    useImageUpload({
+      section: () => section,
+      maxSize: () => maxSize,
+    });
 
   syncRef(isUploading, uploadingModel, { direction: 'ltr' });
 
   /**
-   * Загрузка выбранного (или перетащенного) файла.
+   * Загрузка одной картинки: файла с диска или из буфера, либо ссылки с
+   * другого сайта. Из нескольких берём первую — поле держит одну картинку.
    *
-   * @param files выбор из диалога или из перетаскивания.
+   * @param images файлы и ссылки.
    */
-  async function handleFiles(files: File[] | FileList) {
-    const file = Array.from(files)[0];
+  async function handleImages(images: TransferImages): Promise<void> {
+    const [file] = images.files;
+    const [link] = images.urls;
 
-    if (!file) {
-      return;
+    let uploadedUrl: string | null = null;
+
+    if (file) {
+      uploadedUrl = await uploadImage(file);
+    } else if (link) {
+      uploadedUrl = await uploadImageByUrl(link);
     }
-
-    const uploadedUrl = await uploadImage(file);
 
     if (!uploadedUrl) {
       return;
@@ -99,13 +107,19 @@
     multiple: false,
   });
 
-  onChange((files) => handleFiles(files || []));
+  onChange((files) =>
+    handleImages({ files: Array.from(files ?? []), urls: [] }),
+  );
 
-  const { isOverDropZone } = useDropZone(dropZoneRef, {
-    dataTypes: IMAGE_UPLOAD_TYPES,
-    multiple: false,
-    onDrop: (files) => handleFiles(files || []),
+  const { isOverDropZone } = useImageTransferZone(dropZoneRef, {
+    onImages: handleImages,
+    isDisabled: isUploading,
   });
+
+  // Пока над зоной тащат картинку, рамка подсвечена, как при наведении мыши.
+  const dropZoneBorderClass = computed(() =>
+    isOverDropZone.value ? 'border-primary' : 'border-default',
+  );
 
   /**
    * Клик по дропзоне. Пока идёт загрузка, диалог выбора не открываем:
@@ -125,10 +139,11 @@
   <div class="flex flex-col gap-4">
     <div
       ref="dropZoneRef"
+      tabindex="0"
       :class="[
-        'w-full bg-muted p-6 text-center transition-colors',
-        'rounded-lg border-2 border-dashed border-default hover:border-primary',
-        isOverDropZone ? 'hover:border-primary' : undefined,
+        'w-full bg-muted p-6 text-center transition-colors outline-none',
+        'rounded-lg border-2 border-dashed hover:border-primary focus-visible:border-primary',
+        dropZoneBorderClass,
       ]"
       @click.left.exact.prevent="handleDropZoneClick"
     >
@@ -148,8 +163,7 @@
         v-else
         class="text-sm"
       >
-        Перетащи или нажми сюда, чтобы загрузить картинку в форматах: .webp,
-        .jpg, .jpeg, .png
+        {{ UPLOAD_SINGLE_HINT }}
       </span>
     </div>
 
