@@ -182,16 +182,27 @@ export function useImageUpload(options: ImageUploadOptions) {
   }
 
   /**
-   * Загрузка картинки по ссылке с чужого сайта: файл скачивает сервер,
-   * браузеру его не прочитать из-за CORS.
+   * Загрузка картинки по ссылке. Data-URL браузер читает сам и грузит как
+   * обычный файл; картинку с чужого сайта скачивает сервер — браузеру её не
+   * прочитать из-за CORS.
    *
-   * @param url ссылка на картинку.
+   * @param url ссылка на картинку: http(s) или data-URL.
    * @returns ссылка на загруженный файл; null — загрузка не удалась
    * (пользователь уже увидел тост).
    */
   async function uploadImageByUrl(url: string): Promise<string | null> {
     if (isUploading.value) {
       return null;
+    }
+
+    if (url.startsWith('data:')) {
+      try {
+        return await uploadImage(await getFileFromDataUrl(url));
+      } catch (error) {
+        notifyError(error);
+
+        return null;
+      }
     }
 
     isUploading.value = true;
