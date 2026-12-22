@@ -1,4 +1,5 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue';
+import type { LocationQuery } from 'vue-router';
 
 import type { FetchStatusValue } from '~/shared/consts';
 import type { DetailPaneNeighbours } from '~ui/detail-pane';
@@ -6,6 +7,7 @@ import type { DetailPaneNeighbours } from '~ui/detail-pane';
 import { omit } from 'es-toolkit';
 
 import { useLayoutWidth } from '~/composables/useLayoutWidth';
+import { useRestoredFilterQuery } from '~/composables/useRestoredFilterQuery';
 import { useSectionPaths } from '~/composables/useSectionNeighbours';
 import { FetchStatus } from '~/shared/consts';
 import { createLruCache } from '~/utils/createLruCache';
@@ -329,24 +331,43 @@ export function useSectionDetail<TDetail>(
     }
   });
 
-  // Запрос списка — весь query, кроме самой карточки: фильтры, источники и
-  // поиск синхронизируются в адрес.
-  const listQuery = computed(() =>
-    JSON.stringify(
+  /**
+   * Запрос списка — весь query, кроме самой карточки: фильтры, источники и
+   * поиск синхронизируются в адрес.
+   *
+   * @param query Параметры адреса.
+   * @returns Строка для сравнения запросов.
+   */
+  function serializeListQuery(query: LocationQuery): string {
+    return JSON.stringify(
       omit(
-        route.query,
+        query,
         options.contextQueryKey
           ? ['detail', options.contextQueryKey]
           : ['detail'],
       ),
-    ),
-  );
+    );
+  }
+
+  const listQuery = computed(() => serializeListQuery(route.query));
+
+  const restoredFilterQuery = useRestoredFilterQuery();
 
   // Флаг, а не проверка на месте: адрес меняется сразу, а новая выдача
   // приходит позже.
   let isListCheckPending = false;
 
-  watch(listQuery, () => {
+  watch(listQuery, (query) => {
+    const restoredQuery = restoredFilterQuery.value;
+
+    restoredFilterQuery.value = undefined;
+
+    // Фильтр дописал в адрес запомненный выбор, пользователь его не менял:
+    // запись, открытую по ссылке (например, из комментария), не закрываем.
+    if (restoredQuery && serializeListQuery(restoredQuery) === query) {
+      return;
+    }
+
     isListCheckPending = true;
   });
 
@@ -375,7 +396,8 @@ export function useSectionDetail<TDetail>(
    *
    * Запись, которую фильтр убрал из списка, закрывается: иначе справа
    * оставалась бы, например, запись снятого источника, и казалось бы, что
-   * фильтр не сработал. При первой загрузке проверки нет —
+   * фильтр не сработал. При первой загрузке, в том числе когда фильтр сам
+   * возвращает в адрес запомненный выбор, проверки нет —
    * расшаренная ссылка открывает свою запись, даже если та не проходит фильтры
    * получателя.
    */
