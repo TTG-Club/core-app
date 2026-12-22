@@ -40,6 +40,7 @@ import {
   getResourceMax,
   getResourceRecoverySummary,
   getSavingThrowRows,
+  getSkillDisplayName,
   getSkillValue,
   getSpeciesDisplayName,
   getSpeedRows,
@@ -50,6 +51,7 @@ import {
   getWeaponAttackBonus,
   getWeaponDamage,
   isProficientWeapon,
+  sortSkillsByDisplayName,
 } from '../utils';
 import {
   PDF_ABILITY_BOX_HEIGHT,
@@ -314,7 +316,7 @@ function drawAbilitiesPanel(
       for (const [index, abilityRow] of abilityRows.entries()) {
         const savingThrowRow = savingThrowRows[index];
 
-        const skills = character.skills.filter(
+        const skills = sortSkillsByDisplayName(character.skills).filter(
           (skill) => skill.ability === abilityRow.key,
         );
 
@@ -412,7 +414,7 @@ function drawSkillRow(
   });
 
   drawTextLine(page, {
-    text: skill.name,
+    text: getSkillDisplayName(skill),
     left: options.left + PDF_MARK_RADIUS * 2 + 4,
     top: options.top + 2,
     font: context.fonts.regular,

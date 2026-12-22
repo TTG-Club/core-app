@@ -1002,7 +1002,16 @@ export interface CharacterSavingThrow {
 
 /** Навык персонажа. */
 export interface CharacterSkill {
+  /**
+   * Исходное название — ключ навыка: по нему навык находят бонусы предметов,
+   * эффекты и выдачи классов. Переименование его не меняет, иначе все эти связи
+   * порвались бы.
+   */
   name: string;
+
+  /** Название, данное игроком; '' — навык не переименован. */
+  customName: string;
+
   ability: AbilityKey;
   proficiency: SkillProficiencyLevel;
 
@@ -5258,7 +5267,11 @@ export interface SavingThrowRow {
 
 /** Строка списка навыков. */
 export interface SkillRow {
+  /** Исходное название навыка — его ключ. */
   name: string;
+
+  /** Название для вывода: данное игроком либо исходное. */
+  displayName: string;
 
   /** Характеристика навыка: модалка броска даёт подменить её на другую. */
   ability: AbilityKey;

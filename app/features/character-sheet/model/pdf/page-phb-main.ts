@@ -30,12 +30,14 @@ import {
   getMaxHitPoints,
   getPrimarySpeed,
   getSavingThrowRows,
+  getSkillDisplayName,
   getSkillValue,
   getSpeciesDisplayName,
   getToolNames,
   getWeaponAttackBonus,
   getWeaponDamage,
   isProficientWeapon,
+  sortSkillsByDisplayName,
 } from '../utils';
 import { PDF_EMPTY_VALUE, PDF_PERCEPTION_SKILL_NAME } from './constants';
 import {
@@ -727,7 +729,10 @@ function drawAbilityBlock(
     (row) => row.key === ability,
   );
 
-  const skills = character.skills.filter((skill) => skill.ability === ability);
+  const skills = sortSkillsByDisplayName(character.skills).filter(
+    (skill) => skill.ability === ability,
+  );
+
   const rowCount = (savingThrowRow ? 1 : 0) + skills.length;
 
   const height =
@@ -835,7 +840,7 @@ function drawAbilityBlock(
       fill: SKILL_MARK_FILL[skill.proficiency],
       ring: skill.proficiency === 'expertise',
       value: getFormattedBonus(getSkillValue(character, skill)),
-      label: skill.name,
+      label: getSkillDisplayName(skill),
     });
 
     rowTop += PHB_ROW_HEIGHT;
