@@ -1,3 +1,5 @@
+export type { RemoteImage } from './remote';
+
 export {
   getFileForUpload,
   getFileKey,
@@ -7,3 +9,5 @@ export {
   readUploadFormFile,
   S3_PRIVATE_KEY_PREFIX,
 } from './s3';
+
+export { fetchRemoteImage } from './remote';

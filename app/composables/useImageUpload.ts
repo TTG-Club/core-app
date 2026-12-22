@@ -78,7 +78,8 @@ export function useImageUpload(options: ImageUploadOptions) {
 
   const isUploading = ref(false);
 
-  const actionUrl = computed(() => {
+  /** Параметры загрузки: раздел и ограничение размера. */
+  const uploadQuery = computed(() => {
     const params = new URLSearchParams();
     const section = toValue(options.section);
     const maxSize = toValue(options.maxSize);
@@ -91,7 +92,7 @@ export function useImageUpload(options: ImageUploadOptions) {
       params.set('maxSize', maxSize.toString());
     }
 
-    return `/s3/upload?${params.toString()}`;
+    return params.toString();
   });
 
   /**
@@ -165,9 +166,51 @@ export function useImageUpload(options: ImageUploadOptions) {
 
       formData.append('file', file);
 
-      const response = await $fetch(actionUrl.value, {
+      const response = await $fetch(`/s3/upload?${uploadQuery.value}`, {
         method: 'POST',
         body: formData,
+      });
+
+      return uploadResponseSchema.parse(response).url;
+    } catch (error) {
+      notifyError(error);
+
+      return null;
+    } finally {
+      isUploading.value = false;
+    }
+  }
+
+  /**
+   * Загрузка картинки по ссылке. Data-URL браузер читает сам и грузит как
+   * обычный файл; картинку с чужого сайта скачивает сервер — браузеру её не
+   * прочитать из-за CORS.
+   *
+   * @param url ссылка на картинку: http(s) или data-URL.
+   * @returns ссылка на загруженный файл; null — загрузка не удалась
+   * (пользователь уже увидел тост).
+   */
+  async function uploadImageByUrl(url: string): Promise<string | null> {
+    if (isUploading.value) {
+      return null;
+    }
+
+    if (url.startsWith('data:')) {
+      try {
+        return await uploadImage(await getFileFromDataUrl(url));
+      } catch (error) {
+        notifyError(error);
+
+        return null;
+      }
+    }
+
+    isUploading.value = true;
+
+    try {
+      const response = await $fetch(`/s3/upload-url?${uploadQuery.value}`, {
+        method: 'POST',
+        body: { url },
       });
 
       return uploadResponseSchema.parse(response).url;
@@ -227,6 +270,7 @@ export function useImageUpload(options: ImageUploadOptions) {
   return {
     isUploading,
     uploadImage,
+    uploadImageByUrl,
     removeImage,
     copyImage,
   };

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+  import type { TransferImages } from '~/utils/getTransferImages';
+
   import {
     GALLERY_PLACEHOLDER_COUNT,
+    UPLOAD_GALLERY_HINT,
     UPLOAD_PLACEHOLDER_IMAGE,
     UPLOAD_SUCCESS_DESCRIPTION,
     UPLOAD_SUCCESS_TITLE,
@@ -16,7 +19,14 @@
 
   // Проверка файла, сжатие на сервере и тосты ошибок — общие с одиночной
   // загрузкой картинки.
-  const { uploadImage } = useImageUpload({ section: () => section });
+  const { isUploading, uploadImage, uploadImageByUrl } = useImageUpload({
+    section: () => section,
+  });
+
+  /** Идёт пакетная загрузка: флаг держится на всю очередь, а не на один файл. */
+  const isQueueRunning = ref(false);
+
+  const isBusy = computed(() => isQueueRunning.value || isUploading.value);
 
   /**
    * Убирает картинку из галереи. Файл в хранилище не удаляется: форму ещё
@@ -31,25 +41,51 @@
   }
 
   /**
-   * Загружает файлы по одному и дописывает их ссылки в галерею.
+   * Дописывает загруженную картинку в галерею.
    *
-   * @param files выбор из диалога или из перетаскивания.
+   * @param url ссылка на загруженный файл.
    */
-  async function handleFiles(files: File[] | FileList): Promise<void> {
-    for (const file of Array.from(files)) {
-      const url = await uploadImage(file);
+  function appendImage(url: string): void {
+    imagesUploaded.value = [...(imagesUploaded.value ?? []), url];
 
-      if (!url) {
-        continue;
+    $toast.add({
+      color: 'success',
+      title: UPLOAD_SUCCESS_TITLE,
+      description: UPLOAD_SUCCESS_DESCRIPTION,
+    });
+  }
+
+  /**
+   * Загружает по очереди файлы и ссылки на картинки и дописывает их в
+   * галерею.
+   *
+   * @param images файлы и ссылки.
+   */
+  async function handleImages(images: TransferImages): Promise<void> {
+    if (isBusy.value || (!images.files.length && !images.urls.length)) {
+      return;
+    }
+
+    isQueueRunning.value = true;
+
+    try {
+      for (const file of images.files) {
+        const url = await uploadImage(file);
+
+        if (url) {
+          appendImage(url);
+        }
       }
 
-      imagesUploaded.value = [...(imagesUploaded.value ?? []), url];
+      for (const link of images.urls) {
+        const url = await uploadImageByUrl(link);
 
-      $toast.add({
-        color: 'success',
-        title: UPLOAD_SUCCESS_TITLE,
-        description: UPLOAD_SUCCESS_DESCRIPTION,
-      });
+        if (url) {
+          appendImage(url);
+        }
+      }
+    } finally {
+      isQueueRunning.value = false;
     }
   }
 
@@ -60,15 +96,27 @@
     multiple: true,
   });
 
-  onChange((files) => handleFiles(files || []));
+  onChange((files) =>
+    handleImages({ files: Array.from(files ?? []), urls: [] }),
+  );
 
-  const { isOverDropZone } = useDropZone(dropZoneRef, {
-    dataTypes: IMAGE_UPLOAD_TYPES,
-    multiple: true,
-    onDrop: (files) => handleFiles(files || []),
+  const { isOverDropZone } = useImageTransferZone(dropZoneRef, {
+    onImages: handleImages,
+    isDisabled: isBusy,
   });
 
-  // Пока над зоной тащат файл, рамка подсвечена, как при наведении мыши.
+  /**
+   * Клик по дропзоне. Пока идёт загрузка, диалог выбора не открываем.
+   */
+  function handleDropZoneClick(): void {
+    if (isBusy.value) {
+      return;
+    }
+
+    openDialog();
+  }
+
+  // Пока над зоной тащат картинку, рамка подсвечена, как при наведении мыши.
   const dropZoneBorderClass = computed(() =>
     isOverDropZone.value ? 'border-primary' : 'border-default',
   );
@@ -77,16 +125,31 @@
 <template>
   <div
     ref="dropZoneRef"
+    tabindex="0"
     :class="[
-      'w-full bg-muted p-6 text-center transition-colors',
-      'rounded-lg border-2 border-dashed hover:border-primary',
+      'w-full bg-muted p-6 text-center transition-colors outline-none',
+      'rounded-lg border-2 border-dashed hover:border-primary focus-visible:border-primary',
       dropZoneBorderClass,
     ]"
-    @click.left.exact.prevent="openDialog()"
+    @click.left.exact.prevent="handleDropZoneClick"
   >
-    <span class="text-sm">
-      Перетащи или нажми сюда, чтобы загрузить картинку в форматах: .webp, .jpg,
-      .jpeg, .png
+    <span
+      v-if="isBusy"
+      class="flex items-center justify-center gap-2 text-sm"
+    >
+      <UIcon
+        name="tabler:loader-2"
+        class="size-4 animate-spin"
+      />
+
+      Загружаю изображения…
+    </span>
+
+    <span
+      v-else
+      class="text-sm"
+    >
+      {{ UPLOAD_GALLERY_HINT }}
     </span>
   </div>
 

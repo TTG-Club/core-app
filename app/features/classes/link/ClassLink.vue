@@ -5,10 +5,17 @@
   import { useListView } from '~infrastructure/list-presentation/composable';
   import { CardLink } from '~ui/link';
 
+  import { CLASS_CONTEXT_QUERY_KEY } from '../model';
   import { LinkPreview, LinkSubclasses } from './ui';
 
-  const { characterClass } = defineProps<{
+  const { characterClass, contextClassUrl = undefined } = defineProps<{
     characterClass: ClassLinkResponse;
+
+    /**
+     * Класс, от которого открывается подкласс: один подкласс бывает доступен
+     * нескольким классам. У самого класса не задаётся.
+     */
+    contextClassUrl?: string;
   }>();
 
   const { isDesktop } = useDevice();
@@ -28,6 +35,7 @@
     characterClass.url,
     drawer.id,
     () => drawer.open(),
+    { [CLASS_CONTEXT_QUERY_KEY]: contextClassUrl },
   );
 
   const url = computed(() => `/classes/${characterClass.url}`);
