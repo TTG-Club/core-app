@@ -43,6 +43,7 @@
         v-for="link in visibleSubclasses"
         :key="link.url"
         :character-class="link"
+        :context-class-url="url"
         hide-image-on-mobile
       >
         {{ link.url }}
