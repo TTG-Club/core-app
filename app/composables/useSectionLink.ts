@@ -6,11 +6,15 @@
  * @param itemUrl URL элемента (идентификатор в списке).
  * @param drawerId Идентификатор overlay-экземпляра drawer.
  * @param openDrawer Функция открытия drawer.
+ * @param detailQuery Контекст записи, который сплит-панель держит рядом с
+ *   `detail` (класс, от которого открыт подкласс). Ключ с `undefined`
+ *   убирается из адреса: запись не открывается с контекстом прежней.
  */
 export function useSectionLink(
   itemUrl: string,
   drawerId: symbol,
   openDrawer: () => void,
+  detailQuery?: Record<string, string | undefined>,
 ) {
   const route = useRoute();
   const router = useRouter();
@@ -46,6 +50,7 @@ export function useSectionLink(
       router.push({
         query: {
           ...route.query,
+          ...detailQuery,
           detail: itemUrl,
         },
       });
