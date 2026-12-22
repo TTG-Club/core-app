@@ -959,7 +959,7 @@
   function handleSkillRoll(row: SkillRow) {
     rollModal.open({
       sheetKey,
-      title: `Проверка: ${row.name}`,
+      title: `Проверка: ${row.displayName}`,
       modifier: row.value,
       ability: row.ability,
       mode: getRollMode({
