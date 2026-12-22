@@ -1532,9 +1532,20 @@ export function isCustomSkill(skillName: string): boolean {
 }
 
 /**
+ * Название навыка для вывода: данное игроком, а без него — исходное.
+ *
+ * @param skill навык персонажа.
+ * @returns название навыка для листа и PDF.
+ */
+export function getSkillDisplayName(skill: CharacterSkill): string {
+  return skill.customName.trim() || skill.name;
+}
+
+/**
  * Есть ли уже навык с таким названием. Сравнение нестрогое (регистр, «ё»,
  * лишние пробелы): «ловкость рук» и «Ловкость  Рук» — один и тот же навык, а
- * два одноимённых навыка сломали бы правку по названию.
+ * два одноимённых навыка сломали бы правку по названию. У переименованного
+ * навыка заняты оба названия: исходное остаётся его ключом.
  *
  * @param skills навыки персонажа.
  * @param name проверяемое название.
@@ -1543,7 +1554,33 @@ export function isCustomSkill(skillName: string): boolean {
 export function hasSkillName(skills: CharacterSkill[], name: string): boolean {
   const key = normalizeCatalogName(name);
 
-  return skills.some((skill) => normalizeCatalogName(skill.name) === key);
+  return skills.some(
+    (skill) =>
+      normalizeCatalogName(skill.name) === key
+      || normalizeCatalogName(skill.customName) === key,
+  );
+}
+
+/**
+ * Навыки по правилам, удалённые из листа, — заготовки для их возврата. Уровень
+ * владения берётся из журнала выдач: навык, который дал класс или предыстория,
+ * возвращается с владением.
+ *
+ * @param skills навыки персонажа.
+ * @param grants журнал выдач персонажа.
+ * @returns навыки по правилам, которых в списке нет.
+ */
+export function getRemovedDefaultSkills(
+  skills: CharacterSkill[],
+  grants: ProficiencyGrant[],
+): CharacterSkill[] {
+  const presentNames = new Set(skills.map((skill) => skill.name));
+
+  const removedSkills = DEFAULT_CHARACTER.skills
+    .filter((skill) => !presentNames.has(skill.name))
+    .map((skill) => ({ ...skill, bonuses: [] }));
+
+  return applyGrantedSkills(removedSkills, [], grants);
 }
 
 /**
@@ -1560,6 +1597,7 @@ export function toCustomSkill(
 ): CharacterSkill {
   return {
     name: name.trim(),
+    customName: '',
     ability,
     proficiency: 'none',
     bonuses: [],
@@ -1567,15 +1605,32 @@ export function toCustomSkill(
 }
 
 /**
- * Навыки по алфавиту: свой навык встаёт среди навыков по правилам, а не в
- * хвост списка — и в панели листа, и в PDF его ищут по алфавиту.
+ * Навыки в порядке хранения — по исходным названиям. Переименование этот
+ * порядок не меняет: слияние одновременных правок листа сопоставляет навыки по
+ * позициям, и перестановка смешала бы чужие правки. Для вывода порядок даёт
+ * {@link sortSkillsByDisplayName}.
  *
  * @param skills навыки персонажа.
- * @returns навыки, отсортированные по названию.
+ * @returns навыки, отсортированные по исходному названию.
  */
 export function sortSkillsByName(skills: CharacterSkill[]): CharacterSkill[] {
   return [...skills].sort((left, right) =>
     left.name.localeCompare(right.name, 'ru'),
+  );
+}
+
+/**
+ * Навыки по алфавиту выводимых названий: и свой, и переименованный навык ищут в
+ * панели листа и в PDF по тому названию, которое там видно.
+ *
+ * @param skills навыки персонажа.
+ * @returns навыки, отсортированные по названию для вывода.
+ */
+export function sortSkillsByDisplayName(
+  skills: CharacterSkill[],
+): CharacterSkill[] {
+  return [...skills].sort((left, right) =>
+    getSkillDisplayName(left).localeCompare(getSkillDisplayName(right), 'ru'),
   );
 }
 
@@ -2249,11 +2304,12 @@ function getSkillBonusAbilities(skill: CharacterSkill): AbilityKey[] {
  * @returns строки для отображения навыков с пассивными значениями.
  */
 export function getSkillRows(character: Character): SkillRow[] {
-  return character.skills.map((skill) => {
+  return sortSkillsByDisplayName(character.skills).map((skill) => {
     const value = getSkillValue(character, skill);
 
     return {
       name: skill.name,
+      displayName: getSkillDisplayName(skill),
       ability: skill.ability,
       bonusAbilities: getSkillBonusAbilities(skill),
       abilityLabel: ABILITY_SHORT_LABELS[skill.ability],
@@ -3667,9 +3723,14 @@ export function getInventoryBonusTargetGroups(
     },
     {
       label: INVENTORY_BONUS_GROUP_LABELS.skills,
-      items: character.skills.map((skill) =>
-        toInventoryBonusTargetOption('skill', skill.name),
-      ),
+      // Цель хранит исходное название, а подпись показывает данное игроком.
+      items: sortSkillsByDisplayName(character.skills).map((skill) => ({
+        value: toInventoryBonusTargetValue('skill', skill.name),
+        label: getInventoryBonusTargetLabel(
+          'skill',
+          getSkillDisplayName(skill),
+        ),
+      })),
     },
     {
       label: INVENTORY_BONUS_GROUP_LABELS.speeds,

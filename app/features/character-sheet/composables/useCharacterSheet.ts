@@ -177,6 +177,7 @@ import {
   SHEET_READONLY_MESSAGES,
   SKILL_PROFICIENCY_NEXT,
   sortAbilityKeys,
+  sortSkillsByName,
   SPELL_COPY_TOAST_TITLE,
   SPELL_SLOTS_EMPTY_TOAST_TITLE,
   SPELL_TEMPORARY_HIT_POINTS_KEPT_TOAST_TITLE,
@@ -206,16 +207,21 @@ import {
 } from '../model';
 
 /**
- * Приведение навыка к записи листа: название своего навыка обрезается по краям,
- * свои бонусы чистятся тем же правилом, что и бонусы настроек листа.
+ * Приведение навыка к записи листа: названия обрезаются по краям, данное
+ * игроком название, совпавшее с исходным, не хранится, а свои бонусы чистятся
+ * тем же правилом, что и бонусы настроек листа.
  *
  * @param skill навык из черновика модалки.
  * @returns навык для записи в лист.
  */
 function toStoredSkill(skill: CharacterSkill): CharacterSkill {
+  const name = skill.name.trim();
+  const customName = skill.customName.trim();
+
   return {
     ...skill,
-    name: skill.name.trim(),
+    name,
+    customName: customName === name ? '' : customName,
     bonuses: toStoredCustomBonuses(skill.bonuses),
   };
 }
@@ -4028,8 +4034,9 @@ export function useCharacterSheet(sheetKey: string) {
   }
 
   /**
-   * Установка навыков целиком: модалка настройки правит характеристики навыков
-   * и их дополнительные бонусы, а уровни владения приходят из неё как есть.
+   * Установка навыков целиком: модалка настройки правит названия навыков, их
+   * характеристики и дополнительные бонусы, добавляет и удаляет навыки, а
+   * уровни владения приходят из неё как есть.
    * Группировка списка приходит оттуда же и пишется вместе с навыками — обе
    * правки применяются одной кнопкой, значит и в лист уходят одной записью.
    *
@@ -4046,7 +4053,7 @@ export function useCharacterSheet(sheetKey: string) {
 
     character.value = {
       ...character.value,
-      skills: skills.map(toStoredSkill),
+      skills: sortSkillsByName(skills).map(toStoredSkill),
       settings: {
         ...character.value.settings,
         groupSkillsByAbility: groupedByAbility,

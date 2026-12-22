@@ -1726,7 +1726,7 @@ export const NEW_CUSTOM_BONUS: Omit<CharacterCustomBonus, 'id'> = {
   label: '',
 };
 
-/** Максимальная длина названия своего навыка. */
+/** Максимальная длина названия навыка: своего и переименованного. */
 export const CUSTOM_SKILL_NAME_MAX_LENGTH = 40;
 
 /**
@@ -1746,7 +1746,13 @@ export const SHEET_SKILL_SETTINGS_LABELS = {
   hint:
     'Характеристика задаёт модификатор навыка, к нему добавляется бонус '
     + 'мастерства по уровню владения. Дополнительные бонусы складываются '
-    + 'сверху — их сколько угодно.',
+    + 'сверху — их сколько угодно. Любой навык можно переименовать или удалить.',
+  name: 'Название навыка',
+  originalName: 'Исходное название',
+  remove: 'Удалить навык',
+  removedTitle: 'Удалённые навыки',
+  restore: 'Вернуть навык',
+  renameDuplicate: 'Это название уже занято другим навыком',
   abilityPlaceholder: 'Характеристика',
   proficiency: 'Владение навыком',
   resetSkill: 'Вернуть навык к правилам',
@@ -1758,7 +1764,6 @@ export const SHEET_SKILL_SETTINGS_LABELS = {
     + 'в PDF наравне с остальными.',
   customNamePlaceholder: 'Название навыка',
   customAdd: 'Добавить навык',
-  customRemove: 'Удалить свой навык',
   customBadge: 'Свой',
   customDuplicate: 'Навык с таким названием уже есть',
   customLimit: `Своих навыков не больше ${CUSTOM_SKILLS_MAX}`,

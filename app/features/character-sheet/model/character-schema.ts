@@ -834,6 +834,8 @@ function toSavingThrows(
 
 const skillSchema = z.object({
   name: z.string(),
+  // Переименование появилось позже самих навыков: у прежних листов его нет.
+  customName: z.string().catch(''),
   ability: abilityKeySchema,
   proficiency: skillProficiencySchema.catch('none'),
   // Свои бонусы навыка появились позже самих навыков: у листов без них навык
