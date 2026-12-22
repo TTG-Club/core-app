@@ -5,6 +5,7 @@ import type { Filter, FilterRangeOrders } from '../types';
 import { isEqual } from 'es-toolkit';
 
 import { ONE_YEAR_IN_SECONDS } from '#shared/consts';
+import { useRestoredFilterQuery } from '~/composables/useRestoredFilterQuery';
 
 import { parseFilter } from '../schema';
 import {
@@ -70,6 +71,8 @@ export async function useFilter(
   const route = useRoute();
   const router = useRouter();
 
+  const restoredFilterQuery = useRestoredFilterQuery();
+
   const filterKey = getFilterKey(key);
   const filter = useState<Filter | undefined>(filterKey, () => undefined);
 
@@ -114,8 +117,11 @@ export async function useFilter(
    * эту функцию снова — потенциальный цикл. Он завершается, потому что
    * `normalizeDependentSelections` идемпотентна: на втором прогоне результат
    * равен входу, `isEqual` возвращает true, и функция переходит к сборке query.
+   *
+   * @param isRestoring Адрес дополняется запомненным выбором, а не выбором,
+   *   который пользователь сделал сейчас.
    */
-  function syncUrlWithFilter() {
+  function syncUrlWithFilter(isRestoring = false) {
     const normalizedFilters = normalizeDependentSelections(
       filter.value?.filters ?? [],
     );
@@ -141,6 +147,8 @@ export async function useFilter(
     }
 
     if (!isEqual(route.query, finalQuery)) {
+      restoredFilterQuery.value = isRestoring ? finalQuery : undefined;
+
       // Якорь раздела страницы (например, умения класса) фильтры не трогают.
       router.replace({ query: finalQuery, hash: route.hash });
     }
@@ -231,7 +239,7 @@ export async function useFilter(
   // куки на сервере адрес не трогает: в браузере он придёт в `useState`
   // и попадёт в адрес веткой запомненного выбора.
   if (isRememberedFilterKept || (isSavedFilterRestored && import.meta.client)) {
-    syncUrlWithFilter();
+    syncUrlWithFilter(true);
   }
 
   return {
