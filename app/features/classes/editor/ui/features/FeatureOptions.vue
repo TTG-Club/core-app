@@ -10,7 +10,7 @@
   import { ConfirmDialog } from '~initiative/ui-kit';
   import { EditorNestedSection } from '~ui/editor';
   import { MARKUP_IMAGE_SECTIONS, MarkupEditor } from '~ui/markup-editor';
-  import { SelectLevel } from '~ui/select';
+  import { SelectLevel, SelectSource } from '~ui/select';
   import { InfoTooltip } from '~ui/tooltip';
 
   import {
@@ -38,11 +38,18 @@
    * странице класса, выбираемый ещё и спрашивается листом персонажа: настройка
    * выбора лежит рядом со списком, потому что без вариантов выбирать нечего.
    */
-  const { isSubclass = false, counterOptions = [] } = defineProps<{
+  const {
+    isSubclass = false,
+    counterOptions = [],
+    classSourceUrl = undefined,
+  } = defineProps<{
     isSubclass?: boolean;
 
     /** Ресурсы записи — для «без ячейки за счёт ресурса» у выдачи заклинаний. */
     counterOptions?: ReadonlyArray<FeatCounterOption>;
+
+    /** Адрес источника записи — источник вариантов по умолчанию. */
+    classSourceUrl?: string;
   }>();
 
   const model = defineModel<Array<ClassFeatureOptionCreate>>({
@@ -208,6 +215,7 @@
         additional: undefined,
         prerequisite: undefined,
         requiredClassLevel: undefined,
+        sourceUrl: undefined,
         hideInSubclasses: false,
         repeatable: false,
         // Механика и строки редактора здесь всегда объекты: загрузка сливает
@@ -220,6 +228,24 @@
     ];
 
     expand(addedIndex);
+  }
+
+  /**
+   * Записывает источник варианта. Источник самого класса и снятый выбор
+   * хранятся пустым полем: сменят источник класса — вариант пойдёт за ним.
+   *
+   * @param option вариант умения.
+   * @param value адрес выбранного источника.
+   */
+  function handleSourceChange(
+    option: ClassFeatureOptionCreate,
+    value: string | Array<string> | undefined,
+  ): void {
+    if (Array.isArray(value)) {
+      return;
+    }
+
+    option.sourceUrl = value && value !== classSourceUrl ? value : undefined;
   }
 
   /** Номер варианта, удаление которого ждёт подтверждения. */
@@ -528,6 +554,19 @@
             name="requiredClassLevel"
           >
             <SelectLevel v-model="option.requiredClassLevel" />
+          </UFormField>
+
+          <UFormField
+            class="col-span-full"
+            :label="CLASS_FEATURE_OPTIONS_EDITOR.source"
+            :help="CLASS_FEATURE_OPTIONS_EDITOR.sourceHelp"
+            name="sourceUrl"
+          >
+            <SelectSource
+              :model-value="option.sourceUrl || classSourceUrl"
+              class="w-full"
+              @update:model-value="handleSourceChange(option, $event)"
+            />
           </UFormField>
 
           <!-- Галочки своим рядом: в колонке рядом с названиями их подписи
