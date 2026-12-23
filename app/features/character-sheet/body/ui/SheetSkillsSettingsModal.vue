@@ -10,18 +10,21 @@
     CUSTOM_SKILLS_MAX,
     DEFAULT_CUSTOM_SKILL_ABILITY,
     getDefaultSkillAbility,
+    getRemovedDefaultSkills,
+    getSkillDisplayName,
     getSkillRowGroups,
     getSkillValue,
     hasSkillName,
     isCustomSkill,
     NEW_CUSTOM_BONUS,
+    normalizeCatalogName,
     PASSIVE_SKILL_BASE,
     SHEET_SKILL_SETTINGS_LABELS,
     SKILL_GROUP_LABEL_CLASS,
     SKILL_PROFICIENCY_ICONS,
     SKILL_PROFICIENCY_LABELS,
     SKILL_PROFICIENCY_NEXT,
-    sortSkillsByName,
+    sortSkillsByDisplayName,
     toCustomSkill,
   } from '../../model';
   import SheetCustomBonusRows from './SheetCustomBonusRows.vue';
@@ -47,10 +50,27 @@
     /** Пассивное значение навыка по черновику. */
     passiveValue: number;
 
-    /** Навык заведён игроком: его не возвращают к правилам, а удаляют. */
+    /** Название для подписей кнопок: данное игроком либо исходное. */
+    displayName: string;
+
+    /** Название уже занято другим навыком: применить такой черновик нельзя. */
+    isDuplicate: boolean;
+
+    /** Пояснение под названием: занято или каким оно было; '' — не нужно. */
+    nameHint: string;
+
+    nameHintClass: string;
+
+    /** Рамка поля названия: занятое название подсвечивается ошибкой. */
+    nameColor: 'error' | 'neutral';
+
+    /** Навык заведён игроком: возвращать его к правилам не к чему. */
     isCustom: boolean;
 
-    /** Навык отличается от правил: характеристика подменена или есть бонусы. */
+    /**
+     * Навык отличается от правил: переименован, характеристика подменена или
+     * есть бонусы.
+     */
     isChanged: boolean;
 
     /** Рамка карточки: свой и изменённый навыки подсвечиваются. */
@@ -76,13 +96,27 @@
 
   const { character, setSkills } = useCharacterSheet(sheetKey);
 
-  // Черновик правится до «Применить»: копируются и сами навыки, и списки их
-  // бонусов — иначе правки уходили бы в лист мимо кнопки.
-  const draftSkills = ref<CharacterSkill[]>(
-    character.value.skills.map((skill) => ({
+  /**
+   * Копия навыка для черновика. Поле названия правит `customName`, поэтому в
+   * черновике оно заполнено всегда; совпавшее с исходным отбросит запись в лист.
+   *
+   * @param skill навык листа.
+   * @returns независимая копия навыка с заполненным названием.
+   */
+  function toDraftSkill(skill: CharacterSkill): CharacterSkill {
+    return {
       ...skill,
+      customName: getSkillDisplayName(skill),
       bonuses: skill.bonuses.map((bonus) => ({ ...bonus })),
-    })),
+    };
+  }
+
+  // Черновик правится до «Применить»: копируются и сами навыки, и списки их
+  // бонусов — иначе правки уходили бы в лист мимо кнопки. По алфавиту он встаёт
+  // только при открытии и добавлении: иначе строка убегала бы из-под курсора
+  // прямо во время переименования.
+  const draftSkills = ref<CharacterSkill[]>(
+    sortSkillsByDisplayName(character.value.skills).map(toDraftSkill),
   );
 
   // Группировка правится тем же черновиком, что и навыки: список в модалке
@@ -106,12 +140,24 @@
     const value = getSkillValue(draftCharacter.value, skill);
 
     const isCustom = isCustomSkill(skill.name);
+    const displayName = getSkillDisplayName(skill);
+    const isRenamed = displayName !== skill.name;
+
+    const isDuplicate = hasSkillName(
+      draftSkills.value.filter((draft) => draft.name !== skill.name),
+      displayName,
+    );
+
+    const originalNameHint = isRenamed
+      ? `${SHEET_SKILL_SETTINGS_LABELS.originalName}: ${skill.name}`
+      : '';
 
     // Свой навык «изменённым» не считается: сравнивать его не с чем, к
     // правилам его не возвращают — его удаляют.
     const isChanged =
       !isCustom
-      && (skill.ability !== getDefaultSkillAbility(skill.name)
+      && (isRenamed
+        || skill.ability !== getDefaultSkillAbility(skill.name)
         || skill.bonuses.length > 0);
 
     return {
@@ -122,6 +168,13 @@
         skill.proficiency === 'none' ? 'text-muted' : 'text-primary',
       formattedValue: getFormattedBonus(value),
       passiveValue: PASSIVE_SKILL_BASE + value,
+      displayName,
+      isDuplicate,
+      nameHint: isDuplicate
+        ? SHEET_SKILL_SETTINGS_LABELS.renameDuplicate
+        : originalNameHint,
+      nameHintClass: isDuplicate ? 'text-error' : 'text-dimmed',
+      nameColor: isDuplicate ? 'error' : 'neutral',
       isCustom,
       isChanged,
       frameClass:
@@ -137,6 +190,24 @@
         rows: group.rows.map(toDisplayRow),
       }),
     ),
+  );
+
+  const hasDuplicates = computed(() =>
+    displayGroups.value.some((group) =>
+      group.rows.some((row) => row.isDuplicate),
+    ),
+  );
+
+  // Навык по правилам, удалённый из черновика, всегда можно вернуть. Кнопка
+  // гаснет, если его название успел занять другой навык.
+  const removedSkills = computed(() =>
+    getRemovedDefaultSkills(
+      draftSkills.value,
+      character.value.proficiencyGrants,
+    ).map((skill) => ({
+      skill,
+      isNameTaken: hasSkillName(draftSkills.value, skill.name),
+    })),
   );
 
   const customName = ref('');
@@ -188,7 +259,10 @@
     skill.proficiency = SKILL_PROFICIENCY_NEXT[skill.proficiency];
   }
 
-  /** Возврат навыка к правилам: характеристика заготовки и без своих бонусов. */
+  /**
+   * Возврат навыка к правилам: исходное название, характеристика заготовки и
+   * без своих бонусов.
+   */
   function handleSkillReset(skill: CharacterSkill): void {
     const defaultAbility = getDefaultSkillAbility(skill.name);
 
@@ -196,6 +270,7 @@
       return;
     }
 
+    skill.customName = skill.name;
     skill.ability = defaultAbility;
     skill.bonuses = [];
   }
@@ -206,30 +281,74 @@
   }
 
   /**
+   * Добавление навыка в черновик на его место по алфавиту.
+   *
+   * @param skill добавляемый навык.
+   */
+  function addDraftSkill(skill: CharacterSkill): void {
+    draftSkills.value = sortSkillsByDisplayName([
+      ...draftSkills.value,
+      toDraftSkill(skill),
+    ]);
+  }
+
+  /**
+   * Возврат удалённого навыка по правилам. Удалённый в этом же окне приходит
+   * таким, каким был в листе, — случайное удаление ничего не теряет. Кроме
+   * случая, когда его прежнее название уже занято: тогда он встаёт заготовкой.
+   *
+   * @param skill заготовка удалённого навыка.
+   */
+  function handleSkillRestore(skill: CharacterSkill): void {
+    const savedSkill = character.value.skills.find(
+      (saved) => saved.name === skill.name,
+    );
+
+    const isSavedNameFree =
+      savedSkill
+      && !hasSkillName(draftSkills.value, getSkillDisplayName(savedSkill));
+
+    addDraftSkill(isSavedNameFree ? savedSkill : skill);
+  }
+
+  /**
    * Добавление своего навыка: он встаёт в общий список по алфавиту, а поле
-   * очищается — следующий навык вписывается сразу, без лишнего клика.
+   * очищается — следующий навык вписывается сразу, без лишнего клика. Название
+   * удалённого навыка возвращает его самого: одноимённый свой навык не получал
+   * бы ни эффектов, ни владений класса.
    */
   function handleCustomAdd(): void {
     if (isCustomAddDisabled.value) {
       return;
     }
 
-    draftSkills.value = sortSkillsByName([
-      ...draftSkills.value,
-      toCustomSkill(customName.value, customAbility.value),
-    ]);
+    const customKey = normalizeCatalogName(customName.value);
+
+    const removedSkill = removedSkills.value.find(
+      (removed) => normalizeCatalogName(removed.skill.name) === customKey,
+    );
+
+    if (removedSkill) {
+      handleSkillRestore(removedSkill.skill);
+    } else {
+      addDraftSkill(toCustomSkill(customName.value, customAbility.value));
+    }
 
     customName.value = '';
   }
 
-  /** Удаление своего навыка из черновика. */
-  function handleCustomRemove(skill: CharacterSkill): void {
+  /** Удаление навыка из черновика — своего или по правилам. */
+  function handleSkillRemove(skill: CharacterSkill): void {
     draftSkills.value = draftSkills.value.filter(
       (draft) => draft.name !== skill.name,
     );
   }
 
   function handleApply(): void {
+    if (hasDuplicates.value) {
+      return;
+    }
+
     setSkills(draftSkills.value, isGroupedByAbility.value);
     emit('close');
   }
@@ -316,6 +435,33 @@
           </p>
         </div>
 
+        <!-- Удалённые навыки — рядом с добавлением: возврат ищут там же -->
+        <div
+          v-if="removedSkills.length"
+          class="flex flex-col gap-2 rounded-lg border border-dashed border-default/70 p-2"
+        >
+          <span
+            class="text-[10px] font-bold tracking-wider text-muted uppercase"
+          >
+            {{ SHEET_SKILL_SETTINGS_LABELS.removedTitle }}
+          </span>
+
+          <div class="flex flex-wrap gap-1.5">
+            <UButton
+              v-for="removed in removedSkills"
+              :key="removed.skill.name"
+              :label="removed.skill.name"
+              icon="tabler:arrow-back-up"
+              color="neutral"
+              variant="subtle"
+              size="xs"
+              :disabled="removed.isNameTaken"
+              :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.restore}: ${removed.skill.name}`"
+              @click.left.exact.prevent="handleSkillRestore(removed.skill)"
+            />
+          </div>
+        </div>
+
         <template
           v-for="group in displayGroups"
           :key="group.key"
@@ -344,7 +490,7 @@
                 <button
                   type="button"
                   class="flex shrink-0 cursor-pointer items-center"
-                  :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.proficiency}: ${row.skill.name}`"
+                  :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.proficiency}: ${row.displayName}`"
                   @click.left.exact.prevent="handleProficiencyCycle(row.skill)"
                 >
                   <UIcon
@@ -355,9 +501,21 @@
                 </button>
               </UTooltip>
 
-              <span class="min-w-0 grow truncate text-sm text-toned">
-                {{ row.skill.name }}
-              </span>
+              <!-- Пустое поле — не ошибка: навык вернётся к исходному
+                названию, оно и стоит подсказкой. Нулевая ширина с ростом —
+                чтобы поле брало остаток строки, а не переносило её -->
+              <UInput
+                v-model="row.skill.customName"
+                size="sm"
+                variant="subtle"
+                class="w-0 min-w-0 grow"
+                :color="row.nameColor"
+                :highlight="row.isDuplicate"
+                :maxlength="CUSTOM_SKILL_NAME_MAX_LENGTH"
+                :placeholder="row.skill.name"
+                :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.name}: ${row.skill.name}`"
+                :aria-invalid="row.isDuplicate"
+              />
 
               <span
                 v-if="row.isCustom"
@@ -386,28 +544,12 @@
                   :items="ABILITY_OPTIONS"
                   size="sm"
                   class="min-w-0 grow sm:w-40 sm:grow-0"
-                  :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.abilityPlaceholder}: ${row.skill.name}`"
+                  :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.abilityPlaceholder}: ${row.displayName}`"
                 />
 
-                <!-- У своего навыка на месте возврата к правилам стоит
-                  удаление: возвращать его не к чему -->
+                <!-- Свой навык к правилам не возвращают: их у него нет -->
                 <UTooltip
-                  v-if="row.isCustom"
-                  :text="SHEET_SKILL_SETTINGS_LABELS.customRemove"
-                >
-                  <UButton
-                    icon="tabler:trash"
-                    color="error"
-                    variant="ghost"
-                    size="xs"
-                    square
-                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.customRemove}: ${row.skill.name}`"
-                    @click.left.exact.prevent="handleCustomRemove(row.skill)"
-                  />
-                </UTooltip>
-
-                <UTooltip
-                  v-else
+                  v-if="!row.isCustom"
                   :text="SHEET_SKILL_SETTINGS_LABELS.resetSkill"
                 >
                   <UButton
@@ -417,7 +559,7 @@
                     size="xs"
                     square
                     :disabled="!row.isChanged"
-                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.resetSkill}: ${row.skill.name}`"
+                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.resetSkill}: ${row.displayName}`"
                     @click.left.exact.prevent="handleSkillReset(row.skill)"
                   />
                 </UTooltip>
@@ -429,12 +571,32 @@
                     variant="subtle"
                     size="xs"
                     square
-                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.addBonus}: ${row.skill.name}`"
+                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.addBonus}: ${row.displayName}`"
                     @click.left.exact.prevent="handleBonusAdd(row.skill)"
+                  />
+                </UTooltip>
+
+                <UTooltip :text="SHEET_SKILL_SETTINGS_LABELS.remove">
+                  <UButton
+                    icon="tabler:trash"
+                    color="error"
+                    variant="ghost"
+                    size="xs"
+                    square
+                    :aria-label="`${SHEET_SKILL_SETTINGS_LABELS.remove}: ${row.displayName}`"
+                    @click.left.exact.prevent="handleSkillRemove(row.skill)"
                   />
                 </UTooltip>
               </div>
             </div>
+
+            <p
+              v-if="row.nameHint"
+              class="text-xs"
+              :class="row.nameHintClass"
+            >
+              {{ row.nameHint }}
+            </p>
 
             <!-- Строки бонусов — общий компонент настроек листа; у навыка без
               бонусов он не рендерится вовсе, а первый бонус заводит плюс в
@@ -464,6 +626,7 @@
         <UButton
           :label="ACTION_LABELS.apply"
           color="primary"
+          :disabled="hasDuplicates"
           @click.left.exact.prevent="handleApply"
         />
       </div>

@@ -1,3 +1,4 @@
+import type { SourceResponse } from '~/shared/types';
 import type { ActiveEffect, EffectHealKind } from '~active-effects/model';
 import type {
   CasterType,
@@ -1002,7 +1003,16 @@ export interface CharacterSavingThrow {
 
 /** Навык персонажа. */
 export interface CharacterSkill {
+  /**
+   * Исходное название — ключ навыка: по нему навык находят бонусы предметов,
+   * эффекты и выдачи классов. Переименование его не меняет, иначе все эти связи
+   * порвались бы.
+   */
   name: string;
+
+  /** Название, данное игроком; '' — навык не переименован. */
+  customName: string;
+
   ability: AbilityKey;
   proficiency: SkillProficiencyLevel;
 
@@ -3312,6 +3322,13 @@ export interface ClassChoice {
   repeatableOptions?: string[];
 
   /**
+   * Подписи вариантов из книг, выключенных в профиле: в пул нового выбора они
+   * не попадают, но уже взятый такой вариант на листе остаётся. Только для
+   * `kind: 'option'`.
+   */
+  disabledOptions?: string[];
+
+  /**
    * Описания вариантов из записи класса: игрок выбирает воззвание, читая, что
    * оно даёт, а не по одному названию. Пусто — описаний в записи нет. Только
    * для `kind: 'option'`.
@@ -3489,6 +3506,9 @@ export type SheetChoiceOptionDetail =
 
       /** Заклинания, которые вариант выдаёт без выбора; пусто — не выдаёт. */
       grantedSpells?: FeatureOptionGrantedSpell[];
+
+      /** Источник варианта для бейджа в дровере; не задан — бейджа нет. */
+      source?: SourceResponse;
     };
 
 /**
@@ -5258,7 +5278,11 @@ export interface SavingThrowRow {
 
 /** Строка списка навыков. */
 export interface SkillRow {
+  /** Исходное название навыка — его ключ. */
   name: string;
+
+  /** Название для вывода: данное игроком либо исходное. */
+  displayName: string;
 
   /** Характеристика навыка: модалка броска даёт подменить её на другую. */
   ability: AbilityKey;

@@ -1,7 +1,13 @@
 <script setup lang="ts">
+  import type { WorkshopCounters } from './types';
+
+  import { WORKSHOP_COUNTER_PLACEHOLDER } from './constants';
+
   defineProps<{
     title: string;
     section: string;
+    /** Не передан — счётчики ещё не загружены или запрос не удался. */
+    counters?: WorkshopCounters;
   }>();
 </script>
 
@@ -27,7 +33,9 @@
       <div class="flex items-center gap-1">
         <span class="opacity-70">Создано:</span>
 
-        <ULink :to="`/workshop/${section}`">0</ULink>
+        <ULink :to="`/workshop/${section}`">
+          {{ counters?.created ?? WORKSHOP_COUNTER_PLACEHOLDER }}
+        </ULink>
       </div>
 
       <span class="opacity-40">•</span>
@@ -35,7 +43,9 @@
       <div class="flex items-center gap-1">
         <span class="opacity-70">На модерации:</span>
 
-        <ULink :to="`/workshop/${section}`">0</ULink>
+        <ULink :to="`/workshop/${section}`">
+          {{ counters?.moderation ?? WORKSHOP_COUNTER_PLACEHOLDER }}
+        </ULink>
       </div>
 
       <span class="opacity-40">•</span>
@@ -43,7 +53,9 @@
       <div class="flex items-center gap-1">
         <span class="opacity-70">Черновики:</span>
 
-        <ULink :to="`/workshop/${section}`">0</ULink>
+        <ULink :to="`/workshop/${section}`">
+          {{ counters?.draft ?? WORKSHOP_COUNTER_PLACEHOLDER }}
+        </ULink>
       </div>
     </div>
   </UCard>

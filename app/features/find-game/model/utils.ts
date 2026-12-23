@@ -2,12 +2,15 @@ import type {
   CreateGameRequest,
   FindGameUserProfile,
   Game,
+  GameSchedule,
+  GameScheduleRequest,
   GameSession,
   GameSessionPrice,
   GameStateBadge,
   NextGameSession,
   PendingReview,
   Reputation,
+  SessionWeekday,
 } from './types';
 
 import { uniqBy } from 'es-toolkit';
@@ -19,10 +22,15 @@ import {
   GAME_GENRE_MAX_LENGTH,
   GAME_GENRES_MAX_COUNT,
   GAME_NEXT_SESSION_FALLBACK,
+  GAME_NO_FREE_SEATS_LABEL,
   GAME_PRICE_PER_SESSION_LABEL,
   GAME_RECRUITMENT_CLOSED_BADGE,
   GAME_RECRUITMENT_CLOSED_ICON,
   GAME_RECRUITMENT_FULL_BADGE,
+  GAME_SCHEDULE_DAYS_RANGE_MIN,
+  GAME_SCHEDULE_FREQUENCY_LABELS,
+  GAME_SCHEDULE_FREQUENCY_SHORT_LABELS,
+  GAME_SCHEDULE_TIMEZONE_LABEL,
   GAME_STATUS_COLORS,
   GAME_STATUS_LABELS,
   GAME_TITLE_MAX_LENGTH,
@@ -43,6 +51,10 @@ import {
   REVIEW_VERDICT_ICON,
   REVIEW_VERDICT_TEXT_CLASS,
   SESSION_PAYMENT_TYPE_LABELS,
+  SESSION_PRICE_PER_PLAYER_LABEL,
+  SESSION_WEEKDAY_LABELS,
+  SESSION_WEEKDAY_RECURRING_LABELS,
+  SESSION_WEEKDAYS,
   TABLETOP_EXPERIENCE_LABEL,
 } from './constants';
 import { GAMES_ROUTE } from './navigation';
@@ -74,8 +86,117 @@ export function hasCompletePlayerProfile(
 }
 
 /**
+ * Готовит расписание к отправке сервису.
+ * @param schedule Расписание; `null` — не указано, тогда запрос его снимает.
+ */
+export function toGameScheduleRequest(
+  schedule: GameSchedule | null,
+): GameScheduleRequest {
+  if (!schedule) {
+    return {};
+  }
+
+  return {
+    frequency: schedule.frequency,
+    daysOfWeek: [...schedule.daysOfWeek],
+    ...(schedule.timeOfDay ? { timeOfDay: schedule.timeOfDay } : {}),
+  };
+}
+
+const scheduleDaysFormatter = new Intl.ListFormat('ru-RU', {
+  type: 'conjunction',
+});
+
+/**
+ * Ритм игры без времени: «По субботам», «Раз в две недели по средам».
+ * @param schedule Расписание игры.
+ */
+function getScheduleRhythmLabel(schedule: GameSchedule): string {
+  const frequency = GAME_SCHEDULE_FREQUENCY_LABELS[schedule.frequency];
+
+  const weekdays = SESSION_WEEKDAYS.filter((weekday) =>
+    schedule.daysOfWeek.includes(weekday),
+  ).map((weekday) => SESSION_WEEKDAY_RECURRING_LABELS[weekday]);
+
+  if (!weekdays.length) {
+    return frequency;
+  }
+
+  const days = scheduleDaysFormatter.format(weekdays);
+
+  // «По субботам» уже означает каждую неделю.
+  return schedule.frequency === 'WEEKLY'
+    ? `По ${days}`
+    : `${frequency} по ${days}`;
+}
+
+/**
+ * Расписание одной строкой: «По субботам, 19:00 МСК», «Раз в месяц»,
+ * «Каждый день в 22:00 МСК».
+ * @param schedule Расписание игры.
+ */
+export function getGameScheduleLabel(schedule: GameSchedule): string {
+  const rhythm = getScheduleRhythmLabel(schedule);
+
+  if (!schedule.timeOfDay) {
+    return rhythm;
+  }
+
+  const separator = schedule.frequency === 'DAILY' ? ' в ' : ', ';
+
+  return `${rhythm}${separator}${schedule.timeOfDay} ${GAME_SCHEDULE_TIMEZONE_LABEL}`;
+}
+
+/**
+ * Дни недели коротко: «Сб», «Вт, Чт», а несколько дней подряд — «Пн–Пт».
+ * @param daysOfWeek Дни расписания в любом порядке.
+ */
+function getShortWeekdaysLabel(
+  daysOfWeek: ReadonlyArray<SessionWeekday>,
+): string {
+  const runs: Array<Array<string>> = [[]];
+
+  for (const weekday of SESSION_WEEKDAYS) {
+    if (daysOfWeek.includes(weekday)) {
+      runs.at(-1)?.push(SESSION_WEEKDAY_LABELS[weekday]);
+    } else {
+      runs.push([]);
+    }
+  }
+
+  return runs
+    .flatMap((run) =>
+      run.length >= GAME_SCHEDULE_DAYS_RANGE_MIN
+        ? [`${run.at(0)}–${run.at(-1)}`]
+        : run,
+    )
+    .join(', ');
+}
+
+/**
+ * Короткое расписание для карточки каталога: «Сб, 19:00 МСК»,
+ * «Пн–Пт, 20:00 МСК», «Раз в 2 нед., Сб, 19:00 МСК».
+ * @param schedule Расписание игры.
+ */
+export function getGameScheduleShortLabel(schedule: GameSchedule): string {
+  const days = getShortWeekdaysLabel(schedule.daysOfWeek);
+
+  // Дни недели без частоты уже означают каждую неделю.
+  const frequency =
+    schedule.frequency === 'WEEKLY' && days
+      ? ''
+      : GAME_SCHEDULE_FREQUENCY_SHORT_LABELS[schedule.frequency];
+
+  const time = schedule.timeOfDay
+    ? `${schedule.timeOfDay} ${GAME_SCHEDULE_TIMEZONE_LABEL}`
+    : '';
+
+  return [frequency, days, time].filter(Boolean).join(', ');
+}
+
+/**
  * Собирает обычный запрос создания из выбранной игры. Заявки, участники,
- * расписание и служебное состояние в контракт создания не входят, поэтому
+ * встречи и служебное состояние в контракт создания не входят, поэтому
  * копия всегда начинает новый набор с пустым составом.
  * @param game Игра, на основе которой создаётся новая.
  */
@@ -96,6 +217,9 @@ export function toGameCopyRequest(game: Game): CreateGameRequest {
     requiresCompletePlayerProfile: game.requiresCompletePlayerProfile,
     contactMessengers: [...game.contactMessengers],
     durationType: game.durationType,
+    ...(game.schedule
+      ? { schedule: toGameScheduleRequest(game.schedule) }
+      : {}),
     costType: game.costType,
     visibility: game.visibility,
     ...(game.imageUrl ? { imageUrl: game.imageUrl } : {}),
@@ -191,7 +315,7 @@ export function getGameCardPriceLabel(game: Game): string {
     return GAME_COST_TYPE_LABELS.PAID;
   }
 
-  return `${formatPriceAmount(price.priceAmount)} ${price.priceCurrency} / ${GAME_PRICE_PER_SESSION_LABEL}`;
+  return `${formatPriceAmount(price.priceAmount)} ${price.priceCurrency} ${GAME_PRICE_PER_SESSION_LABEL}`;
 }
 
 /**
@@ -406,6 +530,14 @@ export function getNearestPaidSession(
 }
 
 /**
+ * Сколько мест в игре свободно. Место занимает и неразобранная заявка.
+ * @param game Игра.
+ */
+function getFreeSeats(game: Game): number {
+  return Math.max(game.maxPlayers - game.takenSeats, 0);
+}
+
+/**
  * Расшифровка занятости мест. Значки игроков вслух сами по себе ничего не
  * значат, а счётчик рядом с ними молчит о пороге старта, поэтому подпись
  * несёт и занятость, и порог. Она же показывается по наведению.
@@ -413,7 +545,11 @@ export function getNearestPaidSession(
  */
 export function getGameSeatsHint(game: Game): string {
   const seats = getPlural(game.maxPlayers, ['места', 'мест', 'мест']);
-  const parts = [`Занято ${game.takenSeats} из ${game.maxPlayers} ${seats}`];
+
+  const parts = [
+    `Свободно ${getFreeSeats(game)} из ${game.maxPlayers} ${seats}`,
+  ];
+
   const pending = game.takenSeats - game.approvedSeats;
 
   if (pending > 0) {
@@ -428,14 +564,19 @@ export function getGameSeatsHint(game: Game): string {
 }
 
 /**
- * Занятость числом. У большого состава, где значки игроков уже не читаются и
+ * Свободные места словами: «Свободно 5 мест». Счётчик занятых у новой игры
+ * начинался бы с нуля и отпугивал игроков. У большого состава, где значки игроков уже не читаются и
  * не рисуются, счётчик остаётся единственным: ряд мест не должен оставаться
  * пустым, иначе непонятно, набрана группа или нет.
  *
  * @param game Игра.
  */
-export function getGameSeatsCounter(game: Game): string {
-  return `${game.takenSeats} / ${game.maxPlayers}`;
+export function getGameFreeSeatsLabel(game: Game): string {
+  const freeSeats = getFreeSeats(game);
+
+  return freeSeats
+    ? `Свободно ${freeSeats} ${getPlural(freeSeats, ['место', 'места', 'мест'])}`
+    : GAME_NO_FREE_SEATS_LABEL;
 }
 
 /**
@@ -537,7 +678,7 @@ export function getSessionPriceLabel(
     return null;
   }
 
-  const price = `${formatPriceAmount(sessionPrice.priceAmount)} ${sessionPrice.priceCurrency}`;
+  const price = `${formatPriceAmount(sessionPrice.priceAmount)} ${sessionPrice.priceCurrency} ${SESSION_PRICE_PER_PLAYER_LABEL}`;
 
   if (!sessionPrice.paymentType) {
     return price;

@@ -71,6 +71,27 @@ function toObjectItems(value: unknown): JsonObject[] | null {
 }
 
 /**
+ * Стоят ли на одних и тех же позициях одни и те же записи. Навыки удаляют и
+ * добавляют, поэтому список той же длины может оказаться сдвинутым, и слияние
+ * по позициям смешало бы разные навыки. Записи без `name` сравнивать не по
+ * чему — у них позиция и есть ключ.
+ *
+ * @param base элементы на момент начала правки.
+ * @param others тот же список у каждой из сторон.
+ * @returns true, если элементы можно сливать по позициям.
+ */
+function isAlignedByName(
+  base: JsonObject[],
+  ...others: JsonObject[][]
+): boolean {
+  return others.every(
+    (items) =>
+      items.length === base.length
+      && items.every((item, index) => item.name === base[index]?.name),
+  );
+}
+
+/**
  * Индекс элементов списка по `id`.
  *
  * @param items элементы списка.
@@ -223,8 +244,7 @@ export function mergeSheetValues(
     baseObjects
     && mineObjects
     && theirsObjects
-    && mineObjects.length === baseObjects.length
-    && theirsObjects.length === baseObjects.length
+    && isAlignedByName(baseObjects, mineObjects, theirsObjects)
   ) {
     return mineObjects.map((mineItem, index) =>
       mergeSheetValues(baseObjects[index], mineItem, theirsObjects[index]),

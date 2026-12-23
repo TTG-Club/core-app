@@ -14,8 +14,6 @@
   } from '../../composables';
   import {
     applyGameFilterGroups,
-    CATALOG_FILTER_AGE_FROM_LABEL,
-    CATALOG_FILTER_AGE_TO_LABEL,
     CATALOG_FILTER_CITY_LABEL,
     CATALOG_FILTER_CITY_PLACEHOLDER,
     CATALOG_FILTER_FREE_SEATS_MIN,
@@ -23,6 +21,10 @@
     CATALOG_FILTER_MAX_FREE_SEATS_HINT,
     CATALOG_FILTER_MAX_SEATS_TO_START_FIELD_LABEL,
     CATALOG_FILTER_MAX_SEATS_TO_START_HINT,
+    CATALOG_FILTER_RANGE_FROM_LABEL,
+    CATALOG_FILTER_RANGE_TO_LABEL,
+    CATALOG_FILTER_SCHEDULE_TIME_HINT,
+    CATALOG_FILTER_SCHEDULE_TIME_LABEL,
     CATALOG_FILTER_SEATS_TO_START_MIN,
     createEmptyGameFilter,
     GAME_AGE_MAX,
@@ -33,11 +35,12 @@
     GAME_SEATS_LABEL,
     toGameFilterGroups,
   } from '../../model';
+  import { GameTimeInput } from '../../ui';
 
   /**
    * Фильтры каталога в общей панели фильтров сайта: те же группы чипов с
    * «Выбрать все» и «Исключать», что в справочнике. Условия, которые чипами
-   * не выражаются, — город, возраст и места — стоят под группами полями в
+   * не выражаются, — город, время, возраст и места — стоят под группами полями в
    * таких же рамках.
    */
   const filter = defineModel<GameSearchFilter>({ required: true });
@@ -107,6 +110,8 @@
   const maxAge = createDraftField('maxAge');
   const maxFreeSeats = createDraftField('maxFreeSeats');
   const maxSeatsToStart = createDraftField('maxSeatsToStart');
+  const scheduleTimeFrom = createDraftField('scheduleTimeFrom');
+  const scheduleTimeTo = createDraftField('scheduleTimeTo');
 
   /**
    * Применяет группы вместе с полями одним изменением фильтра и закрывает
@@ -166,6 +171,28 @@
     @reset="handleReset"
   >
     <template #append>
+      <ReuseFieldBox :title="CATALOG_FILTER_SCHEDULE_TIME_LABEL">
+        <div class="grid grid-cols-2 gap-3">
+          <UFormField :label="CATALOG_FILTER_RANGE_FROM_LABEL">
+            <GameTimeInput
+              v-model="scheduleTimeFrom"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField :label="CATALOG_FILTER_RANGE_TO_LABEL">
+            <GameTimeInput
+              v-model="scheduleTimeTo"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+
+        <p class="text-xs text-muted">
+          {{ CATALOG_FILTER_SCHEDULE_TIME_HINT }}
+        </p>
+      </ReuseFieldBox>
+
       <ReuseFieldBox :title="CATALOG_FILTER_CITY_LABEL">
         <USelectMenu
           v-model="cities"
@@ -182,7 +209,7 @@
       <ReuseFieldBox :title="GAME_FACT_LABELS.age">
         <div class="grid grid-cols-2 gap-3">
           <UFormField
-            :label="CATALOG_FILTER_AGE_FROM_LABEL"
+            :label="CATALOG_FILTER_RANGE_FROM_LABEL"
             :error="ageError"
           >
             <InputNumberClearable
@@ -193,7 +220,7 @@
             />
           </UFormField>
 
-          <UFormField :label="CATALOG_FILTER_AGE_TO_LABEL">
+          <UFormField :label="CATALOG_FILTER_RANGE_TO_LABEL">
             <InputNumberClearable
               v-model="maxAge"
               :min="GAME_AGE_MIN"

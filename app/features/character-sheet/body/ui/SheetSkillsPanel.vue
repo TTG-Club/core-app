@@ -143,7 +143,7 @@
             <button
               type="button"
               class="z-10 flex cursor-pointer items-center"
-              :aria-label="`${SHEET_SKILLS_PANEL_LABELS.proficiency}: ${row.name}`"
+              :aria-label="`${SHEET_SKILLS_PANEL_LABELS.proficiency}: ${row.displayName}`"
               @click.left.exact.prevent="emit('cycle', row.name)"
             >
               <UIcon
@@ -157,7 +157,7 @@
           <button
             type="button"
             class="flex min-w-0 grow cursor-pointer items-center gap-3 after:absolute after:inset-0 after:cursor-pointer"
-            :aria-label="`${SHEET_SKILLS_PANEL_LABELS.roll}: ${row.name}`"
+            :aria-label="`${SHEET_SKILLS_PANEL_LABELS.roll}: ${row.displayName}`"
             @click.left.exact.prevent="emit('roll', row)"
           >
             <span
@@ -169,7 +169,7 @@
             </span>
 
             <span class="min-w-0 grow truncate text-left text-sm text-toned">
-              {{ row.name }}
+              {{ row.displayName }}
             </span>
 
             <!-- Значение со своими бонусами не сходится с характеристикой

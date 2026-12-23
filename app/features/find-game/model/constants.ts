@@ -327,6 +327,50 @@ export const SESSION_WEEKDAY_LABELS = {
   SUNDAY: 'Вс',
 } as const;
 
+/** Дни недели в подписи расписания: «по субботам». */
+export const SESSION_WEEKDAY_RECURRING_LABELS = {
+  MONDAY: 'понедельникам',
+  TUESDAY: 'вторникам',
+  WEDNESDAY: 'средам',
+  THURSDAY: 'четвергам',
+  FRIDAY: 'пятницам',
+  SATURDAY: 'субботам',
+  SUNDAY: 'воскресеньям',
+} as const;
+
+/** Как часто собирается игра — значения сервиса. */
+export const GAME_SCHEDULE_FREQUENCIES = [
+  'DAILY',
+  'WEEKLY',
+  'BIWEEKLY',
+  'MONTHLY',
+] as const;
+
+export const GAME_SCHEDULE_FREQUENCY_LABELS = {
+  DAILY: 'Каждый день',
+  WEEKLY: 'Раз в неделю',
+  BIWEEKLY: 'Раз в две недели',
+  MONTHLY: 'Раз в месяц',
+} as const;
+
+/** Частота в карточке каталога: на строку там чуть больше двухсот точек. */
+export const GAME_SCHEDULE_FREQUENCY_SHORT_LABELS = {
+  DAILY: 'Ежедневно',
+  WEEKLY: 'Раз в неделю',
+  BIWEEKLY: 'Раз в 2 нед.',
+  MONTHLY: 'Раз в месяц',
+} as const;
+
+/** Со скольких дней подряд они сворачиваются в промежуток: «Пн–Ср». */
+export const GAME_SCHEDULE_DAYS_RANGE_MIN = 3;
+
+/** Пояс, в котором мастер указывает время расписания. */
+export const GAME_SCHEDULE_TIMEZONE_LABEL = 'МСК';
+
+/** Время расписания: `HH:mm`; секунды сервиса отбрасываются. */
+export const GAME_SCHEDULE_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d/;
+export const GAME_SCHEDULE_TIME_LENGTH = 5;
+
 /**
  * Виды уведомлений. Текст собирает интерфейс: сервис присылает только повод,
  * названия игры и сессии.
@@ -703,7 +747,7 @@ export const MY_GAMES_PAGE_SIZE = GAME_CATALOG_PAGE_SIZE;
  * До скольких мест занятость рисуется значками игроков. Дальше значки
  * перестают читаться, и остаётся только счётчик.
  */
-export const GAME_SEATS_MAX_ICONS = 8;
+export const GAME_SEATS_MAX_ICONS = 6;
 
 /* ------------------------------------------------------------------ */
 /* Тексты интерфейса                                                   */
@@ -763,6 +807,13 @@ export const CATALOG_FILTER_COST_LABEL = 'Стоимость';
 export const CATALOG_FILTER_CITY_LABEL = 'Города';
 export const CATALOG_FILTER_CITY_PLACEHOLDER = 'Найдите и выберите город';
 export const CATALOG_FILTER_CROSSPLAY_LABEL = 'Кросспол';
+export const CATALOG_FILTER_SCHEDULE_DAY_LABEL = 'День недели';
+export const CATALOG_FILTER_SCHEDULE_TIME_LABEL = 'Время начала (МСК)';
+export const CATALOG_FILTER_SCHEDULE_TIME_HINT =
+  'Ищет по расписанию, которое указал мастер. Можно задать промежуток через полночь: с 22:00 до 02:00.';
+/** Подписи границ времени в ряду применённых фильтров. */
+export const CATALOG_FILTER_SCHEDULE_TIME_FROM_LABEL = 'Начало с';
+export const CATALOG_FILTER_SCHEDULE_TIME_TO_LABEL = 'Начало до';
 export const CATALOG_FILTER_MIN_AGE_LABEL = 'Возраст от';
 export const CATALOG_FILTER_MAX_AGE_LABEL = 'Возраст до';
 /** Подписи условий по местам в ряду применённых фильтров. */
@@ -821,14 +872,15 @@ export const CATALOG_FILTER_GROUP_KEYS = {
   duration: 'durationType',
   cost: 'costType',
   crossplay: 'crossplayAllowed',
+  scheduleDay: 'scheduleDay',
 } as const;
 
 /**
- * Границы возраста полями в панели. Заголовок рамки над ними — общая подпись
- * «Возраст» из условий игры, поэтому у полей остаются только «от» и «до».
+ * Границы возраста и времени полями в панели. Условие названо заголовком
+ * рамки над ними, поэтому у полей остаются только «от» и «до».
  */
-export const CATALOG_FILTER_AGE_FROM_LABEL = 'От';
-export const CATALOG_FILTER_AGE_TO_LABEL = 'До';
+export const CATALOG_FILTER_RANGE_FROM_LABEL = 'От';
+export const CATALOG_FILTER_RANGE_TO_LABEL = 'До';
 
 /* Подписи страницы игры. */
 export const GAME_DESCRIPTION_TITLE = 'Описание';
@@ -841,8 +893,11 @@ export const GAME_VIRTUAL_TABLE_LABEL = 'Виртуальный стол';
 export const GAME_VIRTUAL_TABLE_ICON = 'tabler:dice';
 export const GAME_MASTER_LABEL = 'Мастер';
 
-/** Подпись ряда мест в карточке каталога: без неё значки игроков немы. */
+/** Подпись условий о местах: рамка в фильтрах и значок на главной. */
 export const GAME_SEATS_LABEL = 'Места';
+
+/** Вместо числа свободных мест, когда стол собран. */
+export const GAME_NO_FREE_SEATS_LABEL = 'Мест нет';
 
 /** Подпись ближайшей встречи: она же отвечает на вопрос «когда играем». */
 export const GAME_NEXT_SESSION_LABEL = 'Ближайшая встреча';
@@ -871,6 +926,7 @@ export const GAME_NEXT_SESSION_SHORT_DATE_FORMAT = 'D MMM, HH:mm';
  * значков, где каждое приходится разбирать по слову.
  */
 export const GAME_FACT_LABELS = {
+  schedule: 'Расписание',
   format: 'Формат',
   platform: 'Платформа',
   venue: 'Место встречи',
@@ -1212,7 +1268,8 @@ export const GAME_NEXT_SESSION_LOADING_LABEL = 'Время встречи…';
 export const GAME_NEXT_PAID_SESSION_PRICE_LABEL = 'Стоимость за сессию';
 /** Платная игра без цены: заведена до цены по умолчанию или ещё не дозаполнена. */
 export const GAME_PRICE_UNSPECIFIED_LABEL = 'Не указано';
-export const GAME_PRICE_PER_SESSION_LABEL = 'сессия';
+/** За что берут цену: сумму платит каждый игрок, а не стол целиком. */
+export const GAME_PRICE_PER_SESSION_LABEL = 'с игрока за сессию';
 export const GAME_FREE_SEATS_LABEL = 'Свободно мест';
 export const MY_GAMES_OVERVIEW_SIZE = 4;
 export const MY_GAMES_UPCOMING_LABEL = 'Ближайшие встречи';
@@ -1348,10 +1405,21 @@ export const GAME_FIELD_VENUE_LABEL = 'Место проведения';
 export const GAME_FIELD_VENUE_HINT = 'Клуб, антикафе или чей-то стол.';
 export const GAME_FIELD_VENUE_PLACEHOLDER = 'Клуб «Кубик», Пятницкая 12';
 export const GAME_FIELD_DURATION_LABEL = 'Длительность';
+export const GAME_FIELD_SCHEDULE_FREQUENCY_LABEL = 'Как часто играете';
+export const GAME_FIELD_SCHEDULE_DAYS_LABEL = 'По каким дням';
+export const GAME_FIELD_SCHEDULE_TIME_LABEL = 'Время начала (МСК)';
+export const GAME_FIELD_SCHEDULE_HINT =
+  'Обычное расписание игры — его видно в объявлении. Даты конкретных встреч назначаются отдельно.';
+export const GAME_FIELD_SCHEDULE_PREVIEW_LABEL = 'Игроки увидят:';
+export const GAME_FORM_SCHEDULE_SECTION = 'Расписание';
+
+/** Пункт выбора «расписания нет»: пустого значения список не допускает. */
+export const GAME_SCHEDULE_EMPTY_VALUE = 'NONE';
+export const GAME_SCHEDULE_EMPTY_LABEL = 'Не указано';
 export const GAME_FIELD_COST_LABEL = 'Стоимость';
 export const GAME_FIELD_COST_HINT =
-  'У платной игры цену за сессию видно до первой встречи; у отдельной сессии её можно изменить.';
-export const GAME_FIELD_PRICE_LABEL = 'Цена за сессию';
+  'У платной игры цену с игрока за сессию видно до первой встречи; у отдельной сессии её можно изменить.';
+export const GAME_FIELD_PRICE_LABEL = 'Цена с игрока за сессию';
 export const GAME_FIELD_VISIBILITY_LABEL = 'Видимость';
 export const GAME_FIELD_VISIBILITY_HINT =
   'Приватную игру видно только по ссылке-приглашению.';
@@ -1522,7 +1590,10 @@ export const SESSION_COMPLETE_DESCRIPTION =
 
 export const SESSION_COMPLETED_TOAST = 'Сессия завершена';
 
-export const SESSION_PRICE_LABEL = 'Стоимость';
+export const SESSION_PRICE_LABEL = 'Цена с игрока';
+
+/** Уточнение к сумме: платит каждый игрок, а не стол целиком. */
+export const SESSION_PRICE_PER_PLAYER_LABEL = 'с игрока';
 export const SESSION_CURRENCY_LABEL = 'Валюта';
 export const SESSION_CURRENCY_PLACEHOLDER = 'Выберите валюту';
 

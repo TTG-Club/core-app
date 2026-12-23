@@ -1,4 +1,4 @@
-import type { CreateGameRequest } from '~find-game/model';
+import type { CreateGameRequest, GameSchedule } from '~find-game/model';
 
 import { describe, expect, it } from 'vitest';
 
@@ -12,10 +12,13 @@ import {
   getGameJoinLink,
   getGamePlayersLabel,
   getGameRoute,
+  getGameScheduleLabel,
+  getGameScheduleShortLabel,
   getGenresLabel,
   getSessionDurationLabel,
   getSessionPriceLabel,
   normalizeGenres,
+  toGameScheduleRequest,
   toLocalDateTimeInput,
 } from '~find-game/model';
 
@@ -40,6 +43,84 @@ function onlineGame(
     ...overrides,
   };
 }
+
+describe('расписание игры', () => {
+  it.each<[GameSchedule, string]>([
+    [
+      { frequency: 'WEEKLY', daysOfWeek: ['SATURDAY'], timeOfDay: '19:00' },
+      'По субботам, 19:00 МСК',
+    ],
+    [
+      {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['FRIDAY', 'MONDAY', 'WEDNESDAY'],
+        timeOfDay: null,
+      },
+      'По понедельникам, средам и пятницам',
+    ],
+    [
+      { frequency: 'WEEKLY', daysOfWeek: [], timeOfDay: '19:00' },
+      'Раз в неделю, 19:00 МСК',
+    ],
+    [
+      { frequency: 'BIWEEKLY', daysOfWeek: ['SUNDAY'], timeOfDay: '12:30' },
+      'Раз в две недели по воскресеньям, 12:30 МСК',
+    ],
+    [{ frequency: 'MONTHLY', daysOfWeek: [], timeOfDay: null }, 'Раз в месяц'],
+    [
+      { frequency: 'DAILY', daysOfWeek: [], timeOfDay: '22:00' },
+      'Каждый день в 22:00 МСК',
+    ],
+  ])('подпись %j', (schedule, label) => {
+    expect(getGameScheduleLabel(schedule)).toBe(label);
+  });
+
+  it.each<[GameSchedule, string]>([
+    [
+      { frequency: 'WEEKLY', daysOfWeek: ['SATURDAY'], timeOfDay: '19:00' },
+      'Сб, 19:00 МСК',
+    ],
+    [
+      {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['FRIDAY', 'MONDAY', 'TUESDAY'],
+        timeOfDay: '19:00',
+      },
+      'Пн, Вт, Пт, 19:00 МСК',
+    ],
+    [
+      {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'SUNDAY'],
+        timeOfDay: null,
+      },
+      'Пн–Ср, Вс',
+    ],
+    [{ frequency: 'WEEKLY', daysOfWeek: [], timeOfDay: null }, 'Раз в неделю'],
+    [
+      { frequency: 'BIWEEKLY', daysOfWeek: ['SATURDAY'], timeOfDay: '19:00' },
+      'Раз в 2 нед., Сб, 19:00 МСК',
+    ],
+    [
+      { frequency: 'MONTHLY', daysOfWeek: [], timeOfDay: '19:00' },
+      'Раз в месяц, 19:00 МСК',
+    ],
+    [
+      { frequency: 'DAILY', daysOfWeek: [], timeOfDay: '22:00' },
+      'Ежедневно, 22:00 МСК',
+    ],
+  ])('короткая подпись %j', (schedule, label) => {
+    expect(getGameScheduleShortLabel(schedule)).toBe(label);
+  });
+
+  it('снятое расписание уходит пустым объектом', () => {
+    const parsed = createGameRequestSchema.parse(
+      onlineGame({ schedule: toGameScheduleRequest(null) }),
+    );
+
+    expect(parsed.schedule).toEqual({});
+  });
+});
 
 describe('тело создания игры', () => {
   it('принимает систему, добавленную в справочник после сборки frontend', () => {
@@ -345,7 +426,7 @@ describe('подписи сессии', () => {
       paymentType: 'PREPAYMENT',
     } as never);
 
-    expect(label).toBe('15 EUR · Предоплата');
+    expect(label).toBe('15 EUR с игрока · Предоплата');
   });
 
   it('у бесплатной сессии стоимости нет', () => {
