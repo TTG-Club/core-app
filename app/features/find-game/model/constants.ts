@@ -1241,6 +1241,8 @@ export const GAME_EDIT_LABEL = 'Редактировать';
 export const GAME_FORM_CREATED_TOAST = 'Игра опубликована';
 export const GAME_COPY_LABEL = 'Создать копию';
 export const GAME_COPY_CREATED_TOAST = 'Копия игры создана';
+export const GAME_COPY_NO_CONTACT_ERROR =
+  'У игры нет контакта мастера. Добавьте его в форме редактирования и повторите копирование';
 export const GAME_FORM_UPDATED_TOAST = 'Изменения сохранены';
 
 /**
@@ -1258,6 +1260,8 @@ export const GAME_FORM_ADDITIONAL_SECTION = 'Дополнительно: ссы�
 export const GAME_FORM_UNSAVED_WARNING =
   'Изменения не сохранены. Покинуть форму?';
 export const GAME_FORM_REQUIRED_ERROR = 'Заполните это поле';
+export const GAME_FORM_MASTER_CHAT_ERROR =
+  'Нужна полная ссылка, например https://t.me/master';
 export const GAME_FORM_FREE_PRICE_ERROR = 'У бесплатной игры цены нет';
 export const GAME_FORM_LEAVE_TITLE = 'Несохранённые изменения';
 export const GAME_FORM_LEAVE_LABEL = 'Выйти без сохранения';
@@ -1364,9 +1368,9 @@ export const GAME_FIELD_VIRTUAL_TABLE_HINT =
   'Ссылку видят только принятые игроки, остальные — лишь то, что стол есть';
 export const GAME_FIELD_VIRTUAL_TABLE_PLACEHOLDER =
   'https://vtt.example.org/games/curse-of-strahd';
-export const GAME_FIELD_MASTER_CHAT_LABEL = 'Чат с мастером';
+export const GAME_FIELD_MASTER_CHAT_LABEL = 'Контакт мастера';
 export const GAME_FIELD_MASTER_CHAT_HINT =
-  'Ссылку видит любой, кто открыл объявление';
+  'Ссылка на ваш профиль или чат: по ней игроки зададут вопросы до заявки. Её видит любой, кто открыл объявление';
 export const GAME_FIELD_MASTER_CHAT_PLACEHOLDER = 'https://t.me/master';
 export const GAME_FIELD_GAME_CHAT_LABEL = 'Чат игры';
 export const GAME_FIELD_GAME_CHAT_HINT =

@@ -215,6 +215,8 @@ export function toGameCopyRequest(game: Game): CreateGameRequest {
     startingLevel: game.startingLevel,
     crossplayAllowed: game.crossplayAllowed,
     requiresCompletePlayerProfile: game.requiresCompletePlayerProfile,
+    // У старых игр контакта может не быть: такую копию схема не пропустит.
+    masterChatUrl: game.masterChatUrl ?? '',
     contactMessengers: [...game.contactMessengers],
     durationType: game.durationType,
     ...(game.schedule
@@ -225,7 +227,6 @@ export function toGameCopyRequest(game: Game): CreateGameRequest {
     ...(game.imageUrl ? { imageUrl: game.imageUrl } : {}),
     ...(game.virtualTableUrl ? { virtualTableUrl: game.virtualTableUrl } : {}),
     ...(game.onlinePlatform ? { onlinePlatform: game.onlinePlatform } : {}),
-    ...(game.masterChatUrl ? { masterChatUrl: game.masterChatUrl } : {}),
     ...(game.gameChatUrl ? { gameChatUrl: game.gameChatUrl } : {}),
     ...(game.customSystem ? { customSystem: game.customSystem } : {}),
     ...(game.genres.length ? { genres: [...game.genres] } : {}),
