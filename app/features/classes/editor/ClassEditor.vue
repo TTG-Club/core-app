@@ -454,6 +454,7 @@
           v-model="state.features"
           :is-subclass="!!state.parentUrl"
           :counter-options="classCounterOptions"
+          :class-source-url="state.source.url"
         />
       </template>
 
