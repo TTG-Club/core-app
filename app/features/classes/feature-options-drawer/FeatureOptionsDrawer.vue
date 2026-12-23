@@ -2,6 +2,7 @@
   import type { FeatureOptionEntry, FeatureOptionGrantedSpell } from '../model';
 
   import { getNodeText, MarkupRender } from '~ui/markup';
+  import { SourceTag } from '~ui/source-tag';
 
   import { FEATURE_OPTIONS_LABELS } from './constants';
 
@@ -233,6 +234,8 @@
             >
               {{ card.levelLabel }}
             </UBadge>
+
+            <SourceTag :source="card.source" />
 
             <UButton
               v-if="selectable"

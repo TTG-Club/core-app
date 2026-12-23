@@ -50,6 +50,7 @@
       prerequisite: option.prerequisite ?? '',
       requiredClassLevel: option.requiredClassLevel ?? 0,
       repeatable: option.repeatable,
+      source: option.source,
     })),
   );
 

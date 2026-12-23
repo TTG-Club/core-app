@@ -41,11 +41,18 @@
    * Выбор боевого стиля и черты за повышение характеристик там же, строками
    * даров: отдельных галочек у умения больше нет.
    */
-  const { isSubclass = false, counterOptions = [] } = defineProps<{
+  const {
+    isSubclass = false,
+    counterOptions = [],
+    classSourceUrl = undefined,
+  } = defineProps<{
     isSubclass?: boolean;
 
     /** Ресурсы записи — для «без ячейки за счёт ресурса» у выдачи заклинаний. */
     counterOptions?: ReadonlyArray<FeatCounterOption>;
+
+    /** Адрес источника записи — источник вариантов по умолчанию. */
+    classSourceUrl?: string;
   }>();
 
   const model = defineModel<Array<ClassFeatureCreate>>({ required: true });
@@ -443,6 +450,7 @@
               v-model="feature.options"
               v-model:choice="feature.optionsChoice"
               :is-subclass="isSubclass"
+              :class-source-url="classSourceUrl"
               :counter-options="counterOptions"
             />
 
