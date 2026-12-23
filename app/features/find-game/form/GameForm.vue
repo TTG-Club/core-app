@@ -543,6 +543,7 @@
       schedule: toGameScheduleRequest(state.schedule),
       costType: state.costType,
       visibility: state.visibility,
+      masterChatUrl: state.masterChatUrl.trim(),
     };
 
     // Названия своей системы и своего жанра уходят, только пока отмечены их
@@ -565,10 +566,6 @@
 
     if (state.type === 'ONLINE') {
       request.onlinePlatform = state.onlinePlatform;
-    }
-
-    if (state.masterChatUrl.trim()) {
-      request.masterChatUrl = state.masterChatUrl.trim();
     }
 
     if (state.gameChatUrl.trim()) {
@@ -1143,6 +1140,7 @@
               data-game-field="masterChatUrl"
               :label="GAME_FIELD_MASTER_CHAT_LABEL"
               :help="GAME_FIELD_MASTER_CHAT_HINT"
+              required
             >
               <UInput
                 v-model="form.masterChatUrl"

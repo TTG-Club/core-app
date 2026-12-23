@@ -43,6 +43,7 @@
     GAME_CANCELLED_TOAST,
     GAME_CLOSED_TOAST,
     GAME_COPY_CREATED_TOAST,
+    GAME_COPY_NO_CONTACT_ERROR,
     GAME_DELETED_TOAST,
     GAME_DETAIL_TABS,
     GAME_GUEST_NOTICE_DESCRIPTION,
@@ -548,6 +549,12 @@
 
   /** Создаёт пустую копию игры и открывает её страницу. */
   async function handleDuplicateGame(): Promise<void> {
+    if (game.value && !game.value.masterChatUrl) {
+      showError(GAME_COPY_NO_CONTACT_ERROR);
+
+      return;
+    }
+
     isBusy.value = true;
 
     try {

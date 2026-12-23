@@ -40,6 +40,7 @@ function onlineGame(
     durationType: 'CAMPAIGN',
     costType: 'FREE',
     visibility: 'PUBLIC',
+    masterChatUrl: 'https://t.me/master',
     ...overrides,
   };
 }
@@ -130,6 +131,40 @@ describe('тело создания игры', () => {
 
     expect(parsed.system).toBe('PATHFINDER_2E');
   });
+
+  it.each(['', '   '])('без контакта мастера не проходит: «%s»', (contact) => {
+    const validation = createGameRequestSchema.safeParse(
+      onlineGame({ masterChatUrl: contact }),
+    );
+
+    expect(validation.error?.issues).toMatchObject([
+      { code: 'too_small', path: ['masterChatUrl'] },
+    ]);
+  });
+
+  it.each(['@master', 't.me/master', 'asdf', 'https://asdf', 'mailto:a@b.ru'])(
+    'контакт мастера не ссылкой не проходит: %s',
+    (contact) => {
+      const validation = createGameRequestSchema.safeParse(
+        onlineGame({ masterChatUrl: contact }),
+      );
+
+      expect(validation.error?.issues.map((issue) => issue.path)).toEqual([
+        ['masterChatUrl'],
+      ]);
+    },
+  );
+
+  it.each(['https://vk.com/id1', ' https://t.me/master ', 'https://клуб.рф/я'])(
+    'контакт мастера ссылкой проходит: %s',
+    (contact) => {
+      const parsed = createGameRequestSchema.parse(
+        onlineGame({ masterChatUrl: contact }),
+      );
+
+      expect(parsed.masterChatUrl).toBe(contact.trim());
+    },
+  );
 
   it('своя система без названия не проходит', () => {
     const homebrewValidation = createGameRequestSchema.safeParse(
