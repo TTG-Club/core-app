@@ -101,6 +101,7 @@
     GAME_FORM_PLAYERS_ERROR,
     GAME_FORM_PLAYERS_SECTION,
     GAME_FORM_REQUIRED_ERROR,
+    GAME_FORM_SCHEDULE_SECTION,
     GAME_FORM_STAY_LABEL,
     GAME_FORM_SUBMIT_HINT_UPLOADING,
     GAME_FORM_SUBMIT_LABEL,
@@ -140,10 +141,11 @@
     SESSION_PRICE_FORMAT,
     SESSION_PRICE_MIN,
     SESSION_PRICE_STEP,
+    toGameScheduleRequest,
     updateGame,
   } from '../model';
   import { GameCover } from '../ui';
-  import { GameSourcesField } from './ui';
+  import { GameScheduleField, GameSourcesField } from './ui';
 
   /**
    * Форма одна на создание и редактирование: поля и правила у них совпадают,
@@ -200,6 +202,7 @@
       requiresCompletePlayerProfile: false,
       contactMessengers: [],
       durationType: 'CAMPAIGN',
+      schedule: null,
       costType: 'FREE',
       visibility: 'PUBLIC',
       priceAmount: null,
@@ -250,6 +253,7 @@
       // заявке не нужны, пока мастер сам их не выберет.
       contactMessengers: [...source.contactMessengers],
       durationType: source.durationType,
+      schedule: source.schedule,
       costType: source.costType,
       visibility: source.visibility,
       // У игры, заведённой до цены по умолчанию, её нет: мастер дозаполнит.
@@ -535,6 +539,8 @@
       // сервис оставил бы прежний выбор.
       contactMessengers: [...state.contactMessengers],
       durationType: state.durationType,
+      // Отправляется всегда: без поля сервис оставил бы прежнее расписание.
+      schedule: toGameScheduleRequest(state.schedule),
       costType: state.costType,
       visibility: state.visibility,
     };
@@ -950,6 +956,16 @@
                 />
               </UFormField>
             </div>
+          </section>
+
+          <section
+            class="flex flex-col gap-4 rounded-xl border border-default bg-elevated p-4 sm:p-5"
+          >
+            <h2 class="text-lg font-semibold text-highlighted">
+              {{ GAME_FORM_SCHEDULE_SECTION }}
+            </h2>
+
+            <GameScheduleField v-model="form.schedule" />
           </section>
 
           <section
