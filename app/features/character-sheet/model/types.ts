@@ -1,3 +1,4 @@
+import type { SourceResponse } from '~/shared/types';
 import type { ActiveEffect, EffectHealKind } from '~active-effects/model';
 import type {
   CasterType,
@@ -3498,6 +3499,9 @@ export type SheetChoiceOptionDetail =
 
       /** Заклинания, которые вариант выдаёт без выбора; пусто — не выдаёт. */
       grantedSpells?: FeatureOptionGrantedSpell[];
+
+      /** Источник варианта для бейджа в дровере; не задан — бейджа нет. */
+      source?: SourceResponse;
     };
 
 /**
