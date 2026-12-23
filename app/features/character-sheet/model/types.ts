@@ -1,3 +1,4 @@
+import type { SourceResponse } from '~/shared/types';
 import type { ActiveEffect, EffectHealKind } from '~active-effects/model';
 import type {
   CasterType,
@@ -3321,6 +3322,13 @@ export interface ClassChoice {
   repeatableOptions?: string[];
 
   /**
+   * Подписи вариантов из книг, выключенных в профиле: в пул нового выбора они
+   * не попадают, но уже взятый такой вариант на листе остаётся. Только для
+   * `kind: 'option'`.
+   */
+  disabledOptions?: string[];
+
+  /**
    * Описания вариантов из записи класса: игрок выбирает воззвание, читая, что
    * оно даёт, а не по одному названию. Пусто — описаний в записи нет. Только
    * для `kind: 'option'`.
@@ -3498,6 +3506,9 @@ export type SheetChoiceOptionDetail =
 
       /** Заклинания, которые вариант выдаёт без выбора; пусто — не выдаёт. */
       grantedSpells?: FeatureOptionGrantedSpell[];
+
+      /** Источник варианта для бейджа в дровере; не задан — бейджа нет. */
+      source?: SourceResponse;
     };
 
 /**

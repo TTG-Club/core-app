@@ -122,6 +122,15 @@ export interface ClassFeatureOption {
 
   /** Вариант берут повторно; не задано — берут один раз. */
   repeatable?: boolean;
+
+  /** Источник варианта: собственный либо источник класса. */
+  source?: SourceResponse;
+
+  /** Вариант добавлен другой книгой, а не той, из которой сам класс. */
+  otherSource?: boolean;
+
+  /** Книга варианта выключена у пользователя в профиле. */
+  sourceDisabled?: boolean;
 }
 
 /**
@@ -171,6 +180,9 @@ export interface FeatureOptionEntry {
 
   /** Заклинания, которые вариант выдаёт без выбора; пусто — не выдаёт. */
   grantedSpells?: FeatureOptionGrantedSpell[];
+
+  /** Источник варианта для бейджа; не задан — бейджа нет. */
+  source?: SourceResponse;
 }
 
 export interface ClassProficiency {

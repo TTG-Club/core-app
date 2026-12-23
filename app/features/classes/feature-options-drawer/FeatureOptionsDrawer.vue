@@ -2,6 +2,7 @@
   import type { FeatureOptionEntry, FeatureOptionGrantedSpell } from '../model';
 
   import { getNodeText, MarkupRender } from '~ui/markup';
+  import { SourceTag } from '~ui/source-tag';
 
   import { FEATURE_OPTIONS_LABELS } from './constants';
 
@@ -25,6 +26,7 @@
     options,
     title,
     summary = '',
+    hiddenLabel = undefined,
     selectable = false,
     selectedNames = [],
     disabledNames = [],
@@ -35,6 +37,9 @@
 
     /** Строка о выбранном в шапке («Выбрано 1 из 2»); пусто — её нет. */
     summary?: string;
+
+    /** Строка о вариантах, скрытых фильтром источников; пусто — её нет. */
+    hiddenLabel?: string;
 
     /** Выбирать вариант можно прямо в дровере, а не только читать описания. */
     selectable?: boolean;
@@ -234,6 +239,8 @@
               {{ card.levelLabel }}
             </UBadge>
 
+            <SourceTag :source="card.source" />
+
             <UButton
               v-if="selectable"
               size="sm"
@@ -292,6 +299,13 @@
       >
         {{ FEATURE_OPTIONS_LABELS.empty }}
       </div>
+
+      <p
+        v-if="hiddenLabel"
+        class="text-xs text-muted"
+      >
+        {{ hiddenLabel }}
+      </p>
     </template>
   </USlideover>
 </template>

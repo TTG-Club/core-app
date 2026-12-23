@@ -1,5 +1,11 @@
 <script setup lang="ts">
   import {
+    getWorkshopSectionCounters,
+    parseWorkshopCounters,
+    WORKSHOP_COUNTERS_API_URL,
+    WORKSHOP_COUNTERS_DATA_KEY,
+  } from '~workshop/counters/model';
+  import {
     SectionBackgrounds,
     SectionBastions,
     SectionBestiary,
@@ -12,6 +18,19 @@
     SectionSpecies,
     SectionSpells,
   } from '~workshop/section';
+
+  // requestFetch, а не $fetch: на SSR он пробрасывает cookie входящего запроса,
+  // без них core-api не узнает, чьи записи считать.
+  const requestFetch = useRequestFetch();
+
+  const { data: sectionCounters } = await useAsyncData(
+    WORKSHOP_COUNTERS_DATA_KEY,
+    async () =>
+      parseWorkshopCounters(
+        await requestFetch<unknown>(WORKSHOP_COUNTERS_API_URL),
+      ),
+    { lazy: true },
+  );
 </script>
 
 <template>
@@ -22,27 +41,49 @@
     <div
       class="grid [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))] gap-4 sm:[grid-template-columns:repeat(auto-fit,minmax(360px,1fr))]"
     >
-      <SectionSpecies />
+      <SectionSpecies
+        :counters="getWorkshopSectionCounters(sectionCounters, 'species')"
+      />
 
-      <SectionClasses />
+      <SectionClasses
+        :counters="getWorkshopSectionCounters(sectionCounters, 'classes')"
+      />
 
-      <SectionSpells />
+      <SectionSpells
+        :counters="getWorkshopSectionCounters(sectionCounters, 'spells')"
+      />
 
-      <SectionFeats />
+      <SectionFeats
+        :counters="getWorkshopSectionCounters(sectionCounters, 'feats')"
+      />
 
-      <SectionGlossary />
+      <SectionGlossary
+        :counters="getWorkshopSectionCounters(sectionCounters, 'glossary')"
+      />
 
-      <SectionBackgrounds />
+      <SectionBackgrounds
+        :counters="getWorkshopSectionCounters(sectionCounters, 'backgrounds')"
+      />
 
-      <SectionMagicItem />
+      <SectionMagicItem
+        :counters="getWorkshopSectionCounters(sectionCounters, 'magic-items')"
+      />
 
-      <SectionBestiary />
+      <SectionBestiary
+        :counters="getWorkshopSectionCounters(sectionCounters, 'bestiary')"
+      />
 
-      <SectionItem />
+      <SectionItem
+        :counters="getWorkshopSectionCounters(sectionCounters, 'items')"
+      />
 
-      <SectionBastions />
+      <SectionBastions
+        :counters="getWorkshopSectionCounters(sectionCounters, 'bastions')"
+      />
 
-      <SectionSources />
+      <SectionSources
+        :counters="getWorkshopSectionCounters(sectionCounters, 'sources')"
+      />
     </div>
   </NuxtLayout>
 </template>

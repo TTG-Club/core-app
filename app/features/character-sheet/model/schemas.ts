@@ -2852,6 +2852,25 @@ const classMechanicsSchema = z
   .catch(null);
 
 /**
+ * Схема источника варианта умения. Нужна только бейджу: у ответа без источника
+ * бейджа просто нет, а разбор класса из-за него не падает.
+ */
+const classFeatureOptionSourceSchema = z
+  .object({
+    name: z.object({
+      rus: z.string().catch(''),
+      eng: z.string().catch(''),
+      label: z.string(),
+    }),
+    group: z
+      .object({ rus: z.string().catch(''), label: z.string().catch('') })
+      .catch({ rus: '', label: '' }),
+    page: z.number().catch(0),
+  })
+  .optional()
+  .catch(undefined);
+
+/**
  * Схема варианта умения: пул выбора собирается из подписей, а уровень варианта
  * сужает пул — воззвание «для колдуна 5 уровня» на первом ещё не предлагают.
  */
@@ -2872,6 +2891,9 @@ const classFeatureOptionSchema = z.object({
   description: renderNodeSchema,
   additional: renderNodeSchema,
   prerequisite: renderNodeSchema,
+  source: classFeatureOptionSourceSchema,
+  // Книга варианта выключена в профиле: новым выбором его не предлагают
+  sourceDisabled: z.boolean().catch(false),
   // Дары варианта той же моделью, что у умения: воззвание выдаёт заклинание,
   // манёвр — владение приёмом. Действуют, только пока вариант выбран
   mechanics: classMechanicsSchema,
@@ -3098,6 +3120,7 @@ function toFeatureOptionChoices(
             value: option.key || name,
             level: option.requiredClassLevel ?? 0,
             repeatable: option.repeatable,
+            sourceDisabled: option.sourceDisabled,
             detail: {
               key: option.key || name,
               name,
@@ -3107,6 +3130,7 @@ function toFeatureOptionChoices(
               prerequisite: option.prerequisite,
               requiredClassLevel: option.requiredClassLevel ?? 0,
               repeatable: option.repeatable,
+              source: option.source,
               // Выданные вариантом заклинания — в его описание: «Договор цепи»
               // даёт «Поиск фамильяра», и игрок должен видеть это до выбора
               grantedSpells: (option.grantedSpells ?? []).map((entry) => ({
@@ -3152,6 +3176,12 @@ function toFeatureOptionChoices(
     option.repeatable ? [option.name] : [],
   );
 
+  // Варианты выключенных книг: в разборе они остаются — взятое раньше
+  // воззвание собирается по ним, — а в пул нового выбора не идут
+  const disabledOptions = options.flatMap((option) =>
+    option.sourceDisabled ? [option.name] : [],
+  );
+
   const optionDetails = options.map((option) => option.detail);
 
   // Замена ранее взятого варианта: «на каждом уровне» — любой новый уровень
@@ -3189,6 +3219,7 @@ function toFeatureOptionChoices(
         optionValues,
         optionRequiredLevels,
         repeatableOptions,
+        disabledOptions,
         optionDetails,
         optionReplacement,
         poolKey,

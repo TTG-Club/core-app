@@ -16217,8 +16217,11 @@ export function resolveChoiceOptions(
       (context.takenOptionValues ?? []).filter((name) => !repeatable.has(name)),
     );
 
-    return taken.size
-      ? choice.listed.filter((name) => !taken.has(name))
+    // Варианты книг, выключенных в профиле, не предлагаются вовсе
+    const excluded = new Set([...taken, ...(choice.disabledOptions ?? [])]);
+
+    return excluded.size
+      ? choice.listed.filter((name) => !excluded.has(name))
       : choice.listed;
   }
 
@@ -17008,12 +17011,14 @@ function getChoicePickerOptionExtras(
     // варианта разобраны в его описании
     return {
       sublabel: entry.nameEng,
+      badges: entry.source ? [entry.source.name.label] : [],
       detail: {
         kind: 'markup',
         description: entry.description,
         prerequisite: entry.prerequisite,
         additional: entry.additional,
         grantedSpells: entry.grantedSpells,
+        source: entry.source,
       },
     };
   }

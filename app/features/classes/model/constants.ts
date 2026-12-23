@@ -329,6 +329,8 @@ export const CLASS_FEATURE_OPTIONS_EDITOR = {
   nameEng: 'Английское название',
   nameEngPlaceholder: 'English name',
   level: 'С уровня',
+  source: 'Источник',
+  sourceHelp: 'По умолчанию — тот же, что у класса',
   hideInSubclasses: 'Скрывать в подклассе',
   repeatable: 'Можно взять повторно',
   repeatableHint:
