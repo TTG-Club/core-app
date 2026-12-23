@@ -2892,6 +2892,8 @@ const classFeatureOptionSchema = z.object({
   additional: renderNodeSchema,
   prerequisite: renderNodeSchema,
   source: classFeatureOptionSourceSchema,
+  // Книга варианта выключена в профиле: новым выбором его не предлагают
+  sourceDisabled: z.boolean().catch(false),
   // Дары варианта той же моделью, что у умения: воззвание выдаёт заклинание,
   // манёвр — владение приёмом. Действуют, только пока вариант выбран
   mechanics: classMechanicsSchema,
@@ -3118,6 +3120,7 @@ function toFeatureOptionChoices(
             value: option.key || name,
             level: option.requiredClassLevel ?? 0,
             repeatable: option.repeatable,
+            sourceDisabled: option.sourceDisabled,
             detail: {
               key: option.key || name,
               name,
@@ -3173,6 +3176,12 @@ function toFeatureOptionChoices(
     option.repeatable ? [option.name] : [],
   );
 
+  // Варианты выключенных книг: в разборе они остаются — взятое раньше
+  // воззвание собирается по ним, — а в пул нового выбора не идут
+  const disabledOptions = options.flatMap((option) =>
+    option.sourceDisabled ? [option.name] : [],
+  );
+
   const optionDetails = options.map((option) => option.detail);
 
   // Замена ранее взятого варианта: «на каждом уровне» — любой новый уровень
@@ -3210,6 +3219,7 @@ function toFeatureOptionChoices(
         optionValues,
         optionRequiredLevels,
         repeatableOptions,
+        disabledOptions,
         optionDetails,
         optionReplacement,
         poolKey,

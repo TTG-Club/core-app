@@ -1,9 +1,13 @@
-import type { SheetChoiceOption } from '~character-sheet/model';
+import type {
+  ChoiceOptionContext,
+  SheetChoiceOption,
+} from '~character-sheet/model';
 
 import { describe, expect, it } from 'vitest';
 
 import {
   parseClassDetail,
+  resolveChoiceOptions,
   toChoicePickerOptions,
 } from '~character-sheet/model';
 
@@ -67,4 +71,57 @@ describe('источник варианта умения в мастере ли�
       expect(option?.badges).toEqual([]);
     },
   );
+});
+
+describe('варианты книг, выключенных в профиле, в мастере листа', () => {
+  const EMPTY_CONTEXT: ChoiceOptionContext = {
+    skillNames: [],
+    proficientSkillNames: [],
+    chosenProficientSkills: [],
+    knownLanguages: [],
+    knownTools: [],
+    allLanguages: [],
+    allTools: [],
+    ownedWeaponNames: [],
+    proficientSavingThrowNames: [],
+  };
+
+  it('не предлагает их новым выбором, но описание взятого сохраняет', () => {
+    const summary = parseClassDetail({
+      url: 'warlock-phb',
+      name: { rus: 'Колдун' },
+      hasSubclasses: false,
+      features: [
+        {
+          key: 'invocations',
+          level: 1,
+          name: 'Таинственные воззвания',
+          description: '',
+          options: [
+            { key: 'own', name: { rus: 'Своё', eng: '' }, description: '' },
+            {
+              key: 'disabled',
+              name: { rus: 'Выключенное', eng: '' },
+              description: '',
+              sourceDisabled: true,
+            },
+          ],
+          optionsChoice: { count: 1, scaling: [], replacement: null },
+        },
+      ],
+    });
+
+    const choice = summary?.features[0]?.choices[0];
+
+    if (!choice) {
+      throw new Error('Выбор не разобрался');
+    }
+
+    expect(resolveChoiceOptions(choice, EMPTY_CONTEXT)).toEqual(['Своё']);
+
+    expect(choice.optionDetails?.map((detail) => detail.name)).toEqual([
+      'Своё',
+      'Выключенное',
+    ]);
+  });
 });
