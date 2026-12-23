@@ -1,9 +1,13 @@
 <script setup lang="ts">
   import type { VttgAuthorizeRequest } from '../model';
 
-  import { VTTG_AUTHORIZE_ICONS, VTTG_AUTHORIZE_TEXT } from '../model';
+  import {
+    VTTG_AUTHORIZE_ICONS,
+    VTTG_AUTHORIZE_PURPOSE_TEXT,
+    VTTG_AUTHORIZE_TEXT,
+  } from '../model';
 
-  const { accountName = '' } = defineProps<{
+  const { accountName = '', request } = defineProps<{
     /** Запрос входа из ссылки мира */
     request: VttgAuthorizeRequest;
     /** Выполнен ли вход на сайте */
@@ -25,6 +29,11 @@
     'sign-in': [];
   }>();
 
+  /** Тексты под то, что просят: вход в мир или чтение листов. */
+  const purposeText = computed(
+    () => VTTG_AUTHORIZE_PURPOSE_TEXT[request.purpose],
+  );
+
   /** Ник либо подпись ожидания, пока профиль не загружен. */
   const accountLabel = computed(
     () => accountName || VTTG_AUTHORIZE_TEXT.accountPending,
@@ -37,7 +46,7 @@
     :ui="{ body: 'flex flex-col gap-5' }"
   >
     <h2 class="text-lg font-medium text-highlighted">
-      {{ VTTG_AUTHORIZE_TEXT.question }}
+      {{ purposeText.question }}
     </h2>
 
     <dl class="flex flex-col gap-3 rounded-lg bg-elevated p-4">
@@ -85,7 +94,7 @@
 
         <div class="flex min-w-0 flex-col">
           <dt class="text-xs text-muted">
-            {{ VTTG_AUTHORIZE_TEXT.accountLabel }}
+            {{ purposeText.accountLabel }}
           </dt>
 
           <dd class="text-base font-medium wrap-break-word text-highlighted">
@@ -96,8 +105,8 @@
     </dl>
 
     <UAlert
-      :title="VTTG_AUTHORIZE_TEXT.sharedTitle"
-      :description="VTTG_AUTHORIZE_TEXT.sharedDescription"
+      :title="purposeText.sharedTitle"
+      :description="purposeText.sharedDescription"
       :icon="VTTG_AUTHORIZE_ICONS.shared"
       color="success"
       variant="subtle"
@@ -105,7 +114,7 @@
 
     <UAlert
       :title="VTTG_AUTHORIZE_TEXT.warningTitle"
-      :description="VTTG_AUTHORIZE_TEXT.warningDescription"
+      :description="purposeText.warningDescription"
       :icon="VTTG_AUTHORIZE_ICONS.warning"
       color="warning"
       variant="subtle"
