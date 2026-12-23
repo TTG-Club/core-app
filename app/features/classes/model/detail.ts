@@ -125,6 +125,12 @@ export interface ClassFeatureOption {
 
   /** Источник варианта: собственный либо источник класса. */
   source?: SourceResponse;
+
+  /** Вариант добавлен другой книгой, а не той, из которой сам класс. */
+  otherSource?: boolean;
+
+  /** Книга варианта выключена у пользователя в профиле. */
+  sourceDisabled?: boolean;
 }
 
 /**
