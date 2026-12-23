@@ -3,6 +3,8 @@ import type { LocationQuery } from 'vue-router';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { VTTG_TICKET_PURPOSES } from '#shared/consts';
+
 /**
  * Вход в мир VTTG через аккаунт TTG Club.
  *
@@ -10,6 +12,10 @@ import { z } from 'zod';
  * на сайте. Мир присылает его на страницу согласия, а обратно получает справку:
  * id и ник, ничего больше. Справка живёт минуту и годится лишь для адреса мира,
  * который человек видел на этой странице.
+ *
+ * Сюда же приходит модуль импорта персонажей: он просит справку на чтение листов
+ * (`purpose=sheets-read`). Она живёт одну игровую сессию, core-api принимает её
+ * только на чтение листов, а уходит она на страничку модуля в том же мире.
  */
 
 /** Путь страницы согласия — на него мир отправляет игрока. */
@@ -39,24 +45,63 @@ export const VTTG_AUTHORIZE_SEO = {
   robots: 'noindex, nofollow',
 } as const;
 
-/** Заголовок и подзаголовок страницы. */
+/** Подзаголовок страницы. */
 export const VTTG_AUTHORIZE_PAGE = {
-  title: 'Вход в мир',
   subtitle: 'Virtual TTG Club',
 } as const;
 
-/** Тексты карточки согласия. */
+/** Назначение справки, которую просит мир или его модуль. */
+export type VttgTicketPurpose = (typeof VTTG_TICKET_PURPOSES)[number];
+
+/**
+ * Страница мира, на которую возвращается человек. Путь задан здесь, а не в
+ * ссылке: иначе справку можно было бы увести на любую страницу по тому же адресу.
+ * Путь странички модуля синхронен с модулем импорта персонажей.
+ */
+const RETURN_PATHS: Record<VttgTicketPurpose, string> = {
+  'world-login': '/',
+  'sheets-read': '/module-assets/character-import/site-login.html',
+};
+
+/** Чем отличаются тексты согласия: что просят и что получат. */
+export const VTTG_AUTHORIZE_PURPOSE_TEXT: Record<
+  VttgTicketPurpose,
+  {
+    pageTitle: string;
+    question: string;
+    accountLabel: string;
+    sharedTitle: string;
+    sharedDescription: string;
+    warningDescription: string;
+  }
+> = {
+  'world-login': {
+    pageTitle: 'Вход в мир',
+    question: 'Мир хочет узнать, кто вы',
+    accountLabel: 'Вы войдёте как',
+    sharedTitle: 'Мир узнает только ваш ник',
+    sharedDescription:
+      'Пароль, почта и доступ к аккаунту миру не передаются. Действовать от вашего имени на сайте он не сможет.',
+    warningDescription:
+      'Разрешайте вход, только если вы сами нажали «Войти через TTG Club» в мире по этому адресу. Название мир придумывает себе сам — доверяйте адресу, а не названию.',
+  },
+  'sheets-read': {
+    pageTitle: 'Доступ к листам персонажа',
+    question: 'Модуль импорта просит прочитать ваши листы персонажа',
+    accountLabel: 'Ваш аккаунт',
+    sharedTitle: 'Только чтение листов, на 8 часов',
+    sharedDescription:
+      'Мир увидит ваш ник, ваши листы персонажа и те, которыми с вами поделились. Изменить или удалить их он не сможет; пароль, почта и доступ к аккаунту не передаются.',
+    warningDescription:
+      'Разрешайте доступ, только если вы сами нажали «Войти в TTG Club» в окне импорта персонажа в мире по этому адресу и доверяете его мастеру. Отозвать доступ раньше срока нельзя.',
+  },
+};
+
+/** Общие тексты карточки согласия. */
 export const VTTG_AUTHORIZE_TEXT = {
-  question: 'Мир хочет узнать, кто вы',
   worldNameLabel: 'Называет себя',
   worldAddressLabel: 'Адрес мира',
-  accountLabel: 'Вы войдёте как',
-  sharedTitle: 'Мир узнает только ваш ник',
-  sharedDescription:
-    'Пароль, почта и доступ к аккаунту миру не передаются. Действовать от вашего имени на сайте он не сможет.',
   warningTitle: 'Проверьте адрес',
-  warningDescription:
-    'Разрешайте вход, только если вы сами нажали «Войти через TTG Club» в мире по этому адресу. Название мир придумывает себе сам — доверяйте адресу, а не названию.',
   allowLabel: 'Разрешить',
   cancelLabel: 'Отмена',
   signInPrompt: 'Войдите в аккаунт TTG Club, чтобы продолжить.',
@@ -113,12 +158,16 @@ export interface VttgAuthorizeRequest {
   worldName: string;
   /** Метка запроса — возвращается миру как есть */
   state: string;
+  /** Что просят: вход в мир или чтение листов */
+  purpose: VttgTicketPurpose;
 }
 
 const authorizeQuerySchema = z.object({
   world: z.string().min(1).max(255),
   name: z.string().trim().max(WORLD_NAME_MAX_LENGTH).optional(),
   state: z.string().min(1).max(STATE_MAX_LENGTH),
+  // Без назначения приходит мир: о назначениях он не знает и просит вход.
+  purpose: z.enum(VTTG_TICKET_PURPOSES).default('world-login'),
 });
 
 /**
@@ -171,6 +220,9 @@ export function parseVttgAuthorizeQuery(
     world: readQueryString(query.world),
     name: readQueryString(query.name),
     state: readQueryString(query.state),
+    // Как есть, без `readQueryString`: пустое или повторённое назначение —
+    // повреждённая ссылка, а не повод показать согласие на вход.
+    purpose: query.purpose,
   });
 
   if (!parsedQuery.success) {
@@ -187,6 +239,7 @@ export function parseVttgAuthorizeQuery(
     worldOrigin,
     worldName: parsedQuery.data.name ?? '',
     state: parsedQuery.data.state,
+    purpose: parsedQuery.data.purpose,
   };
 }
 
@@ -205,7 +258,7 @@ export function buildVttgAuthorizeReturnUrl(
     [VTTG_AUTHORIZE_RETURN_PARAMS.state]: request.state,
   });
 
-  return `${request.worldOrigin}/#${fragment.toString()}`;
+  return `${request.worldOrigin}${RETURN_PATHS[request.purpose]}#${fragment.toString()}`;
 }
 
 /**
@@ -221,7 +274,7 @@ export function buildVttgAuthorizeCancelUrl(
     [VTTG_AUTHORIZE_RETURN_PARAMS.state]: request.state,
   });
 
-  return `${request.worldOrigin}/#${fragment.toString()}`;
+  return `${request.worldOrigin}${RETURN_PATHS[request.purpose]}#${fragment.toString()}`;
 }
 
 /**

@@ -14,6 +14,7 @@
     VTTG_AUTHORIZE_ICONS,
     VTTG_AUTHORIZE_INVALID,
     VTTG_AUTHORIZE_PAGE,
+    VTTG_AUTHORIZE_PURPOSE_TEXT,
     VTTG_AUTHORIZE_SEO,
     VTTG_LANDING_PATH,
   } from '~vttg/model';
@@ -37,6 +38,13 @@
 
   /** Запрос входа из ссылки мира; `undefined` — ссылка повреждена. */
   const request = computed(() => parseVttgAuthorizeQuery(route.query));
+
+  /** Заголовок страницы — по тому, что просят. */
+  const pageTitle = computed(
+    () =>
+      VTTG_AUTHORIZE_PURPOSE_TEXT[request.value?.purpose ?? 'world-login']
+        .pageTitle,
+  );
 
   // Сессию решает кука токена, а не профиль: профиль догружается лениво, и
   // вошедший успевал бы увидеть приглашение войти. Кука известна и на SSR.
@@ -89,7 +97,10 @@
       const response = authorizeResponseSchema.safeParse(
         await $fetch<unknown>(VTTG_AUTHORIZE_ENDPOINT, {
           method: 'POST',
-          body: { audience: request.value.worldOrigin },
+          body: {
+            audience: request.value.worldOrigin,
+            purpose: request.value.purpose,
+          },
         }),
       );
 
@@ -131,7 +142,7 @@
 <template>
   <NuxtLayout
     name="detail"
-    :title="VTTG_AUTHORIZE_PAGE.title"
+    :title="pageTitle"
     :subtitle="VTTG_AUTHORIZE_PAGE.subtitle"
     :back-to="VTTG_LANDING_PATH"
   >
