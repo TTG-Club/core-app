@@ -463,6 +463,16 @@ export interface GameSearchFilter {
    * условие имеет смысл лишь вошедшему: гостю сервис вернёт пустую выдачу.
    */
   favorite: boolean;
+
+  /** Дни недели из расписания; ежедневная игра подходит под любой. */
+  scheduleDay: Array<SessionWeekday>;
+
+  /**
+   * Границы времени начала по Москве, `HH:mm`. Начало позже конца — промежуток
+   * через полночь.
+   */
+  scheduleTimeFrom: string | null;
+  scheduleTimeTo: string | null;
 }
 
 /**

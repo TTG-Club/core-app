@@ -13,8 +13,8 @@
     GAME_SEATS_LABEL,
     GAME_TYPE_ICONS,
     getGameFormatSummary,
+    getGameFreeSeatsLabel,
     getGameRoute,
-    getGameSeatsCounter,
     getGameSeatsHint,
     getGenresLabel,
   } from '~find-game/model';
@@ -75,7 +75,7 @@
 
   const seatsHint = computed(() => getGameSeatsHint(game));
 
-  const seatsCounter = computed(() => getGameSeatsCounter(game));
+  const freeSeatsLabel = computed(() => getGameFreeSeatsLabel(game));
 </script>
 
 <template>
@@ -168,7 +168,9 @@
         />
       </div>
 
-      <div class="flex items-center gap-3 text-sm text-muted">
+      <div
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"
+      >
         <span class="flex shrink-0 items-center gap-1.5">
           <UIcon
             name="tabler:calendar-event"
@@ -217,7 +219,7 @@
 
           <span class="sr-only">{{ GAME_SEATS_LABEL }}:</span>
 
-          {{ seatsCounter }}
+          {{ freeSeatsLabel }}
         </span>
       </div>
     </div>
