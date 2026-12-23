@@ -256,6 +256,7 @@
         prerequisite: detail.prerequisite ?? '',
         requiredClassLevel: 0,
         grantedSpells: detail.grantedSpells,
+        source: detail.source,
       },
     ];
   });

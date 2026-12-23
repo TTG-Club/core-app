@@ -17008,12 +17008,14 @@ function getChoicePickerOptionExtras(
     // варианта разобраны в его описании
     return {
       sublabel: entry.nameEng,
+      badges: entry.source ? [entry.source.name.label] : [],
       detail: {
         kind: 'markup',
         description: entry.description,
         prerequisite: entry.prerequisite,
         additional: entry.additional,
         grantedSpells: entry.grantedSpells,
+        source: entry.source,
       },
     };
   }
