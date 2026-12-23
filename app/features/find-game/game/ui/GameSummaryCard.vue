@@ -34,6 +34,7 @@
     getGameAgeLabel,
     getGameFormatLabel,
     getGamePlayersLabel,
+    getGameScheduleLabel,
     getGameStartingLevelLabel,
     getGameStateBadge,
     getGenresLabel,
@@ -134,7 +135,18 @@
    * нет места встречи, у части игр — жанра и возрастных границ.
    */
   const facts = computed<Array<GameFact>>(() => {
-    const items: Array<GameFact> = [
+    const items: Array<GameFact> = [];
+
+    // Расписание идёт первым: по нему игрок решает, подходит ли ему игра.
+    if (game.schedule) {
+      items.push({
+        key: 'schedule',
+        label: GAME_FACT_LABELS.schedule,
+        value: getGameScheduleLabel(game.schedule),
+      });
+    }
+
+    items.push(
       {
         key: 'next-session',
         label: GAME_NEXT_SESSION_LABEL,
@@ -145,7 +157,7 @@
         label: GAME_FACT_LABELS.format,
         value: getGameFormatLabel(game),
       },
-    ];
+    );
 
     // Цену платной игры видно всегда: игрок решает по ней, даже пока
     // встречи не назначены.

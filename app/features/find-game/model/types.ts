@@ -7,6 +7,7 @@ import type {
   GAME_INVITATION_STATUSES,
   GAME_ONLINE_PLATFORMS,
   GAME_REPORT_REASONS,
+  GAME_SCHEDULE_FREQUENCIES,
   GAME_SESSION_STATUSES,
   GAME_STATUSES,
   GAME_TYPES,
@@ -71,6 +72,25 @@ export type ProfileGender = (typeof PROFILE_GENDERS)[number];
 export type RegistrationDecision = (typeof REGISTRATION_DECISIONS)[number];
 export type SessionTimelineScale = (typeof SESSION_TIMELINE_SCALES)[number];
 export type SessionWeekday = (typeof SESSION_WEEKDAYS)[number];
+export type GameScheduleFrequency = (typeof GAME_SCHEDULE_FREQUENCIES)[number];
+
+/** Обычное расписание игры из объявления; даты встреч живут отдельно. */
+export interface GameSchedule {
+  frequency: GameScheduleFrequency;
+
+  /** Дни недели; бывают только у игры раз в неделю или раз в две недели. */
+  daysOfWeek: Array<SessionWeekday>;
+
+  /** Время начала по Москве, `HH:mm`; `null` — не указано. */
+  timeOfDay: string | null;
+}
+
+/** Расписание в запросе. Объект без периодичности снимает расписание. */
+export interface GameScheduleRequest {
+  frequency?: GameScheduleFrequency;
+  daysOfWeek?: Array<SessionWeekday>;
+  timeOfDay?: string;
+}
 
 export type SessionRegistrationStatus =
   (typeof SESSION_REGISTRATION_STATUSES)[number];
@@ -350,6 +370,9 @@ export interface Game {
    */
   recruitmentClosed: boolean;
   durationType: GameDurationType;
+
+  /** Обычное расписание; `null` — мастер его не указал. */
+  schedule: GameSchedule | null;
   costType: GameCostType;
   visibility: GameVisibility;
   /**
@@ -493,6 +516,12 @@ export interface CreateGameRequest {
    */
   contactMessengers?: Array<ContactMessenger>;
   durationType: GameDurationType;
+
+  /**
+   * Обычное расписание. Без поля сервис оставляет прежнее, пустой объект его
+   * снимает.
+   */
+  schedule?: GameScheduleRequest;
   costType: GameCostType;
   visibility: GameVisibility;
 
@@ -542,6 +571,7 @@ export interface GameFormState {
   requiresCompletePlayerProfile: boolean;
   contactMessengers: Array<ContactMessenger>;
   durationType: GameDurationType;
+  schedule: GameSchedule | null;
   costType: GameCostType;
   visibility: GameVisibility;
 

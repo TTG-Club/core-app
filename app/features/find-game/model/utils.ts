@@ -2,6 +2,8 @@ import type {
   CreateGameRequest,
   FindGameUserProfile,
   Game,
+  GameSchedule,
+  GameScheduleRequest,
   GameSession,
   GameSessionPrice,
   GameStateBadge,
@@ -23,6 +25,8 @@ import {
   GAME_RECRUITMENT_CLOSED_BADGE,
   GAME_RECRUITMENT_CLOSED_ICON,
   GAME_RECRUITMENT_FULL_BADGE,
+  GAME_SCHEDULE_FREQUENCY_LABELS,
+  GAME_SCHEDULE_TIMEZONE_LABEL,
   GAME_STATUS_COLORS,
   GAME_STATUS_LABELS,
   GAME_TITLE_MAX_LENGTH,
@@ -43,6 +47,8 @@ import {
   REVIEW_VERDICT_ICON,
   REVIEW_VERDICT_TEXT_CLASS,
   SESSION_PAYMENT_TYPE_LABELS,
+  SESSION_WEEKDAY_RECURRING_LABELS,
+  SESSION_WEEKDAYS,
   TABLETOP_EXPERIENCE_LABEL,
 } from './constants';
 import { GAMES_ROUTE } from './navigation';
@@ -74,8 +80,70 @@ export function hasCompletePlayerProfile(
 }
 
 /**
+ * Готовит расписание к отправке сервису.
+ * @param schedule Расписание; `null` — не указано, тогда запрос его снимает.
+ */
+export function toGameScheduleRequest(
+  schedule: GameSchedule | null,
+): GameScheduleRequest {
+  if (!schedule) {
+    return {};
+  }
+
+  return {
+    frequency: schedule.frequency,
+    daysOfWeek: [...schedule.daysOfWeek],
+    ...(schedule.timeOfDay ? { timeOfDay: schedule.timeOfDay } : {}),
+  };
+}
+
+const scheduleDaysFormatter = new Intl.ListFormat('ru-RU', {
+  type: 'conjunction',
+});
+
+/**
+ * Ритм игры без времени: «По субботам», «Раз в две недели по средам».
+ * @param schedule Расписание игры.
+ */
+function getScheduleRhythmLabel(schedule: GameSchedule): string {
+  const frequency = GAME_SCHEDULE_FREQUENCY_LABELS[schedule.frequency];
+
+  const weekdays = SESSION_WEEKDAYS.filter((weekday) =>
+    schedule.daysOfWeek.includes(weekday),
+  ).map((weekday) => SESSION_WEEKDAY_RECURRING_LABELS[weekday]);
+
+  if (!weekdays.length) {
+    return frequency;
+  }
+
+  const days = scheduleDaysFormatter.format(weekdays);
+
+  // «По субботам» уже означает каждую неделю.
+  return schedule.frequency === 'WEEKLY'
+    ? `По ${days}`
+    : `${frequency} по ${days}`;
+}
+
+/**
+ * Расписание одной строкой: «По субботам, 19:00 МСК», «Раз в месяц»,
+ * «Каждый день в 22:00 МСК».
+ * @param schedule Расписание игры.
+ */
+export function getGameScheduleLabel(schedule: GameSchedule): string {
+  const rhythm = getScheduleRhythmLabel(schedule);
+
+  if (!schedule.timeOfDay) {
+    return rhythm;
+  }
+
+  const separator = schedule.frequency === 'DAILY' ? ' в ' : ', ';
+
+  return `${rhythm}${separator}${schedule.timeOfDay} ${GAME_SCHEDULE_TIMEZONE_LABEL}`;
+}
+
+/**
  * Собирает обычный запрос создания из выбранной игры. Заявки, участники,
- * расписание и служебное состояние в контракт создания не входят, поэтому
+ * встречи и служебное состояние в контракт создания не входят, поэтому
  * копия всегда начинает новый набор с пустым составом.
  * @param game Игра, на основе которой создаётся новая.
  */
@@ -96,6 +164,9 @@ export function toGameCopyRequest(game: Game): CreateGameRequest {
     requiresCompletePlayerProfile: game.requiresCompletePlayerProfile,
     contactMessengers: [...game.contactMessengers],
     durationType: game.durationType,
+    ...(game.schedule
+      ? { schedule: toGameScheduleRequest(game.schedule) }
+      : {}),
     costType: game.costType,
     visibility: game.visibility,
     ...(game.imageUrl ? { imageUrl: game.imageUrl } : {}),

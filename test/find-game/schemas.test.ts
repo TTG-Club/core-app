@@ -103,6 +103,28 @@ describe('разбор игры', () => {
     ).toEqual([]);
   });
 
+  it('читает расписание и отбрасывает секунды', () => {
+    const schedule = {
+      frequency: 'WEEKLY',
+      daysOfWeek: ['SATURDAY'],
+      timeOfDay: '19:00:00',
+    };
+
+    const game = parseGame(gameResponse({ schedule }));
+
+    expect(game.schedule).toEqual({ ...schedule, timeOfDay: '19:00' });
+    expect(toGameCopyRequest(game).schedule).toEqual(game.schedule);
+  });
+
+  it('игра без расписания или с незнакомым ритмом не ломается', () => {
+    expect(parseGame(gameResponse()).schedule).toBeNull();
+    expect(parseGame(gameResponse({ schedule: null })).schedule).toBeNull();
+
+    expect(
+      parseGame(gameResponse({ schedule: { frequency: 'YEARLY' } })).schedule,
+    ).toBeNull();
+  });
+
   it('копия игры сохраняет мессенджеры для связи', () => {
     const game = parseGame(gameResponse({ contactMessengers: ['VK'] }));
 
