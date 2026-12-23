@@ -54,6 +54,7 @@ function makeGame(overrides: Partial<Game> = {}): Game {
     status: 'OPEN',
     recruitmentClosed: false,
     durationType: 'CAMPAIGN',
+    schedule: null,
     costType: 'PAID',
     visibility: 'PUBLIC',
     inviteCode: null,

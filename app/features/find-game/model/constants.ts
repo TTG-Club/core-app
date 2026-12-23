@@ -327,6 +327,39 @@ export const SESSION_WEEKDAY_LABELS = {
   SUNDAY: 'Вс',
 } as const;
 
+/** Дни недели в подписи расписания: «по субботам». */
+export const SESSION_WEEKDAY_RECURRING_LABELS = {
+  MONDAY: 'понедельникам',
+  TUESDAY: 'вторникам',
+  WEDNESDAY: 'средам',
+  THURSDAY: 'четвергам',
+  FRIDAY: 'пятницам',
+  SATURDAY: 'субботам',
+  SUNDAY: 'воскресеньям',
+} as const;
+
+/** Как часто собирается игра — значения сервиса. */
+export const GAME_SCHEDULE_FREQUENCIES = [
+  'DAILY',
+  'WEEKLY',
+  'BIWEEKLY',
+  'MONTHLY',
+] as const;
+
+export const GAME_SCHEDULE_FREQUENCY_LABELS = {
+  DAILY: 'Каждый день',
+  WEEKLY: 'Раз в неделю',
+  BIWEEKLY: 'Раз в две недели',
+  MONTHLY: 'Раз в месяц',
+} as const;
+
+/** Пояс, в котором мастер указывает время расписания. */
+export const GAME_SCHEDULE_TIMEZONE_LABEL = 'МСК';
+
+/** Время расписания: `HH:mm`; секунды сервиса отбрасываются. */
+export const GAME_SCHEDULE_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d/;
+export const GAME_SCHEDULE_TIME_LENGTH = 5;
+
 /**
  * Виды уведомлений. Текст собирает интерфейс: сервис присылает только повод,
  * названия игры и сессии.
@@ -871,6 +904,7 @@ export const GAME_NEXT_SESSION_SHORT_DATE_FORMAT = 'D MMM, HH:mm';
  * значков, где каждое приходится разбирать по слову.
  */
 export const GAME_FACT_LABELS = {
+  schedule: 'Расписание',
   format: 'Формат',
   platform: 'Платформа',
   venue: 'Место встречи',
@@ -1348,6 +1382,17 @@ export const GAME_FIELD_VENUE_LABEL = 'Место проведения';
 export const GAME_FIELD_VENUE_HINT = 'Клуб, антикафе или чей-то стол.';
 export const GAME_FIELD_VENUE_PLACEHOLDER = 'Клуб «Кубик», Пятницкая 12';
 export const GAME_FIELD_DURATION_LABEL = 'Длительность';
+export const GAME_FIELD_SCHEDULE_FREQUENCY_LABEL = 'Как часто играете';
+export const GAME_FIELD_SCHEDULE_DAYS_LABEL = 'По каким дням';
+export const GAME_FIELD_SCHEDULE_TIME_LABEL = 'Время начала (МСК)';
+export const GAME_FIELD_SCHEDULE_HINT =
+  'Обычное расписание игры — его видно в объявлении. Даты конкретных встреч назначаются отдельно.';
+export const GAME_FIELD_SCHEDULE_PREVIEW_LABEL = 'Игроки увидят:';
+export const GAME_FORM_SCHEDULE_SECTION = 'Расписание';
+
+/** Пункт выбора «расписания нет»: пустого значения список не допускает. */
+export const GAME_SCHEDULE_EMPTY_VALUE = 'NONE';
+export const GAME_SCHEDULE_EMPTY_LABEL = 'Не указано';
 export const GAME_FIELD_COST_LABEL = 'Стоимость';
 export const GAME_FIELD_COST_HINT =
   'У платной игры цену за сессию видно до первой встречи; у отдельной сессии её можно изменить.';

@@ -48,6 +48,9 @@ import {
   GAME_REPORT_MAX_DETAILS_LENGTH,
   GAME_REPORT_REASONS,
   GAME_REQUIREMENTS_MAX_LENGTH,
+  GAME_SCHEDULE_FREQUENCIES,
+  GAME_SCHEDULE_TIME_LENGTH,
+  GAME_SCHEDULE_TIME_PATTERN,
   GAME_SESSION_STATUSES,
   GAME_STARTING_LEVEL_MAX,
   GAME_STARTING_LEVEL_MIN,
@@ -70,6 +73,7 @@ import {
   SESSION_PAYMENT_TYPES,
   SESSION_PRICE_MIN,
   SESSION_REGISTRATION_STATUSES,
+  SESSION_WEEKDAYS,
 } from './constants';
 
 export const gameParticipantsSchema = z.array(
@@ -505,6 +509,18 @@ const nextGameSessionSchema = z.object({
   priceCurrency: z.string().nullish().catch(null),
 });
 
+/** Обычное расписание игры. Незнакомый день или время строку не роняют. */
+const gameScheduleSchema = z.object({
+  frequency: z.enum(GAME_SCHEDULE_FREQUENCIES),
+  daysOfWeek: z.array(z.enum(SESSION_WEEKDAYS)).nullish().catch(null),
+  timeOfDay: z
+    .string()
+    .regex(GAME_SCHEDULE_TIME_PATTERN)
+    .transform((time) => time.slice(0, GAME_SCHEDULE_TIME_LENGTH))
+    .nullish()
+    .catch(null),
+});
+
 const gameResponseSchema = z.object({
   myRegistrationStatus: z.enum(SESSION_REGISTRATION_STATUSES).nullish(),
   // Без идентификаторов запись бесполезна: по ним строятся ссылки и права.
@@ -546,6 +562,8 @@ const gameResponseSchema = z.object({
   recruitmentClosed: z.boolean().catch(false),
   status: z.enum(GAME_STATUSES).catch('OPEN'),
   durationType: z.enum(GAME_DURATION_TYPES).catch('CAMPAIGN'),
+  // Старые сборки сервиса и игры, заведённые до расписания, его не отдают.
+  schedule: gameScheduleSchema.nullish().catch(null),
   costType: z.enum(GAME_COST_TYPES).catch('FREE'),
   visibility: z.enum(GAME_VISIBILITIES).catch('PUBLIC'),
   // Публичные ответы код приглашения вырезают — здесь он появляется только
@@ -606,6 +624,13 @@ function toGame(parsed: z.infer<typeof gameResponseSchema>): Game {
     recruitmentClosed: parsed.recruitmentClosed,
     status: parsed.status,
     durationType: parsed.durationType,
+    schedule: parsed.schedule
+      ? {
+          frequency: parsed.schedule.frequency,
+          daysOfWeek: parsed.schedule.daysOfWeek ?? [],
+          timeOfDay: parsed.schedule.timeOfDay ?? null,
+        }
+      : null,
     costType: parsed.costType,
     visibility: parsed.visibility,
     inviteCode: parsed.inviteCode ?? null,
@@ -1194,6 +1219,13 @@ export const createGameRequestSchema = z
       .max(CONTACT_MESSENGERS.length)
       .optional(),
     durationType: z.enum(GAME_DURATION_TYPES),
+    schedule: z
+      .object({
+        frequency: z.enum(GAME_SCHEDULE_FREQUENCIES).optional(),
+        daysOfWeek: z.array(z.enum(SESSION_WEEKDAYS)).optional(),
+        timeOfDay: z.string().regex(GAME_SCHEDULE_TIME_PATTERN).optional(),
+      })
+      .optional(),
     costType: z.enum(GAME_COST_TYPES),
     visibility: z.enum(GAME_VISIBILITIES),
     priceAmount: z.number().int().min(SESSION_PRICE_MIN).optional(),
