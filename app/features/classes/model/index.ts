@@ -7,6 +7,7 @@ export * from './link';
 export * from './list-groups';
 export * from './markdown';
 export * from './mechanics';
+export * from './option-sources';
 export * from './schema';
 export * from './spell-slots';
 export * from './subclass-sources';

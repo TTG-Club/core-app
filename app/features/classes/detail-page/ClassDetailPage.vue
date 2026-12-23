@@ -43,6 +43,10 @@
     [CLASS_CONTEXT_QUERY_KEY]: classUrl,
   });
 
+  // Запрос с сервера несёт куки посетителя: ответ зависит от книг, выключенных
+  // у него в профиле
+  const requestFetch = useRequestFetch();
+
   const {
     data: detail,
     error,
@@ -50,7 +54,7 @@
   } = await useAsyncData(
     () => `classes-${classUrl ?? ''}-${url}`,
     () =>
-      $fetch<ClassDetailResponse>(`/api/v2/classes/${url}`, {
+      requestFetch<ClassDetailResponse>(`/api/v2/classes/${url}`, {
         query: { [CLASS_CONTEXT_QUERY_KEY]: classUrl },
       }),
   );

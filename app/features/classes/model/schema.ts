@@ -88,6 +88,8 @@ const classFeatureOptionSchema: z.ZodType<ClassFeatureOption> = z.object({
   repeatable: z.boolean().optional(),
   // Источник нужен только бейджу: неполный не должен ронять весь мультикласс
   source: sourceResponseSchema.optional().catch(undefined),
+  otherSource: z.boolean().optional(),
+  sourceDisabled: z.boolean().optional(),
 });
 
 const classFeatureSchema: z.ZodType<ClassFeature> = z.object({

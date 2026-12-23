@@ -2,9 +2,16 @@
   import type { ClassFeature, FeatureOptionEntry } from '../../model';
 
   import { FeatureOptionsDrawer } from '~classes/feature-options-drawer';
+  import { useSectionSourceSelection } from '~infrastructure/filter';
   import { UiCollapse } from '~ui/collapse';
   import { MarkupRender } from '~ui/markup';
 
+  import {
+    CLASS_FILTER_KEY,
+    CLASS_SECTION_PATH,
+    filterFeatureOptionsBySources,
+    getSubclassesHiddenLabel,
+  } from '../../model';
   import { getSectionHeadingId } from './constants';
 
   const props = withDefaults(
@@ -38,10 +45,27 @@
     return () => str;
   });
 
+  // Источники, выбранные в фильтре раздела, сужают и варианты умений
+  const sourceAcronyms = useSectionSourceSelection(
+    CLASS_FILTER_KEY,
+    CLASS_SECTION_PATH,
+  );
+
+  const optionsBySources = computed(() =>
+    filterFeatureOptionsBySources(
+      props.feature.options ?? [],
+      sourceAcronyms.value,
+    ),
+  );
+
+  const optionsHiddenLabel = computed(() =>
+    getSubclassesHiddenLabel(optionsBySources.value.hiddenCount),
+  );
+
   // Дровер описаний общий со мастером листа персонажа, поэтому берёт плоские
   // записи вариантов, а не ответ API как есть
   const optionEntries = computed<FeatureOptionEntry[]>(() =>
-    (props.feature.options ?? []).map((option) => ({
+    optionsBySources.value.options.map((option) => ({
       key: option.key,
       name: option.name.rus || option.name.eng,
       nameEng: option.name.eng,
@@ -110,6 +134,7 @@
           v-model="optionsOpened"
           :options="optionEntries"
           :title="optionsName"
+          :hidden-label="optionsHiddenLabel"
         />
       </ClientOnly>
     </template>

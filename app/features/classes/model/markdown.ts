@@ -27,6 +27,7 @@ import {
 import { MULTICLASS_ABILITY_REQUIREMENT } from './constants';
 import { CasterType, getClassEquipmentNode } from './detail';
 import { getClassProficiencyBonus } from './mechanics';
+import { filterFeatureOptionsBySources } from './option-sources';
 import {
   FULL_CASTER_SPELL_SLOTS,
   getPactMagicLevel,
@@ -533,13 +534,16 @@ function toFeatureBlock(feature: ClassFeature): string {
  * кнопкой, в книге печатаются следом за самим умением.
  */
 function getOptionsBlock(feature: ClassFeature): string {
-  if (!feature.options?.length) {
+  // В копию страницы не попадает то, что на самой странице скрыто профилем
+  const { options } = filterFeatureOptionsBySources(feature.options ?? []);
+
+  if (!options.length) {
     return '';
   }
 
   return [
     `###### ${escapeMarkdown(feature.optionsName || feature.name)}`,
-    ...feature.options.map(toOption),
+    ...options.map(toOption),
   ].join('\n\n');
 }
 
