@@ -13,8 +13,9 @@
     GAME_SEATS_LABEL,
     GAME_TYPE_ICONS,
     getGameFormatSummary,
+    getGameFreeSeatsLabel,
     getGameRoute,
-    getGameSeatsCounter,
+    getGameScheduleShortLabel,
     getGameSeatsHint,
     getGenresLabel,
   } from '~find-game/model';
@@ -51,19 +52,24 @@
 
   /**
    * Своей даты у игры нет — время назначается встречам, поэтому показываем
-   * ближайшую. Пока расписания нет, подпись говорит об этом прямо.
+   * ближайшую. Пока встреча не назначена, её место занимает обычное
+   * расписание игры, а без него подпись прямо говорит, что даты нет.
    */
   const nextSessionLabel = computed(() => {
     const startsAt = game.nextSession?.startsAt;
 
-    return startsAt
-      ? format(startsAt, GAME_NEXT_SESSION_SHORT_DATE_FORMAT)
+    if (startsAt) {
+      return format(startsAt, GAME_NEXT_SESSION_SHORT_DATE_FORMAT);
+    }
+
+    return game.schedule
+      ? getGameScheduleShortLabel(game.schedule)
       : GAME_NEXT_SESSION_EMPTY;
   });
 
-  /** Назначенная дата выделена, неназначенная приглушена */
+  /** Дата или расписание выделены, их отсутствие приглушено */
   const nextSessionClass = computed(() =>
-    game.nextSession?.startsAt ? 'text-toned' : 'text-muted',
+    game.nextSession?.startsAt || game.schedule ? 'text-toned' : 'text-muted',
   );
 
   /** Подпись «Мастер» в строке заменена короной — полное имя остаётся в подсказке */
@@ -75,7 +81,7 @@
 
   const seatsHint = computed(() => getGameSeatsHint(game));
 
-  const seatsCounter = computed(() => getGameSeatsCounter(game));
+  const freeSeatsLabel = computed(() => getGameFreeSeatsLabel(game));
 </script>
 
 <template>
@@ -168,8 +174,10 @@
         />
       </div>
 
-      <div class="flex items-center gap-3 text-sm text-muted">
-        <span class="flex shrink-0 items-center gap-1.5">
+      <div
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"
+      >
+        <span class="flex max-w-full shrink-0 items-center gap-1.5">
           <UIcon
             name="tabler:calendar-event"
             class="size-4 shrink-0"
@@ -178,7 +186,7 @@
           <span class="sr-only">{{ GAME_NEXT_SESSION_SHORT_LABEL }}:</span>
 
           <span
-            class="font-medium"
+            class="truncate font-medium"
             :class="nextSessionClass"
           >
             {{ nextSessionLabel }}
@@ -217,7 +225,7 @@
 
           <span class="sr-only">{{ GAME_SEATS_LABEL }}:</span>
 
-          {{ seatsCounter }}
+          {{ freeSeatsLabel }}
         </span>
       </div>
     </div>

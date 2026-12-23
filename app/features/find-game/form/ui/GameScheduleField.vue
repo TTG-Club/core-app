@@ -5,8 +5,6 @@
     SessionWeekday,
   } from '../../model';
 
-  import { parseTime, Time } from '@internationalized/date';
-
   import {
     GAME_FIELD_SCHEDULE_DAYS_LABEL,
     GAME_FIELD_SCHEDULE_FREQUENCY_LABEL,
@@ -17,11 +15,11 @@
     GAME_SCHEDULE_EMPTY_VALUE,
     GAME_SCHEDULE_FREQUENCIES,
     GAME_SCHEDULE_FREQUENCY_LABELS,
-    GAME_SCHEDULE_TIME_LENGTH,
     getGameScheduleLabel,
     SESSION_WEEKDAY_LABELS,
     SESSION_WEEKDAYS,
   } from '../../model';
+  import { GameTimeInput } from '../../ui';
 
   type FrequencyOption =
     | GameScheduleFrequency
@@ -84,27 +82,14 @@
     },
   });
 
-  const startTime = computed(() =>
-    schedule.value?.timeOfDay ? parseTime(schedule.value.timeOfDay) : null,
-  );
-
-  /**
-   * Сохраняет время как `HH:mm`; очищенное поле убирает его из расписания.
-   * @param value Значение поля времени.
-   */
-  function updateStartTime(value: unknown): void {
-    if (!schedule.value) {
-      return;
-    }
-
-    schedule.value = {
-      ...schedule.value,
-      timeOfDay:
-        value instanceof Time
-          ? value.toString().slice(0, GAME_SCHEDULE_TIME_LENGTH)
-          : null,
-    };
-  }
+  const startTime = computed({
+    get: () => schedule.value?.timeOfDay ?? null,
+    set: (timeOfDay) => {
+      if (schedule.value) {
+        schedule.value = { ...schedule.value, timeOfDay };
+      }
+    },
+  });
 
   const preview = computed(() =>
     schedule.value ? getGameScheduleLabel(schedule.value) : null,
@@ -127,11 +112,9 @@
         name="schedule.timeOfDay"
         :label="GAME_FIELD_SCHEDULE_TIME_LABEL"
       >
-        <UInputTime
-          :model-value="startTime"
-          :hour-cycle="24"
+        <GameTimeInput
+          v-model="startTime"
           class="w-full"
-          @update:model-value="updateStartTime"
         />
       </UFormField>
     </div>

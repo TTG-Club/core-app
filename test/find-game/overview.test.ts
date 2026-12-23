@@ -49,7 +49,7 @@ describe('карточка ближайшей встречи', () => {
       nextSession: NEXT_SESSION,
     });
 
-    expect(getGameCardPriceLabel(game)).toContain('RUB / сессия');
+    expect(getGameCardPriceLabel(game)).toContain('RUB с игрока за сессию');
 
     expect(getGameCardPriceLabel({ ...game, nextSession: null })).toBe(
       'Платно',
@@ -70,7 +70,7 @@ describe('карточка ближайшей встречи', () => {
       paymentType: 'PREPAYMENT',
     });
 
-    expect(getGameCardPriceLabel(game)).toContain('RUB / сессия');
+    expect(getGameCardPriceLabel(game)).toContain('RUB с игрока за сессию');
     expect(getGameCardPriceLabel(game)).toMatch(/^2\s000 RUB/u);
   });
 
@@ -85,7 +85,7 @@ describe('карточка ближайшей встречи', () => {
     });
 
     expect(getGameSeoDescription(game, 'Описание')).toMatch(
-      /^2\s000 RUB \/ сессия · Описание$/u,
+      /^2\s000 RUB с игрока за сессию · Описание$/u,
     );
 
     expect(

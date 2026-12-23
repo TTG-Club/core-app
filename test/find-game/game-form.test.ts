@@ -13,6 +13,7 @@ import {
   getGamePlayersLabel,
   getGameRoute,
   getGameScheduleLabel,
+  getGameScheduleShortLabel,
   getGenresLabel,
   getSessionDurationLabel,
   getSessionPriceLabel,
@@ -72,6 +73,44 @@ describe('расписание игры', () => {
     ],
   ])('подпись %j', (schedule, label) => {
     expect(getGameScheduleLabel(schedule)).toBe(label);
+  });
+
+  it.each<[GameSchedule, string]>([
+    [
+      { frequency: 'WEEKLY', daysOfWeek: ['SATURDAY'], timeOfDay: '19:00' },
+      'Сб, 19:00 МСК',
+    ],
+    [
+      {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['FRIDAY', 'MONDAY', 'TUESDAY'],
+        timeOfDay: '19:00',
+      },
+      'Пн, Вт, Пт, 19:00 МСК',
+    ],
+    [
+      {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'SUNDAY'],
+        timeOfDay: null,
+      },
+      'Пн–Ср, Вс',
+    ],
+    [{ frequency: 'WEEKLY', daysOfWeek: [], timeOfDay: null }, 'Раз в неделю'],
+    [
+      { frequency: 'BIWEEKLY', daysOfWeek: ['SATURDAY'], timeOfDay: '19:00' },
+      'Раз в 2 нед., Сб, 19:00 МСК',
+    ],
+    [
+      { frequency: 'MONTHLY', daysOfWeek: [], timeOfDay: '19:00' },
+      'Раз в месяц, 19:00 МСК',
+    ],
+    [
+      { frequency: 'DAILY', daysOfWeek: [], timeOfDay: '22:00' },
+      'Ежедневно, 22:00 МСК',
+    ],
+  ])('короткая подпись %j', (schedule, label) => {
+    expect(getGameScheduleShortLabel(schedule)).toBe(label);
   });
 
   it('снятое расписание уходит пустым объектом', () => {
@@ -387,7 +426,7 @@ describe('подписи сессии', () => {
       paymentType: 'PREPAYMENT',
     } as never);
 
-    expect(label).toBe('15 EUR · Предоплата');
+    expect(label).toBe('15 EUR с игрока · Предоплата');
   });
 
   it('у бесплатной сессии стоимости нет', () => {

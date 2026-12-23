@@ -17,14 +17,14 @@
     GAME_NEXT_SESSION_EMPTY,
     GAME_NEXT_SESSION_SHORT_DATE_FORMAT,
     GAME_NEXT_SESSION_SHORT_LABEL,
-    GAME_SEATS_LABEL,
     GAME_SEATS_MAX_ICONS,
     GAME_TYPE_ICONS,
     GAME_VISIBILITY_LABELS,
     getGameCardPriceLabel,
     getGameFormatSummary,
+    getGameFreeSeatsLabel,
     getGameRoute,
-    getGameSeatsCounter,
+    getGameScheduleShortLabel,
     getGameSeatsHint,
     getGameStateBadge,
     getGenresLabel,
@@ -123,21 +123,26 @@
 
   /**
    * Дата ближайшей встречи. Своей даты у игры нет — время назначается
-   * встречам, поэтому в карточке стоит ближайшая из них. Пока расписания нет,
-   * подпись говорит об этом прямо: пустая строка читалась бы потерянными
+   * встречам, поэтому в карточке стоит ближайшая из них. Пока встреча не
+   * назначена, её место занимает обычное расписание игры, а без него подпись
+   * прямо говорит, что даты нет: пустая строка читалась бы потерянными
    * данными.
    */
   const nextSessionLabel = computed(() => {
     const startsAt = game.nextSession?.startsAt;
 
-    return startsAt
-      ? format(startsAt, GAME_NEXT_SESSION_SHORT_DATE_FORMAT)
+    if (startsAt) {
+      return format(startsAt, GAME_NEXT_SESSION_SHORT_DATE_FORMAT);
+    }
+
+    return game.schedule
+      ? getGameScheduleShortLabel(game.schedule)
       : GAME_NEXT_SESSION_EMPTY;
   });
 
-  /** Назначенная дата выделена, неназначенная приглушена. */
+  /** Дата или расписание выделены, их отсутствие приглушено. */
   const nextSessionClass = computed(() =>
-    game.nextSession?.startsAt ? 'text-toned' : 'text-muted',
+    game.nextSession?.startsAt || game.schedule ? 'text-toned' : 'text-muted',
   );
 
   /** Значок формата: он ведёт строку условий по нижнему краю обложки. */
@@ -186,7 +191,7 @@
 
   const seatsHint = computed(() => getGameSeatsHint(game));
 
-  const seatsCounter = computed(() => getGameSeatsCounter(game));
+  const freeSeatsLabel = computed(() => getGameFreeSeatsLabel(game));
 
   const { open: openProfile } = useMasterProfileDrawer();
 
@@ -406,15 +411,13 @@
         </div>
 
         <!-- Значки сами по себе ничего не говорят вслух, поэтому расшифровка
-          занятости идёт и подсказкой, и `aria-label`. Счётчик стоит рядом со
-          значками: он же остаётся единственным у игр с большим составом -->
+          занятости идёт и подсказкой, и `aria-label`. Подпись стоит рядом со
+          значками: она же остаётся единственной у игр с большим составом -->
         <UTooltip :text="seatsHint">
           <div
             class="relative z-20 flex w-fit items-center gap-2"
             :aria-label="seatsHint"
           >
-            <span class="shrink-0 text-muted">{{ GAME_SEATS_LABEL }}:</span>
-
             <div
               v-if="seats.length"
               class="flex items-center gap-0.5"
@@ -428,7 +431,9 @@
               />
             </div>
 
-            <span class="text-muted tabular-nums">{{ seatsCounter }}</span>
+            <span class="whitespace-nowrap text-muted">{{
+              freeSeatsLabel
+            }}</span>
           </div>
         </UTooltip>
       </div>

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createGameReportRequestSchema,
-  getGameSeatsCounter,
+  getGameFreeSeatsLabel,
+  getGameSeatsHint,
   hasCompletePlayerProfile,
   parseCities,
   parseFindGameProfile,
@@ -417,7 +418,14 @@ describe('занятость мест', () => {
       gameResponse({ maxPlayers: 15, takenSeats: 3, approvedSeats: 2 }),
     );
 
-    expect(getGameSeatsCounter(game)).toBe('3 / 15');
+    expect(getGameFreeSeatsLabel(game)).toBe('Свободно 12 мест');
+
+    expect(getGameFreeSeatsLabel({ ...game, takenSeats: 14 })).toBe(
+      'Свободно 1 место',
+    );
+
+    expect(getGameFreeSeatsLabel({ ...game, takenSeats: 15 })).toBe('Мест нет');
+    expect(getGameSeatsHint(game)).toContain('Свободно 12 из 15 мест');
   });
 });
 

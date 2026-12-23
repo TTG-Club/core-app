@@ -159,6 +159,18 @@ describe('чтение фильтра из адреса', () => {
     ).toBeNull();
   });
 
+  it('читает день недели и время начала, отбрасывая неразборчивое', () => {
+    const filter = parseGameFilterFromQuery({
+      scheduleDay: 'SATURDAY,FUNDAY',
+      scheduleTimeFrom: '22:00',
+      scheduleTimeTo: '25:00',
+    });
+
+    expect(filter.scheduleDay).toEqual(['SATURDAY']);
+    expect(filter.scheduleTimeFrom).toBe('22:00');
+    expect(filter.scheduleTimeTo).toBeNull();
+  });
+
   it('снимает перевёрнутый возрастной диапазон', () => {
     // Сервис отвечает 400 на весь запрос, поэтому из такого адреса остаётся
     // только нижняя граница.
@@ -232,6 +244,9 @@ describe('запись фильтра в адрес', () => {
     filter.maxAge = 40;
     filter.maxFreeSeats = 1;
     filter.maxSeatsToStart = 0;
+    filter.scheduleDay = ['FRIDAY', 'SATURDAY'];
+    filter.scheduleTimeFrom = '22:00';
+    filter.scheduleTimeTo = '02:00';
 
     const query = toRouteQuery(serializeGameFilterToQuery(filter, 4));
     const restored = parseGameFilterFromQuery(query);
@@ -307,6 +322,8 @@ describe('группы общей панели фильтров', () => {
     filter.favorite = true;
     filter.city = ['Москва'];
     filter.minAge = 18;
+    filter.scheduleDay = ['MONDAY', 'SUNDAY'];
+    filter.scheduleTimeFrom = '18:00';
 
     const groups = toGameFilterGroups(filter, true, SYSTEMS, GENRES);
 
@@ -438,6 +455,24 @@ describe('ряд применённых условий', () => {
       ['Платно', true],
       ['До старта не хватает не больше 0', false],
     ]);
+  });
+
+  it('подписывает день недели и границы времени', () => {
+    const filter = parseGameFilterFromQuery({
+      scheduleDay: 'SATURDAY',
+      scheduleTimeFrom: '18:00',
+      scheduleTimeTo: '22:00',
+    });
+
+    const chips = getGameFilterChips(filter, SYSTEMS);
+
+    expect(chips.map((chip) => chip.label)).toEqual([
+      'Сб',
+      'Начало с 18:00',
+      'Начало до 22:00',
+    ]);
+
+    expect(chips[1]?.remove(filter).scheduleTimeFrom).toBeNull();
   });
 
   it('подписывает свою систему справочником, а свой жанр — как в форме', () => {

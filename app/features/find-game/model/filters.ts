@@ -10,6 +10,7 @@ import type {
   GameSystem,
   GameSystemOption,
   GameType,
+  SessionWeekday,
 } from './types';
 
 import {
@@ -25,6 +26,9 @@ import {
   CATALOG_FILTER_MAX_FREE_SEATS_LABEL,
   CATALOG_FILTER_MAX_SEATS_TO_START_LABEL,
   CATALOG_FILTER_MIN_AGE_LABEL,
+  CATALOG_FILTER_SCHEDULE_DAY_LABEL,
+  CATALOG_FILTER_SCHEDULE_TIME_FROM_LABEL,
+  CATALOG_FILTER_SCHEDULE_TIME_TO_LABEL,
   CATALOG_FILTER_SEATS_TO_START_MIN,
   CATALOG_FILTER_SYSTEM_LABEL,
   CATALOG_FILTER_TYPE_LABEL,
@@ -40,8 +44,12 @@ import {
   GAME_FIELD_CITY_LABEL,
   GAME_FIELD_CUSTOM_GENRE_LABEL,
   GAME_PLAYERS_MAX,
+  GAME_SCHEDULE_TIME_LENGTH,
+  GAME_SCHEDULE_TIME_PATTERN,
   GAME_TYPE_LABELS,
   GAME_TYPES,
+  SESSION_WEEKDAY_LABELS,
+  SESSION_WEEKDAYS,
 } from './constants';
 
 /** Ключ страницы в адресе каталога. */
@@ -153,6 +161,18 @@ function readFlag(value: QueryValue): boolean {
   return readQueryValue(value) === 'true';
 }
 
+/**
+ * Читает время `HH:mm`; секунды и нераспознанные значения отбрасываются.
+ * @param value Сырое значение параметра адреса.
+ */
+function readTime(value: QueryValue): string | null {
+  const raw = readQueryValue(value);
+
+  return raw !== null && GAME_SCHEDULE_TIME_PATTERN.test(raw)
+    ? raw.slice(0, GAME_SCHEDULE_TIME_LENGTH)
+    : null;
+}
+
 /** Пустой фильтр каталога — он же состояние после сброса. */
 export function createEmptyGameFilter(): GameSearchFilter {
   return {
@@ -173,6 +193,9 @@ export function createEmptyGameFilter(): GameSearchFilter {
     maxFreeSeats: null,
     maxSeatsToStart: null,
     favorite: false,
+    scheduleDay: [],
+    scheduleTimeFrom: null,
+    scheduleTimeTo: null,
   };
 }
 
@@ -233,6 +256,12 @@ export function parseGameFilterFromQuery(
       GAME_PLAYERS_MAX,
     ),
     favorite: readFlag(query.favorite),
+    scheduleDay: readEnumValues<SessionWeekday>(
+      readQueryValues(query.scheduleDay),
+      SESSION_WEEKDAYS,
+    ),
+    scheduleTimeFrom: readTime(query.scheduleTimeFrom),
+    scheduleTimeTo: readTime(query.scheduleTimeTo),
   };
 }
 
@@ -264,6 +293,7 @@ const LIST_FILTER_KEYS = [
   'costType',
   'excludeCostType',
   'city',
+  'scheduleDay',
 ] as const satisfies ReadonlyArray<keyof GameSearchFilter>;
 
 /**
@@ -309,6 +339,14 @@ function toFilterParams(filter: GameSearchFilter): Record<string, string> {
   // это обычный каталог, и в ссылке ему делать нечего.
   if (filter.favorite) {
     params.favorite = 'true';
+  }
+
+  if (filter.scheduleTimeFrom !== null) {
+    params.scheduleTimeFrom = filter.scheduleTimeFrom;
+  }
+
+  if (filter.scheduleTimeTo !== null) {
+    params.scheduleTimeTo = filter.scheduleTimeTo;
   }
 
   return params;
@@ -373,6 +411,9 @@ type ListFilterKey = (typeof LIST_FILTER_KEYS)[number];
 
 /** Числовое условие фильтра: границы возраста и мест. */
 type NumberFilterKey = 'minAge' | 'maxAge' | 'maxFreeSeats' | 'maxSeatsToStart';
+
+/** Граница времени начала. */
+type TimeFilterKey = 'scheduleTimeFrom' | 'scheduleTimeTo';
 
 /** Искомые и исключённые значения одной группы. */
 interface ChoiceSelection<Value extends string> {
@@ -525,7 +566,7 @@ function getGenreFilterLabel(genreFilterValue: string): string {
 /**
  * Группы общей панели фильтров сайта из фильтра каталога игр.
  *
- * Город, возраст и места чипами не выражаются — их панель показывает
+ * Город, возраст, места и время чипами не выражаются — их панель показывает
  * отдельными полями, и в группы они не входят.
  *
  * @param filter Применённый фильтр каталога.
@@ -597,6 +638,15 @@ export function toGameFilterGroups(
         },
       ],
     ),
+    toPlainGroup(
+      CATALOG_FILTER_GROUP_KEYS.scheduleDay,
+      CATALOG_FILTER_SCHEDULE_DAY_LABEL,
+      SESSION_WEEKDAYS.map((weekday) => ({
+        id: weekday,
+        name: SESSION_WEEKDAY_LABELS[weekday],
+        selected: filter.scheduleDay.includes(weekday),
+      })),
+    ),
   ];
 
   if (!withFavorite) {
@@ -620,7 +670,7 @@ export function toGameFilterGroups(
 
 /**
  * Переносит выбор из групп панели в фильтр каталога. Поля без групп — город,
- * возраст и места — берутся из переданного фильтра как есть.
+ * возраст, места и время — берутся из переданного фильтра как есть.
  * @param filter Фильтр с полями, заданными вне групп.
  * @param groups Группы панели после «Применить».
  * @param systems Справочник игровых систем: по нему отсеиваются коды, которых
@@ -668,6 +718,11 @@ export function applyGameFilterGroups(
     CATALOG_FILTER_GROUP_KEYS.crossplay,
   );
 
+  const scheduleDays = readSelectedIds(
+    groups,
+    CATALOG_FILTER_GROUP_KEYS.scheduleDay,
+  );
+
   const isCrossplayAllowed = crossplay.has(
     CATALOG_FILTER_CROSSPLAY_IDS.allowed,
   );
@@ -693,6 +748,9 @@ export function applyGameFilterGroups(
       isCrossplayAllowed === isCrossplayForbidden ? null : isCrossplayAllowed,
     favorite: readSelectedIds(groups, CATALOG_FILTER_GROUP_KEYS.favorite).has(
       CATALOG_FILTER_GROUP_KEYS.favorite,
+    ),
+    scheduleDay: SESSION_WEEKDAYS.filter((weekday) =>
+      scheduleDays.has(weekday),
     ),
   };
 }
@@ -722,15 +780,15 @@ function toListChips<Value extends string>(
 }
 
 /**
- * Чип числового условия; у незаданного условия чипа нет.
+ * Чип одиночного условия — числа или времени; у незаданного чипа нет.
  * @param key Поле фильтра.
  * @param label Подпись условия.
  * @param value Значение условия.
  */
-function toNumberChips(
-  key: NumberFilterKey,
+function toValueChips(
+  key: NumberFilterKey | TimeFilterKey,
   label: string,
-  value: number | null,
+  value: number | string | null,
 ): Array<GameFilterChip> {
   if (value === null) {
     return [];
@@ -791,6 +849,9 @@ export function getGameFilterChips(
   const getDurationLabel = (value: GameDurationType) =>
     GAME_DURATION_TYPE_LABELS[value];
 
+  const getWeekdayLabel = (value: SessionWeekday) =>
+    SESSION_WEEKDAY_LABELS[value];
+
   const getCityLabel = (city: string) => `${GAME_FIELD_CITY_LABEL}: ${city}`;
 
   chips.push(
@@ -825,6 +886,7 @@ export function getGameFilterChips(
       true,
     ),
     ...toListChips('city', filter.city, getCityLabel, false),
+    ...toListChips('scheduleDay', filter.scheduleDay, getWeekdayLabel, false),
   );
 
   if (filter.crossplayAllowed !== null) {
@@ -837,17 +899,27 @@ export function getGameFilterChips(
   }
 
   chips.push(
-    ...toNumberChips('minAge', CATALOG_FILTER_MIN_AGE_LABEL, filter.minAge),
-    ...toNumberChips('maxAge', CATALOG_FILTER_MAX_AGE_LABEL, filter.maxAge),
-    ...toNumberChips(
+    ...toValueChips('minAge', CATALOG_FILTER_MIN_AGE_LABEL, filter.minAge),
+    ...toValueChips('maxAge', CATALOG_FILTER_MAX_AGE_LABEL, filter.maxAge),
+    ...toValueChips(
       'maxFreeSeats',
       CATALOG_FILTER_MAX_FREE_SEATS_LABEL,
       filter.maxFreeSeats,
     ),
-    ...toNumberChips(
+    ...toValueChips(
       'maxSeatsToStart',
       CATALOG_FILTER_MAX_SEATS_TO_START_LABEL,
       filter.maxSeatsToStart,
+    ),
+    ...toValueChips(
+      'scheduleTimeFrom',
+      CATALOG_FILTER_SCHEDULE_TIME_FROM_LABEL,
+      filter.scheduleTimeFrom,
+    ),
+    ...toValueChips(
+      'scheduleTimeTo',
+      CATALOG_FILTER_SCHEDULE_TIME_TO_LABEL,
+      filter.scheduleTimeTo,
     ),
   );
 
