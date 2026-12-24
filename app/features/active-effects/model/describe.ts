@@ -813,6 +813,16 @@ export function describeEffectDuration(
 }
 
 /**
+ * Приписка об общем спасброске.
+ *
+ * @param save спасбросок эффекта.
+ * @returns приписка либо пустая строка.
+ */
+export function describeSharedSave(save: Pick<EffectSave, 'shared'>): string {
+  return save.shared ? EFFECT_PHRASE_PARTS.sharedSave : '';
+}
+
+/**
  * Собирает человекочитаемое описание эффекта из его настроек.
  *
  * @param effect активный эффект.
@@ -843,8 +853,15 @@ export function describeActiveEffect(effect: ActiveEffect): string {
     const onSuccess =
       EFFECT_APPLY_SAVE_SUCCESS_LABELS[effect.applySave.onSuccess];
 
+    const { failBy } = effect.applySave;
+
+    const threshold =
+      failBy === undefined
+        ? ''
+        : `${EFFECT_PHRASE_PARTS.failByPrefix}${failBy}${EFFECT_PHRASE_PARTS.failBySuffix}`;
+
     clauses.push(
-      `${EFFECT_PHRASE_PARTS.savePrefix}(${ability}, ${formatEffectSaveDc(effect.applySave)}), ${onSuccess}`,
+      `${EFFECT_PHRASE_PARTS.savePrefix}(${ability}, ${formatEffectSaveDc(effect.applySave)}${describeSharedSave(effect.applySave)}), ${threshold}${onSuccess}`,
     );
   }
 

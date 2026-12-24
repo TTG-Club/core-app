@@ -140,12 +140,14 @@ import {
   MAX_EFFECT_USE_AREA_SIZE,
   MAX_ESCAPE_SKILLS,
   MAX_SAVE_ALT_ABILITIES,
+  MAX_SAVE_FAIL_BY,
   MAX_SAVE_OVERRIDE_USES,
   MIN_ACTIVATION_RANGE,
   MIN_EFFECT_CHARGES,
   MIN_EFFECT_LIGHT_FEET,
   MIN_EFFECT_USE_AREA_SIZE,
   MIN_ESCAPE_SKILL_DC,
+  MIN_SAVE_FAIL_BY,
   MIN_SAVE_OVERRIDE_USES,
   parseFormNumber,
   SAVE_OVERRIDE_PERIODS,
@@ -507,6 +509,13 @@ const saveSchema: z.ZodType<EffectSave> = z.object({
   dcSkill: skillKeySchema.optional().catch(undefined),
   onSuccess: z.enum(['negate', 'half']),
   allowWilling: z.literal(true).optional().catch(undefined),
+  shared: z.literal(true).optional().catch(undefined),
+  failBy: z
+    .preprocess(
+      coerceOptionalNumber,
+      z.number().int().min(MIN_SAVE_FAIL_BY).max(MAX_SAVE_FAIL_BY).optional(),
+    )
+    .catch(undefined),
 });
 
 const recurringSaveSchema: z.ZodType<EffectRecurringSave> = z.object({

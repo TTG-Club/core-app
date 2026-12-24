@@ -2939,6 +2939,9 @@ export function isEffectConditionKey(
  */
 export const EFFECT_PHRASE_PARTS = {
   savePrefix: 'спасбросок ',
+  sharedSave: ', общий с другими эффектами',
+  failByPrefix: 'только при провале на ',
+  failBySuffix: ' или больше, ',
   nothing: 'ничего',
   halfDamage: 'половина урона',
   immunitiesPrefix: 'иммунитет к состояниям: ',
@@ -3136,6 +3139,8 @@ export const EFFECT_TARGET_MOMENT_LABELS: Record<EffectFormContext, string> = {
 /** Части фраз сводки. */
 export const EFFECT_SCENARIO_LABELS = {
   failurePrefix: 'Провал — ',
+  failByPrefix: 'Провал на ',
+  failBySuffix: ' или больше — ',
   successPrefix: 'Успех — ',
   emptyEffect: 'эффект пока ничего не делает',
   actionSaveEffectAnyway: 'Эффект ложится и при успешном спасброске.',
@@ -3818,6 +3823,15 @@ export const EFFECT_SAVE_STEP_LABELS = {
   allowWilling: 'Согласная цель не бросает',
   allowWillingHint:
     'В окне броска появится «Не сопротивляюсь»: решает владелец цели',
+  shared: 'Общий спасбросок с другими эффектами',
+  sharedHint:
+    'Цель бросает один раз за все эффекты с той же характеристикой и Сл. Если '
+    + 'спасбросок есть у самого действия, берётся он.',
+  failBy: 'Только при сильном провале',
+  failByHint:
+    '«Если цель проваливает спасбросок на 5 или больше»: при меньшем провале '
+    + 'эффект не сработает.',
+  failByValue: 'Провал на столько или больше',
 } as const;
 
 /** Значение «обычная Сл» в выборе навыка для Сл от проверки. */
