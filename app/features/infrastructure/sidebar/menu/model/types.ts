@@ -41,3 +41,11 @@ export interface MenuSection {
   label: string;
   items: Array<MenuItem>;
 }
+
+/** Пункт меню, готовый к выводу */
+export interface MenuLink extends MenuItem {
+  key: string;
+  /** Адрес перехода; у действия и закрытого раздела его нет */
+  to?: string;
+  trailingIcon?: string;
+}

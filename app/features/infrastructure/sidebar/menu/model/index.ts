@@ -2,6 +2,7 @@ export type {
   MenuAccessPaths,
   MenuItem,
   MenuItemAccess,
+  MenuLink,
   MenuSection,
 } from './types';
 
