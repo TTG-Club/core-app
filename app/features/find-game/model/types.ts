@@ -498,7 +498,9 @@ export interface CreateGameRequest {
   imageUrl?: string;
   virtualTableUrl?: string;
   onlinePlatform?: GameOnlinePlatform;
-  masterChatUrl?: string;
+
+  /** Ссылка для связи с мастером. Сервис не принимает игру без неё. */
+  masterChatUrl: string;
   gameChatUrl?: string;
 
   /** Жанры игры. Сервис принимает только названия из списка жанров. */

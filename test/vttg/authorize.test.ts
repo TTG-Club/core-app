@@ -26,6 +26,7 @@ describe('разбор ссылки мира', () => {
       worldOrigin: 'https://my-world.vttg.ttg.club',
       worldName: 'Проклятие Страда',
       state: 'abc123',
+      purpose: 'world-login',
     });
   });
 
@@ -39,6 +40,7 @@ describe('разбор ссылки мира', () => {
       worldOrigin: 'http://192.168.1.10:30501',
       worldName: '',
       state: 'abc123',
+      purpose: 'world-login',
     });
   });
 
@@ -69,6 +71,22 @@ describe('разбор ссылки мира', () => {
     expect(
       parseVttgAuthorizeQuery({ world: 'https://example.com', state: '' }),
     ).toBeUndefined();
+  });
+
+  it('модуль импорта просит чтение листов, а незнакомое назначение отклоняется', () => {
+    const link = { world: 'https://example.com', state: 's' };
+
+    expect(
+      parseVttgAuthorizeQuery({ ...link, purpose: 'sheets-read' })?.purpose,
+    ).toBe('sheets-read');
+
+    for (const purpose of [
+      'sheets-write',
+      '',
+      ['sheets-read', 'world-login'],
+    ]) {
+      expect(parseVttgAuthorizeQuery({ ...link, purpose })).toBeUndefined();
+    }
   });
 
   it('повторённый параметр не принимается', () => {
@@ -103,6 +121,7 @@ describe('возврат в мир', () => {
     worldOrigin: 'http://192.168.1.10:30501',
     worldName: 'Мир',
     state: 'a b&c',
+    purpose: 'world-login' as const,
   };
 
   it('справка и метка едут во фрагменте адреса — на сервер они не уходят', () => {
@@ -115,6 +134,23 @@ describe('возврат в мир', () => {
 
     expect(fragment.get('ttg-ticket')).toBe('ticket.value');
     expect(fragment.get('ttg-state')).toBe('a b&c');
+  });
+
+  it('справка на чтение листов уходит на страничку модуля в том же мире', () => {
+    const sheetsRequest = { ...request, purpose: 'sheets-read' as const };
+
+    for (const link of [
+      buildVttgAuthorizeReturnUrl(sheetsRequest, 'ticket.value'),
+      buildVttgAuthorizeCancelUrl(sheetsRequest),
+    ]) {
+      const url = new URL(link);
+
+      expect(url.origin).toBe('http://192.168.1.10:30501');
+
+      expect(url.pathname).toBe(
+        '/module-assets/character-import/site-login.html',
+      );
+    }
   });
 
   it('отказ возвращает в мир без справки', () => {

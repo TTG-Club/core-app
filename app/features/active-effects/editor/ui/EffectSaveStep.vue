@@ -11,9 +11,12 @@
   import {
     ACTIVE_EFFECT_FORM_LABELS,
     buildSuccessOutcomeOptions,
+    DEFAULT_SAVE_FAIL_BY,
     EFFECT_ACTION_SAVE_SUCCESS_TITLES,
     EFFECT_SAVE_STEP_LABELS,
     EFFECT_SAVE_UNAVAILABLE_HINTS,
+    MAX_SAVE_FAIL_BY,
+    MIN_SAVE_FAIL_BY,
     NO_DC_SKILL,
     readEffectSuccessOutcome,
     SAVE_DC_SKILL_ITEMS,
@@ -100,37 +103,53 @@
     effect.value = { ...effect.value, applySave: nextSave };
   }
 
+  /**
+   * Меняет отдельные поля спасброска эффекта.
+   *
+   * @param changes изменённые поля.
+   */
+  function patchSave(changes: Partial<EffectSave>): void {
+    const { applySave } = effect.value;
+
+    if (applySave) {
+      updateSave({ ...applySave, ...changes });
+    }
+  }
+
   // Сл — итог проверки навыка применившего: «обычная Сл» в данных не пишется
   const saveDcSkill = computed({
     get: () => effect.value.applySave?.dcSkill ?? NO_DC_SKILL,
-    set: (skillKey: string) => {
-      const { applySave } = effect.value;
-
-      if (applySave) {
-        effect.value = {
-          ...effect.value,
-          applySave: {
-            ...applySave,
-            dcSkill: skillKey === NO_DC_SKILL ? undefined : skillKey,
-          },
-        };
-      }
-    },
+    set: (skillKey: string) =>
+      patchSave({ dcSkill: skillKey === NO_DC_SKILL ? undefined : skillKey }),
   });
 
   // Галочка пишется только включённой: `allowWilling: true`
   const allowWilling = computed({
     get: () => effect.value.applySave?.allowWilling === true,
-    set: (enabled: boolean) => {
-      const { applySave } = effect.value;
+    set: (enabled: boolean) =>
+      patchSave({ allowWilling: enabled ? true : undefined }),
+  });
 
-      if (applySave) {
-        effect.value = {
-          ...effect.value,
-          applySave: { ...applySave, allowWilling: enabled ? true : undefined },
-        };
-      }
-    },
+  /** Общий бросок бывает только у эффектов одной атаки или действия. */
+  const canShareSave = computed(() => layout.delivery === 'target');
+
+  const sharedSave = computed({
+    get: () => effect.value.applySave?.shared === true,
+    set: (enabled: boolean) =>
+      patchSave({ shared: enabled ? true : undefined }),
+  });
+
+  const hasFailThreshold = computed({
+    get: () => effect.value.applySave?.failBy !== undefined,
+    set: (enabled: boolean) =>
+      patchSave({ failBy: enabled ? DEFAULT_SAVE_FAIL_BY : undefined }),
+  });
+
+  // Очищенное поле числа отдаёт `undefined`: порога тогда нет
+  const failBy = computed({
+    get: () => effect.value.applySave?.failBy,
+    set: (margin: number | null | undefined) =>
+      patchSave({ failBy: margin ?? undefined }),
   });
 
   const successOutcome = computed({
@@ -149,50 +168,76 @@
       :description="toggleHint"
     />
 
-    <div
-      v-if="effect.applySave"
-      class="flex flex-wrap items-end gap-3"
-    >
-      <EffectSaveFields
-        :save="effect.applySave"
-        :layout="layout"
-        :applier-save-dc="applierSaveDc"
-        :ability-label="ACTIVE_EFFECT_FORM_LABELS.ability"
-        :save-dc-label="ACTIVE_EFFECT_FORM_LABELS.saveDc"
-        :alt-abilities-label="EFFECT_SAVE_STEP_LABELS.altAbilities"
-        @update:save="updateSave"
+    <template v-if="effect.applySave">
+      <div class="flex flex-wrap items-end gap-3">
+        <EffectSaveFields
+          :save="effect.applySave"
+          :layout="layout"
+          :applier-save-dc="applierSaveDc"
+          :ability-label="ACTIVE_EFFECT_FORM_LABELS.ability"
+          :save-dc-label="ACTIVE_EFFECT_FORM_LABELS.saveDc"
+          :alt-abilities-label="EFFECT_SAVE_STEP_LABELS.altAbilities"
+          @update:save="updateSave"
+        />
+
+        <!-- Проверку бросает применивший — она есть только у применения -->
+        <UFormField
+          v-if="layout.useActivated"
+          class="w-full sm:w-64"
+        >
+          <template #label>
+            <InfoTooltip
+              :text="EFFECT_SAVE_STEP_LABELS.dcSkillHint"
+              icon="tabler:info-circle-filled"
+            >
+              <span>{{ EFFECT_SAVE_STEP_LABELS.dcSkill }}</span>
+            </InfoTooltip>
+          </template>
+
+          <USelect
+            v-model="saveDcSkill"
+            :items="SAVE_DC_SKILL_ITEMS"
+            value-key="value"
+            size="sm"
+            class="w-full"
+          />
+        </UFormField>
+
+        <USwitch
+          v-model="allowWilling"
+          class="mb-2"
+          :label="EFFECT_SAVE_STEP_LABELS.allowWilling"
+          :description="EFFECT_SAVE_STEP_LABELS.allowWillingHint"
+        />
+      </div>
+
+      <USwitch
+        v-if="canShareSave"
+        v-model="sharedSave"
+        :label="EFFECT_SAVE_STEP_LABELS.shared"
+        :description="EFFECT_SAVE_STEP_LABELS.sharedHint"
       />
 
-      <!-- Проверку бросает применивший — она есть только у применения -->
+      <USwitch
+        v-model="hasFailThreshold"
+        :label="EFFECT_SAVE_STEP_LABELS.failBy"
+        :description="EFFECT_SAVE_STEP_LABELS.failByHint"
+      />
+
       <UFormField
-        v-if="layout.useActivated"
+        v-if="hasFailThreshold"
+        :label="EFFECT_SAVE_STEP_LABELS.failByValue"
         class="w-full sm:w-64"
       >
-        <template #label>
-          <InfoTooltip
-            :text="EFFECT_SAVE_STEP_LABELS.dcSkillHint"
-            icon="tabler:info-circle-filled"
-          >
-            <span>{{ EFFECT_SAVE_STEP_LABELS.dcSkill }}</span>
-          </InfoTooltip>
-        </template>
-
-        <USelect
-          v-model="saveDcSkill"
-          :items="SAVE_DC_SKILL_ITEMS"
-          value-key="value"
+        <UInputNumber
+          v-model="failBy"
+          :min="MIN_SAVE_FAIL_BY"
+          :max="MAX_SAVE_FAIL_BY"
           size="sm"
           class="w-full"
         />
       </UFormField>
-
-      <USwitch
-        v-model="allowWilling"
-        class="mb-2"
-        :label="EFFECT_SAVE_STEP_LABELS.allowWilling"
-        :description="EFFECT_SAVE_STEP_LABELS.allowWillingHint"
-      />
-    </div>
+    </template>
   </template>
 
   <p

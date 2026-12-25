@@ -360,6 +360,37 @@ describeScenarios('каталог: вопросы человеку', [
       },
     }),
   },
+  {
+    id: 'Q15',
+    name: 'Ручной арбалет дроу: сон при провале на 5 или больше',
+    context: 'creatureAction',
+    storedEffect: createRawEffect({
+      id: 'Бессознательный',
+      name: 'Бессознательный',
+      effectTarget: 'target',
+      conditionKey: 'unconscious',
+      applySave: {
+        ability: 'constitution',
+        dc: SAVE_DC,
+        onSuccess: 'negate',
+        shared: true,
+        failBy: 5,
+      },
+      triggers: [
+        {
+          id: 'trigger_wake',
+          event: 'damageTaken',
+          actions: [{ type: 'removeSelf' }],
+        },
+        {
+          id: 'trigger_cured',
+          event: 'conditionLost',
+          conditionKey: 'poisoned',
+          actions: [{ type: 'removeSelf' }],
+        },
+      ],
+    }),
+  },
 ]);
 
 describeScenarios('каталог: словарь условий', [

@@ -38,6 +38,7 @@ import {
   GAME_DESCRIPTION_MAX_LENGTH,
   GAME_DURATION_TYPES,
   GAME_FORM_FREE_PRICE_ERROR,
+  GAME_FORM_MASTER_CHAT_ERROR,
   GAME_FORM_REQUIRED_ERROR,
   GAME_GENRE_MAX_LENGTH,
   GAME_GENRES_MAX_COUNT,
@@ -1168,6 +1169,21 @@ function optionalTrimmed(max: number) {
     .optional();
 }
 
+/**
+ * Похожа ли строка на полную ссылку, по которой можно перейти. Ник вроде
+ * `@master` и адрес без протокола не подходят: в объявлении контакт — ссылка.
+ * @param value Проверяемая строка.
+ */
+function isWebLink(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+
+  const { protocol, hostname } = new URL(value);
+
+  return /^https?:$/.test(protocol) && /[^.]\.[^.]/.test(hostname);
+}
+
 /** Поля цены игры по умолчанию: у платной игры нужны все, у бесплатной ни одного. */
 const GAME_PRICE_FIELDS = [
   'priceAmount',
@@ -1183,7 +1199,12 @@ export const createGameRequestSchema = z
     imageUrl: optionalTrimmed(GAME_URL_MAX_LENGTH),
     virtualTableUrl: optionalTrimmed(GAME_URL_MAX_LENGTH),
     onlinePlatform: z.enum(GAME_ONLINE_PLATFORMS).optional(),
-    masterChatUrl: optionalTrimmed(GAME_URL_MAX_LENGTH),
+    masterChatUrl: z
+      .string()
+      .trim()
+      .min(1, { abort: true })
+      .max(GAME_URL_MAX_LENGTH)
+      .refine(isWebLink, GAME_FORM_MASTER_CHAT_ERROR),
     gameChatUrl: optionalTrimmed(GAME_URL_MAX_LENGTH),
     genres: z
       .array(z.string().trim().min(1).max(GAME_GENRE_MAX_LENGTH))

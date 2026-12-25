@@ -43,6 +43,7 @@ import {
   describeEffectFlag,
   describeEffectLight,
   describeSaveOverride,
+  describeSharedSave,
   formatEffectSaveDc,
 } from './describe';
 import {
@@ -485,9 +486,16 @@ export function describeEffectScenario(
         ? EFFECT_PHRASE_PARTS.nothing
         : joinParts(failurePayload);
 
+    const { failBy } = effect.applySave;
+
+    const failurePrefix =
+      failBy === undefined
+        ? EFFECT_SCENARIO_LABELS.failurePrefix
+        : `${EFFECT_SCENARIO_LABELS.failByPrefix}${failBy}${EFFECT_SCENARIO_LABELS.failBySuffix}`;
+
     return [
-      `${moment}: ${EFFECT_PHRASE_PARTS.savePrefix}${abilities}, ${formatScenarioSaveDc(effect.applySave, context)}${describeDcSkill(effect.applySave.dcSkill)}.`,
-      `${EFFECT_SCENARIO_LABELS.failurePrefix}${failure}.`,
+      `${moment}: ${EFFECT_PHRASE_PARTS.savePrefix}${abilities}, ${formatScenarioSaveDc(effect.applySave, context)}${describeDcSkill(effect.applySave.dcSkill)}${describeSharedSave(effect.applySave)}.`,
+      `${failurePrefix}${failure}.`,
       `${EFFECT_SCENARIO_LABELS.successPrefix}${describeSuccess(effect, damage, lasting)}.`,
     ].join(' ');
   }

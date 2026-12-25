@@ -10,13 +10,15 @@
   import { SidebarPopover } from '../popover';
   import {
     applyMenuSectionsAccess,
+    MENU_DOCUMENTS,
     MENU_LINKS,
-    MENU_SECTIONS,
+    MENU_SECTION_COLUMNS,
     MENU_SITE_DESCRIPTION,
     MENU_SITE_TITLE,
     MENU_SUPPORT,
+    MENU_TOOLS,
   } from './model';
-  import { MenuContacts, MenuSection, MenuSupport } from './ui';
+  import { MenuContacts, MenuDocuments, MenuSection, MenuSupport } from './ui';
 
   // Дровер мультикласса открывают из меню редко, а тянет он таблицы классов,
   // подбор записей каталога и галерею. Меню стоит на каждой странице, поэтому
@@ -31,9 +33,13 @@
 
   const { docsPath: vttgDocsPath } = useVttgDocsAccess();
 
-  /** Разделы меню без закрытых посетителю пунктов. */
-  const menuSections = computed(() =>
-    applyMenuSectionsAccess(MENU_SECTIONS, { 'vttg-docs': vttgDocsPath.value }),
+  /** Разделы меню по колонкам, без закрытых посетителю пунктов. */
+  const menuColumns = computed(() =>
+    MENU_SECTION_COLUMNS.map((columnSections) =>
+      applyMenuSectionsAccess(columnSections, {
+        'vttg-docs': vttgDocsPath.value,
+      }),
+    ),
   );
 
   const multiclassDrawer = overlay.create(MulticlassDrawer, {
@@ -53,6 +59,11 @@
     'open-multiclass': () => multiclassDrawer.open(),
   };
 
+  /**
+   * Выполняет действие пункта меню, у которого нет своей страницы.
+   *
+   * @param actionId ключ действия из пункта меню
+   */
   function handleMenuAction(actionId: string) {
     ACTION_HANDLERS[actionId]?.();
   }
@@ -71,7 +82,7 @@
     </template>
 
     <template #default>
-      <header class="flex items-center gap-4 px-6 py-5">
+      <header class="flex items-center gap-4 px-6 py-4">
         <NuxtLink
           :class="$style.logo"
           to="/"
@@ -92,10 +103,25 @@
 
       <nav :class="$style.navigation">
         <div :class="$style.content">
+          <div
+            v-for="(columnSections, columnIndex) in menuColumns"
+            :key="columnIndex"
+            :class="$style.column"
+          >
+            <MenuSection
+              v-for="section in columnSections"
+              :key="section.label"
+              v-bind="section"
+              @action="handleMenuAction"
+            />
+          </div>
+
+          <USeparator :class="$style.separator" />
+
           <MenuSection
-            v-for="section in menuSections"
-            :key="section.label"
-            v-bind="section"
+            v-bind="MENU_TOOLS"
+            wide
+            :class="$style.tools"
             @action="handleMenuAction"
           />
         </div>
@@ -127,6 +153,11 @@
             :class="$style.email"
           />
         </div>
+
+        <MenuDocuments
+          v-bind="MENU_DOCUMENTS"
+          :class="$style.documents"
+        />
       </footer>
     </template>
   </SidebarPopover>
@@ -141,36 +172,76 @@
   // Колонки считаются от ширины самого меню, а не окна: меню уже окна
   .navigation {
     container-type: inline-size;
-    padding: 24px 14px 0;
+    padding: 20px 24px 24px;
+
+    @include media-max($sm) {
+      padding: 16px 12px;
+    }
   }
 
-  // Разделы идут сверху вниз и сами раскладываются по колонкам равной высоты,
-  // поэтому под короткими разделами не остаётся пустых полей.
+  // Четыре колонки в ряд, на планшете — две на два, на телефоне — одна
   .content {
-    column-count: 2;
-    column-gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px 8px;
 
-    @container (width < 340px) {
-      column-count: 1;
+    @container (width >= 480px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    @container (width >= 620px) {
-      column-count: 3;
-    }
-
-    // На широком меню разделы встают сеткой в два ряда: заполняются по
-    // колонкам, поэтому порядок чтения тот же, а заголовки второго ряда
-    // стоят на одной линии.
-    @container (width >= 860px) {
-      display: grid;
-      grid-auto-flow: column;
+    @container (width >= 760px) {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-template-rows: repeat(2, auto);
+    }
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+
+    // Колонки делят между собой общие ряды сетки, поэтому заголовки соседних
+    // разделов стоят на одной линии, сколько бы пунктов ни было выше
+    @container (width >= 480px) {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      align-items: start;
+
+      // Единственный раздел колонки занимает оба ряда и не растягивает первый
+      > :only-child {
+        grid-row: span 2;
+      }
+    }
+
+    // На узком меню инструменты поднимаются сразу под разделы справочника
+    // (первые две колонки), чтобы до них не приходилось долго листать
+    @container (width < 760px) {
+      &:nth-child(n + 3) {
+        display: block;
+        grid-row: auto;
+        order: 1;
+      }
+    }
+  }
+
+  .separator,
+  .tools {
+    grid-column: 1 / -1;
+  }
+
+  // На узком меню инструменты стоят между разделами, черта им не нужна
+  .separator {
+    @container (width < 760px) {
+      display: none;
     }
   }
 
   .footer {
     container-type: inline-size;
+  }
+
+  .documents {
+    padding: 0 24px 10px;
   }
 
   .contacts {
