@@ -946,6 +946,25 @@ const featSelectOptionSchema = z.object({
   // значения отбрасываются разбором ниже.
   abilities: z.array(z.string()).nullable().catch(null),
   abilityScoreIncreaseOptions: z.number().nullable().catch(null),
+  // Механика нужна, чтобы узнать повышение, привязанное к другому выбору черты
+  mechanics: z
+    .object({
+      abilityBonuses: z
+        .array(z.object({ fromChoiceKey: z.string().nullable().catch(null) }))
+        .nullable()
+        .catch(null),
+      choices: z
+        .array(
+          z.object({
+            key: z.string().catch(''),
+            type: z.string().nullable().catch(null),
+          }),
+        )
+        .nullable()
+        .catch(null),
+    })
+    .nullable()
+    .catch(null),
   source: z
     .object({
       name: z.object({ label: z.string().catch('') }).catch({ label: '' }),
@@ -960,6 +979,36 @@ const featSelectOptionsResponseSchema = z
     z.object({ value: z.array(featSelectOptionSchema) }),
   ])
   .catch([]);
+
+/** Виды выбора, ответ на которые — характеристика: её и может поднять черта. */
+const ABILITY_ANSWER_CHOICE_TYPES = new Set([
+  'SAVING_THROW',
+  'SPELLCASTING_ABILITY',
+]);
+
+/**
+ * Поднимает ли черта характеристику, названную в другом её выборе. Отдельного
+ * слота прибавки такой черте не нужно: второй вопрос о том же разошёлся бы с
+ * первым. Несколько вариантов повышения мастера спрашивают слотами, как прежде.
+ *
+ * @param mechanics механика черты из каталога.
+ * @returns true — характеристику прибавки назовёт выбор самой черты.
+ */
+function hasLinkedAbilityBonus(
+  mechanics: z.infer<typeof featSelectOptionSchema>['mechanics'],
+): boolean {
+  const bonuses = mechanics?.abilityBonuses ?? [];
+  const linkedKey = bonuses.length === 1 ? bonuses[0]?.fromChoiceKey : null;
+
+  return Boolean(
+    linkedKey
+    && mechanics?.choices?.some(
+      (choice) =>
+        choice.key === linkedKey
+        && ABILITY_ANSWER_CHOICE_TYPES.has(choice.type ?? ''),
+    ),
+  );
+}
 
 /**
  * Валидация ответа `GET /api/v2/feats/select` и приведение к опциям выбора
@@ -984,7 +1033,9 @@ export function parseFeatSelectOptions(input: unknown): FeatSelectOption[] {
 
       return key ? [key] : [];
     }),
-    abilityIncreaseCount: Math.max(0, feat.abilityScoreIncreaseOptions ?? 0),
+    abilityIncreaseCount: hasLinkedAbilityBonus(feat.mechanics)
+      ? 0
+      : Math.max(0, feat.abilityScoreIncreaseOptions ?? 0),
   }));
 }
 
@@ -1030,6 +1081,8 @@ const featDetailSchema = z.object({
             bonus: z.coerce.number().nullable().catch(null),
             upto: z.coerce.number().nullable().catch(null),
             count: z.coerce.number().nullable().catch(null),
+            // Ключ выбора, ответ на который и поднимается («Устойчивый»)
+            fromChoiceKey: z.string().nullable().catch(null),
           }),
         )
         .nullable()
@@ -1234,21 +1287,56 @@ type FeatAbilityBonusesResponse = NonNullable<
 >;
 
 /**
+ * Выбор черты, к ответу на который привязано повышение. Подходит только выбор,
+ * чей ответ — характеристика; ключ, который ни на что не указывает, связи не
+ * даёт, и повышение спрашивается как обычное.
+ *
+ * @param choiceKey ключ выбора из механики повышения.
+ * @param choices выборы черты в форме листа.
+ * @returns выбор-источник; undefined — повышение ни к чему не привязано.
+ */
+function findLinkedAbilityChoice(
+  choiceKey: string | null,
+  choices: ClassChoice[],
+): ClassChoice | undefined {
+  return choiceKey
+    ? choices.find(
+        (choice) =>
+          (choice.kind === 'saving-throw'
+            || choice.kind === 'spellcasting-ability')
+          && choice.id.endsWith(`:${choiceKey}`),
+      )
+    : undefined;
+}
+
+/**
  * Варианты повышения характеристик черты. Вариант без характеристик или без
- * размера прибавки отбрасывается: поднимать по нему нечего.
+ * размера прибавки отбрасывается: поднимать по нему нечего. У привязанного
+ * варианта своего списка может не быть — тогда это пул выбора-источника.
  *
  * @param bonuses варианты из механики черты.
+ * @param choices выборы черты, на которые варианты могут ссылаться.
  * @returns варианты в форме листа.
  */
 function toFeatAbilityBonuses(
   bonuses: FeatAbilityBonusesResponse,
+  choices: ClassChoice[],
 ): FeatAbilityBonusOption[] {
   return bonuses.flatMap((bonus) => {
-    const abilities = (bonus.abilities ?? []).flatMap((ability) => {
+    const linkedChoice = findLinkedAbilityChoice(bonus.fromChoiceKey, choices);
+
+    const listed = (bonus.abilities ?? []).flatMap((ability) => {
       const key = parseApiAbilityKey(ability);
 
       return key ? [key] : [];
     });
+
+    const abilities =
+      linkedChoice && !listed.length
+        ? ABILITY_ORDER.filter((key) =>
+            linkedChoice.listed.includes(ABILITY_LABELS[key]),
+          )
+        : listed;
 
     const amount = bonus.bonus ?? 0;
 
@@ -1266,15 +1354,47 @@ function toFeatAbilityBonuses(
         // Пул из одной характеристики выбора не требует, поэтому и количество
         // по умолчанию равно одному.
         count: Math.max(1, bonus.count ?? 1),
+        ...(linkedChoice ? { linkedChoiceId: linkedChoice.id } : {}),
       },
     ];
   });
 }
 
 /**
+ * Помечает выборы, ответ на которые ещё и поднимает характеристику: пикер
+ * говорит об этом в пояснении, раз отдельного вопроса о повышении нет.
+ *
+ * @param choices выборы черты.
+ * @param bonuses варианты повышения характеристик.
+ * @returns выборы с пометкой о привязанном повышении.
+ */
+function withLinkedAbilityBonuses(
+  choices: ClassChoice[],
+  bonuses: FeatAbilityBonusOption[],
+): ClassChoice[] {
+  // При нескольких вариантах «или» повышение зависит ещё и от варианта, и
+  // обещать его в пояснении рано
+  const [bonus] = bonuses;
+
+  if (!bonus?.linkedChoiceId || bonuses.length > 1) {
+    return choices;
+  }
+
+  return choices.map((choice) =>
+    choice.id === bonus.linkedChoiceId
+      ? {
+          ...choice,
+          linkedAbilityBonus: { bonus: bonus.bonus, upto: bonus.upto },
+        }
+      : choice,
+  );
+}
+
+/**
  * Выборы повышения характеристик: вариант спрашивает игрока, только если
  * поднять можно не весь пул («+1 к Силе или Ловкости»). Пул ровно по размеру
- * выбора применяется сам и вопросом не становится.
+ * выбора применяется сам и вопросом не становится. Не спрашивается и повышение,
+ * привязанное к другому выбору черты: характеристику назовёт ответ на него.
  *
  * Несколько вариантов — это «или», поэтому впереди встаёт ещё один выбор: каким
  * из них воспользоваться. Он же прячет чужие пикеры (см. `getVisibleFeatChoices`).
@@ -1290,7 +1410,7 @@ function toFeatAbilityChoices(
   const featureId = getCharacterFeatureId('feat', featUrl);
 
   const asked = bonuses.flatMap<ClassChoice>((bonus, variantIndex) =>
-    bonus.abilities.length > bonus.count
+    !bonus.linkedChoiceId && bonus.abilities.length > bonus.count
       ? [
           {
             id: `${featureId}:${ABILITY_CHOICE_ID_SEGMENT}-${variantIndex}`,
@@ -1927,6 +2047,7 @@ export function parseFeatDetail(input: unknown): FeatSummary | null {
 
   const abilityBonuses = toFeatAbilityBonuses(
     result.data.mechanics?.abilityBonuses ?? [],
+    ownChoices,
   );
 
   return {
@@ -1948,7 +2069,7 @@ export function parseFeatDetail(input: unknown): FeatSummary | null {
     // после того, как игрок решил, что она поднимает.
     choices: [
       ...toFeatAbilityChoices(abilityBonuses, result.data.url),
-      ...ownChoices,
+      ...withLinkedAbilityBonuses(ownChoices, abilityBonuses),
       ...grantedAbility.choices,
     ],
     grantedSpellAbilityChoices: grantedAbility.links.length

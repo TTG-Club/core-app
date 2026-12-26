@@ -472,6 +472,7 @@ import {
   SAVING_THROW_PROFICIENCY_LABELS,
   SHEET_ABILITY_SETTINGS_LABELS,
   SHEET_CHOICE_EXPLANATION_LABELS,
+  SHEET_CHOICE_LINKED_ABILITY_BONUS_LABELS,
   SHEET_CHOICE_OPTIONS_LABELS,
   SHEET_CHOICE_PICKER_LABELS,
   SHEET_CHOICE_SKILL_PROFICIENCY_EXPERTISE_EXPLANATION,
@@ -17179,9 +17180,16 @@ export function getChoiceExplanation(choice: ClassChoice): string {
     return getSpellChoiceExplanation(choice);
   }
 
-  return choice.kind === 'skill-expertise' && choice.grantsProficiency
-    ? SHEET_CHOICE_SKILL_PROFICIENCY_EXPERTISE_EXPLANATION
-    : SHEET_CHOICE_EXPLANATION_LABELS[choice.kind];
+  const explanation =
+    choice.kind === 'skill-expertise' && choice.grantsProficiency
+      ? SHEET_CHOICE_SKILL_PROFICIENCY_EXPERTISE_EXPLANATION
+      : SHEET_CHOICE_EXPLANATION_LABELS[choice.kind];
+
+  const { linkedAbilityBonus } = choice;
+
+  return linkedAbilityBonus
+    ? `${explanation}. ${SHEET_CHOICE_LINKED_ABILITY_BONUS_LABELS.prefix} +${linkedAbilityBonus.bonus}, ${SHEET_CHOICE_LINKED_ABILITY_BONUS_LABELS.limit} ${linkedAbilityBonus.upto}`
+    : explanation;
 }
 
 /**
@@ -17740,17 +17748,18 @@ export function getFeatAbilityIncreases(
       return;
     }
 
-    const chosen =
-      bonus.abilities.length > bonus.count
-        ? (
-            answers[`${featureId}:${ABILITY_CHOICE_ID_SEGMENT}-${variantIndex}`]
-            ?? []
-          ).flatMap((label) => {
-            const key = ABILITY_ORDER.find(
-              (candidate) => ABILITY_LABELS[candidate] === label,
-            );
+    // Привязанное повышение берёт ответ своего выбора-источника: «Устойчивый»
+    // поднимает характеристику названного спасброска
+    const answerId =
+      bonus.linkedChoiceId
+      ?? `${featureId}:${ABILITY_CHOICE_ID_SEGMENT}-${variantIndex}`;
 
-            return key ? [key] : [];
+    const chosen =
+      bonus.linkedChoiceId || bonus.abilities.length > bonus.count
+        ? (answers[answerId] ?? []).flatMap((label) => {
+            const key = findAbilityByLabel(label);
+
+            return key && bonus.abilities.includes(key) ? [key] : [];
           })
         : bonus.abilities;
 
@@ -17768,6 +17777,68 @@ export function getFeatAbilityIncreases(
   });
 
   return increases;
+}
+
+/**
+ * Прибавка черты, взятой в мастере, к характеристике из другого её выбора.
+ * Остальные прибавки мастер спрашивает слотами поля черты и считает по ним сам
+ * (`collectFeatAbilityIncreases`), поэтому сюда они не попадают.
+ *
+ * @param summary деталь черты.
+ * @param abilities характеристики, от которых считается предел.
+ * @param answers ответы игрока по id выбора.
+ * @returns прибавки по характеристикам; пусто — привязанного повышения нет.
+ */
+export function getLinkedFeatAbilityIncreases(
+  summary: FeatSummary,
+  abilities: CharacterAbilities,
+  answers: Record<string, string[]>,
+): Partial<Record<AbilityKey, number>> {
+  const [bonus] = summary.abilityBonuses;
+
+  return summary.abilityBonuses.length === 1 && bonus?.linkedChoiceId
+    ? getFeatAbilityIncreases(summary, abilities, answers)
+    : {};
+}
+
+/**
+ * Привязанные прибавки всех черт, взятых в мастере, по идентификатору выбора
+ * черты. Черты считаются по очереди: каждая следующая видит прибавки прежних,
+ * и вместе они не поднимут характеристику выше предела.
+ *
+ * @param picks взятые в мастере черты по идентификатору выбора.
+ * @param summaries загруженные детали черт по тому же идентификатору.
+ * @param scores характеристики со всеми остальными прибавками мастера.
+ * @param answers ответы игрока по id выбора.
+ * @returns прибавки по идентификатору выбора черты.
+ */
+export function collectLinkedFeatAbilityIncreases(
+  picks: Record<string, LevelUpFeatChoice>,
+  summaries: Record<string, FeatSummary>,
+  scores: CharacterAbilities,
+  answers: Record<string, string[]>,
+): Record<string, Partial<Record<AbilityKey, number>>> {
+  const increasesByPick: Record<
+    string,
+    Partial<Record<AbilityKey, number>>
+  > = {};
+
+  for (const [choiceId, pick] of Object.entries(picks)) {
+    const summary = summaries[choiceId];
+
+    // Деталь ещё в пути либо осталась от прежней черты этого выбора
+    if (!summary || summary.url !== pick.featUrl) {
+      continue;
+    }
+
+    increasesByPick[choiceId] = getLinkedFeatAbilityIncreases(
+      summary,
+      withPendingAbilityIncreases(scores, Object.values(increasesByPick)),
+      answers,
+    );
+  }
+
+  return increasesByPick;
 }
 
 /**
