@@ -414,6 +414,7 @@ import {
   ITEM_BONUS_VALUE_MIN,
   ITEM_SPEED_BONUS_MAX,
   ITEM_SPEED_BONUS_MIN,
+  ITEM_WEIGHT_DECIMALS,
   ITEMS_DETAIL_BASE_PATH,
   LEGACY_ABILITY_IMPROVEMENT_CHOICE_KEY,
   LEGACY_FIGHTING_STYLE_CHOICE_KEY,
@@ -4149,14 +4150,14 @@ export function getClampedInteger(
 }
 
 /**
- * Вес предмета из значения формы: дробный вес округляется до одного знака —
- * половина фунта у мелочи вроде кинжала обычное дело.
+ * Вес предмета из значения формы: дробный вес округляется до тысячных —
+ * боеприпасы весят сотые доли фунта (стрела — 0,05).
  *
  * @param weight значение поля веса.
  * @returns вес в фунтах.
  */
 function getDraftWeight(weight: number): number {
-  const factor = 10 ** WEIGHT_DECIMALS;
+  const factor = 10 ** ITEM_WEIGHT_DECIMALS;
 
   const clampedWeight = getClampedNumber(
     weight,

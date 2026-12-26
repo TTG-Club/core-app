@@ -5008,10 +5008,18 @@ export const CUSTOM_ITEM_WEIGHT_MIN = 0;
 /** Максимальный вес своего предмета в фунтах. */
 export const CUSTOM_ITEM_WEIGHT_MAX = 999;
 
-/** Шаг веса своего предмета: половина фунта (вес бывает дробным). */
+/** Шаг кнопок веса своего предмета; вручную вводится любой дробный вес. */
 export const CUSTOM_ITEM_WEIGHT_STEP = 0.5;
 
-/** Знаков после запятой в весе предмета (вес бывает дробным — 0,5 фунта). */
+/** Знаков после запятой в весе предмета: стрела весит 0,05 фунта, пуля — 0,075. */
+export const ITEM_WEIGHT_DECIMALS = 3;
+
+/** Формат поля веса своего предмета. */
+export const CUSTOM_ITEM_WEIGHT_FORMAT_OPTIONS: Intl.NumberFormatOptions = {
+  maximumFractionDigits: ITEM_WEIGHT_DECIMALS,
+};
+
+/** Знаков после запятой в суммарном переносимом весе. */
 export const WEIGHT_DECIMALS = 1;
 
 /** Приставки подписей целей, которым нужен ключ: без них «Сила» неоднозначна. */
