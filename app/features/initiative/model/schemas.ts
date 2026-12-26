@@ -153,6 +153,7 @@ const creatureLinkSchema = z.object({
   challengeRailing: z.string().catch(''),
   experience: z.number().nullish().catch(null),
   experienceInLair: z.number().nullish().catch(null),
+  experienceMythic: z.number().nullish().catch(null),
 });
 
 /**
@@ -190,6 +191,7 @@ export function parseCreatureOptions(input: unknown): Array<CreatureOption> {
     challengeRating: creature.challengeRailing,
     experience: toCreatureExperience(creature.experience),
     experienceInLair: toCreatureExperience(creature.experienceInLair),
+    experienceMythic: toCreatureExperience(creature.experienceMythic),
   }));
 }
 

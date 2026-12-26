@@ -47,6 +47,16 @@
 
   const legendaryActions = computed(() => creature.legendary.actions ?? []);
 
+  const mythicDescription = computed(() => creature.mythic?.description);
+
+  const mythicActions = computed(() => creature.mythic?.actions ?? []);
+
+  const hasMythic = computed(
+    () =>
+      Boolean(mythicDescription.value?.length)
+      || mythicActions.value.length > 0,
+  );
+
   const sectionDescription = computed(
     () => creature.section.description ?? undefined,
   );
@@ -182,6 +192,27 @@
           </template>
         </UiCollapse>
       </template>
+
+      <UiCollapse
+        v-if="hasMythic"
+        default-open
+      >
+        <template #default> Мифические действия </template>
+
+        <template #content>
+          <MarkupRender
+            v-if="mythicDescription"
+            :render-node="mythicDescription"
+          />
+
+          <UiAction
+            v-for="action in mythicActions"
+            :key="action.name.eng"
+            :label="action.name.rus"
+            :text="action.description"
+          />
+        </template>
+      </UiCollapse>
 
       <UiCollapse
         v-if="creature.description"

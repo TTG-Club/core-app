@@ -137,6 +137,20 @@ describe('calculateEncounter', () => {
     ).toBe(18_000);
   });
 
+  it('в мифическом столкновении считает мифический опыт', () => {
+    const titan = makeCreature({
+      experience: 10_000,
+      experienceMythic: 30_000,
+      isMythic: true,
+    });
+
+    expect(calculateEncounter([], [titan]).totalExperience).toBe(30_000);
+
+    expect(
+      calculateEncounter([], [{ ...titan, isMythic: false }]).totalExperience,
+    ).toBe(10_000);
+  });
+
   it('без опыта в логове переключатель ни на что не влияет', () => {
     expect(
       calculateEncounter([], [makeCreature({ inLair: true })]).totalExperience,

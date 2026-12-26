@@ -8,8 +8,14 @@
   } from '../constants';
   import { CreatureActionList } from './action';
 
-  /** Простые списки записей: у легендарных действий и логова свои блоки. */
-  type ActionKey = Exclude<CreatureActionListKey, 'legendary' | 'lair'>;
+  /**
+   * Простые списки записей: у легендарных и мифических действий и у логова свои
+   * блоки.
+   */
+  type ActionKey = Exclude<
+    CreatureActionListKey,
+    'legendary' | 'mythic' | 'lair'
+  >;
 
   const { name } = defineProps<{
     name: ActionKey;
