@@ -3,6 +3,7 @@ import type { CreatureOption } from '~initiative/model';
 import type {
   CustomCreatureDraft,
   EncounterCreature,
+  EncounterCreaturePatch,
   EncounterPartyRow,
   EncounterResult,
   EncounterState,
@@ -177,6 +178,7 @@ export function useEncounterCalculator() {
         option.experience
         ?? getExperienceByChallengeRating(option.challengeRating),
       experienceInLair: option.experienceInLair,
+      experienceMythic: option.experienceMythic,
       inLair: false,
       count: clampCount(count),
     };
@@ -211,14 +213,11 @@ export function useEncounterCalculator() {
   }
 
   /**
-   * Меняет количество существа или признак «в логове».
+   * Меняет количество существа или признаки «в логове» и «мифическое столкновение».
    * @param id Идентификатор строки.
    * @param patch Новые значения.
    */
-  function updateCreature(
-    id: string,
-    patch: Partial<Pick<EncounterCreature, 'count' | 'inLair'>>,
-  ): void {
+  function updateCreature(id: string, patch: EncounterCreaturePatch): void {
     state.value = {
       ...state.value,
       creatures: state.value.creatures.map((creature) =>

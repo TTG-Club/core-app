@@ -196,6 +196,9 @@ export interface CreatureOption {
 
   /** Опыт за существо в его логове; нет — логова у существа нет. */
   experienceInLair?: number;
+
+  /** Опыт за существо в мифическом столкновении; нет — его у существа нет. */
+  experienceMythic?: number;
 }
 
 /**
