@@ -56,6 +56,7 @@
     getChosenProficientSkills,
     getFeatChoiceOptions,
     getFeatUrlFromFeatureId,
+    getLinkedFeatAbilityIncreases,
     getOwnedWeaponNames,
     getSpeciesDarkvision,
     getSpeciesVision,
@@ -63,6 +64,7 @@
     getToolNames,
     getVisibleFeatChoices,
     LANGUAGE_PROFICIENCY_GROUPS,
+    mergeAbilityIncreases,
     ORIGIN_FEAT_ACQUISITION_LEVEL,
     parseFeatSelectOptions,
     parseSizeOptionsFromText,
@@ -1011,9 +1013,15 @@
               level: choice.requiredLevel || ORIGIN_FEAT_ACQUISITION_LEVEL,
               origin: row.origin,
               originName: row.originName,
-              abilityIncreases: collectFeatAbilityIncreases(
-                selection.abilities,
-              ),
+              abilityIncreases: mergeAbilityIncreases([
+                collectFeatAbilityIncreases(selection.abilities),
+                // Характеристику могла назвать и сама черта другим выбором
+                getLinkedFeatAbilityIncreases(
+                  summary,
+                  character.value.abilities,
+                  selections.value,
+                ),
+              ]),
               // Ответы на выборы самой черты ложатся в запись так же, как при
               // добавлении черты окном: владения — в снимок, заклинания — в
               // список записи, остальное лист хранит ответом
