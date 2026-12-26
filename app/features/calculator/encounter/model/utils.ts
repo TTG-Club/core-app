@@ -148,11 +148,15 @@ export function countCustomCreatures(
 }
 
 /**
- * Опыт за одно существо строки: в логове — опыт в логове, если он у существа
- * есть, иначе обычный.
+ * Опыт за одно существо строки: в мифическом столкновении и в логове — свой,
+ * если он у существа есть, иначе обычный.
  * @param creature Существо столкновения.
  */
 export function getCreatureExperience(creature: EncounterCreature): number {
+  if (creature.isMythic && creature.experienceMythic !== undefined) {
+    return creature.experienceMythic;
+  }
+
   if (creature.inLair && creature.experienceInLair !== undefined) {
     return creature.experienceInLair;
   }

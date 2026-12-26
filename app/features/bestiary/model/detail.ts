@@ -58,6 +58,16 @@ export interface CreatureDetailResponse {
     /** Тоже `NON_NULL`: у большинства существ описания нет и ключа нет. */
     description?: string;
   };
+  /**
+   * Мифические действия. У существ без них бэкенд присылает `null`, а в ответах,
+   * закэшированных до появления поля, ключа нет вовсе.
+   */
+  mythic?: {
+    /** См. `legendary.actions`: `CreatureMythicResponse` тоже `NON_NULL`. */
+    description?: Array<string>;
+    /** См. `legendary.actions`: `CreatureMythicResponse` тоже `NON_NULL`. */
+    actions?: Array<CreatureActionResponse>;
+  } | null;
   lair: {
     name: string;
     /** См. `legendary.actions`: `CreatureLairResponse` тоже `NON_NULL`. */

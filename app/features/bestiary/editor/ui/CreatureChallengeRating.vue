@@ -3,6 +3,11 @@
 
   import { SelectChallengeRating } from '~ui/select';
 
+  import {
+    CREATURE_EXTRA_EXPERIENCE_EDITOR,
+    CREATURE_EXTRA_EXPERIENCE_OPTIONS,
+  } from '../constants';
+
   const model = defineModel<CreateExperience>({ required: true });
 
   const proficiencyBonus = defineModel<number>('proficiency-bonus', {
@@ -37,18 +42,31 @@
 
       <UFormField
         class="col-span-full md:col-span-4"
-        label="ПО в логове"
+        :label="CREATURE_EXTRA_EXPERIENCE_EDITOR.value"
         name="inLair"
       >
         <UInputNumber
           v-model="model.inLair"
           :min="0"
-          placeholder="Значение в логове"
+          :placeholder="CREATURE_EXTRA_EXPERIENCE_EDITOR.valuePlaceholder"
         />
       </UFormField>
 
       <UFormField
-        class="col-span-full md:col-span-16"
+        class="col-span-full md:col-span-6"
+        :label="CREATURE_EXTRA_EXPERIENCE_EDITOR.type"
+        name="extraType"
+      >
+        <USelect
+          v-model="model.extraType"
+          :items="CREATURE_EXTRA_EXPERIENCE_OPTIONS"
+          value-key="value"
+          class="w-full"
+        />
+      </UFormField>
+
+      <UFormField
+        class="col-span-full md:col-span-10"
         label="Суффикс"
         name="suffix"
       >

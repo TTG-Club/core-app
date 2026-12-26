@@ -243,6 +243,10 @@ describe('сл «Авто» по месту формы', () => {
         ...initialState.legendary,
         actions: [createApplierSaveAction()],
       },
+      mythic: {
+        ...initialState.mythic,
+        actions: [createApplierSaveAction()],
+      },
       lair: { ...initialState.lair, effects: [createApplierSaveAction()] },
       activeEffects: [createApplierSaveEffect()],
     });
@@ -256,6 +260,10 @@ describe('сл «Авто» по месту формы', () => {
     );
 
     expect(readFirstActionSaveDc(submittedCreature.legendary.actions)).toBe(
+      APPLIER_SAVE_DC,
+    );
+
+    expect(readFirstActionSaveDc(submittedCreature.mythic.actions)).toBe(
       APPLIER_SAVE_DC,
     );
 

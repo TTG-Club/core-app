@@ -48,6 +48,7 @@ const ACTION_BLOCK_LABELS = {
   bonusActions: 'Бонусные действия',
   reactions: 'Реакции',
   legendary: 'Легендарные действия',
+  mythic: 'Мифические действия',
 } as const;
 
 /** Подписи свойств в разделе про вид существа. */
@@ -63,8 +64,8 @@ const LAIR_FALLBACK_NAME = 'Логово';
  * Собирает существо в Markdown формата Homebrewery.
  *
  * Статблок объёмнее шапки прочих разделов: за свойствами идёт таблица
- * характеристик, затем однотипные блоки черт, действий, реакций и
- * легендарных действий, а в конце — логово и раздел про вид существа.
+ * характеристик, затем однотипные блоки черт, действий, реакций, легендарных
+ * и мифических действий, а в конце — логово и раздел про вид существа.
  *
  * @param creature - Существо с бэкенда
  * @returns Markdown-текст существа
@@ -84,6 +85,7 @@ export function getCreatureMarkdown(creature: CreatureDetailResponse): string {
       getActionBlock(ACTION_BLOCK_LABELS.bonusActions, creature.bonusActions),
       getActionBlock(ACTION_BLOCK_LABELS.reactions, creature.reactions),
       getLegendary(creature),
+      getMythic(creature),
       getLair(creature),
       getSection(creature),
     ],
@@ -252,6 +254,27 @@ function getLegendary(creature: CreatureDetailResponse): string {
     `##### ${ACTION_BLOCK_LABELS.legendary}`,
     toMarkdown(legendary.description).trim(),
     legendary.actions.map(toActionItem).join('\n\n'),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
+ * Мифические действия: вводный текст о том, когда они доступны, и сами
+ * действия. Блок рисуется, если есть хоть что-то одно.
+ */
+function getMythic(creature: CreatureDetailResponse): string {
+  const description = creature.mythic?.description;
+  const actions = creature.mythic?.actions ?? [];
+
+  if (!actions.length && !description?.length) {
+    return '';
+  }
+
+  return [
+    `##### ${ACTION_BLOCK_LABELS.mythic}`,
+    toMarkdown(description).trim(),
+    ...actions.map(toActionItem),
   ]
     .filter(Boolean)
     .join('\n\n');

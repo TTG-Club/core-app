@@ -8,6 +8,7 @@ export { default as CreatureInventory } from './CreatureInventory.vue';
 export { default as CreatureLair } from './CreatureLair.vue';
 export { default as CreatureLanguages } from './CreatureLanguages.vue';
 export { default as CreatureLegendaryActions } from './CreatureLegendaryActions.vue';
+export { default as CreatureMythicActions } from './CreatureMythicActions.vue';
 export { default as CreatureSection } from './CreatureSection.vue';
 export { default as CreatureSenses } from './CreatureSenses.vue';
 export { default as CreatureSize } from './CreatureSize.vue';
