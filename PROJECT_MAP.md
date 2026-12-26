@@ -849,7 +849,9 @@ modals), so its capabilities are listed here rather than squeezed into the table
   which variant first. Two more are asked since the mechanics grew them: the
   saving throw a feat grants proficiency in («Устойчивый», «Здоровяк» — the
   pool drops throws the character already has, and «Устойчивый» ties its +1 to
-  the same answer through `fromChoiceKey`) and the weapon mastery
+  the same answer through `fromChoiceKey`, as «Телепат» does with its
+  spellcasting ability: such an increase is never asked separately, neither here
+  nor by the wizards, see `getLinkedFeatAbilityIncreases`) and the weapon mastery
   («Мастер оружия» — the pool is the weapons the character is proficient with,
   group records expanded by `getOwnedWeaponNames`). Both travel through the
   grant ledger like the rest, so removing the feat takes the proficiency back.
