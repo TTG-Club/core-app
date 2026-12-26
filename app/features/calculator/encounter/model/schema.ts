@@ -31,6 +31,8 @@ const creatureSchema = z.object({
   experience: z.number().min(0),
   experienceInLair: z.number().min(0).optional(),
   inLair: z.boolean(),
+  experienceMythic: z.number().min(0).optional(),
+  isMythic: z.boolean().optional(),
   count: rowCountSchema,
 });
 
@@ -57,6 +59,7 @@ const generationCandidateSchema = z.object({
   challengeRailing: z.string().catch(''),
   experience: z.number().nullish().catch(null),
   experienceInLair: z.number().nullish().catch(null),
+  experienceMythic: z.number().nullish().catch(null),
   typeCodes: z.array(z.string()).nullish().catch(null),
   subtype: z.string().nullish().catch(null),
   family: z.string().nullish().catch(null),
@@ -85,6 +88,7 @@ export function parseGenerationCandidates(
 
   return list.map((creature) => {
     const experienceInLair = toCreatureExperience(creature.experienceInLair);
+    const experienceMythic = toCreatureExperience(creature.experienceMythic);
 
     return {
       url: creature.url,
@@ -94,6 +98,7 @@ export function parseGenerationCandidates(
         toCreatureExperience(creature.experience)
         ?? getExperienceByChallengeRating(creature.challengeRailing),
       ...(experienceInLair === undefined ? {} : { experienceInLair }),
+      ...(experienceMythic === undefined ? {} : { experienceMythic }),
       typeCodes: creature.typeCodes ?? [],
       subtype: creature.subtype?.trim().toLowerCase() ?? '',
       family: creature.family?.trim().toLowerCase() ?? '',

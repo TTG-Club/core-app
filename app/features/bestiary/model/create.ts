@@ -79,6 +79,7 @@ export interface CreatureCreate extends EditorBaseInfoState {
   bonusActions: Array<CreateAction>;
   reactions: Array<CreateAction>;
   legendary: LegendaryActions;
+  mythic: MythicActions;
   lair: CreatureLair;
   section: CreateSection;
 
@@ -128,6 +129,15 @@ export interface LegendaryActions {
   count: number;
   inLair: number | undefined;
   description: string | undefined;
+  actions: Array<CreateAction>;
+}
+
+/**
+ * Мифические действия: тратят использования легендарных, поэтому своего
+ * счётчика у блока нет — только вводный текст и сами действия.
+ */
+export interface MythicActions {
+  description: string;
   actions: Array<CreateAction>;
 }
 
@@ -236,9 +246,17 @@ export interface CreateLanguage {
   text: string | undefined;
 }
 
+/** За что существо даёт дополнительный опыт. */
+export const EXTRA_EXPERIENCE_TYPES = ['LAIR', 'MYTHIC'] as const;
+
+/** В логове либо за мифическое столкновение. */
+export type ExtraExperienceType = (typeof EXTRA_EXPERIENCE_TYPES)[number];
+
 export interface CreateExperience {
   value: number;
+  /** Дополнительный опыт; за что он — в `extraType`. */
   inLair: number | undefined;
+  extraType: ExtraExperienceType;
   suffix: string | undefined;
 }
 
@@ -507,6 +525,7 @@ export function getInitialState(): CreatureCreate {
     experience: {
       value: 0,
       inLair: undefined,
+      extraType: 'LAIR',
       suffix: undefined,
     },
     traits: [],
@@ -518,6 +537,10 @@ export function getInitialState(): CreatureCreate {
       inLair: 0,
       actions: [],
       description: '',
+    },
+    mythic: {
+      description: '',
+      actions: [],
     },
     lair: {
       name: '',

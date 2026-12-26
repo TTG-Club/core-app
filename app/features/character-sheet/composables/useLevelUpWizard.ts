@@ -47,6 +47,7 @@ import {
   CLASSES_FILTERS_PATH,
   collectChoiceSelections,
   collectFeatAbilityIncreases,
+  collectLinkedFeatAbilityIncreases,
   collectPickedFeatGrants,
   DEFAULT_ABILITY_IMPROVEMENT,
   deriveCantripsScaling,
@@ -1215,6 +1216,43 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
   }
 
   /**
+   * Характеристики с прибавками, которые игрок разложил сам: повышениями и
+   * слотами черт. Прибавки, привязанные к другим выборам черт, сюда не входят —
+   * они сами считаются от этих значений.
+   *
+   * @param excludedChoiceId выбор, чьи прибавки не учитываются.
+   * @returns характеристики с разложенными прибавками.
+   */
+  function getSlotAbilityScores(excludedChoiceId?: string): CharacterAbilities {
+    return withPendingAbilityIncreases(abilityScores.value, [
+      ...drafts.value.flatMap((draft) =>
+        Object.entries(draft.abilityImprovements)
+          .filter(
+            ([id, improvement]) =>
+              id !== excludedChoiceId && improvement.mode === 'abilities',
+          )
+          .map(([, improvement]) => improvement.increases),
+      ),
+      ...Object.entries(allFeatChoices.value)
+        .filter(([id]) => id !== excludedChoiceId)
+        .map(([, choice]) => collectFeatAbilityIncreases(choice.abilities)),
+    ]);
+  }
+
+  /**
+   * Прибавки черт к характеристике, названной в другом их выборе («Устойчивый»
+   * — к характеристике спасброска), по идентификатору выбора черты.
+   */
+  const linkedFeatIncreases = computed(() =>
+    collectLinkedFeatAbilityIncreases(
+      allFeatChoices.value,
+      pickedFeats.value,
+      getSlotAbilityScores(),
+      allSelections.value,
+    ),
+  );
+
+  /**
    * Характеристики, от которых считается предел одного повышения: к итоговым
    * прибавляется всё, что уже разложено в мастере другими повышениями и
    * выбранными чертами. Без этого повышение сразу на несколько уровней подняло
@@ -1224,18 +1262,10 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
    * @returns характеристики с прибавками мастера.
    */
   function abilityScoresFor(choiceId: string): CharacterAbilities {
-    return withPendingAbilityIncreases(abilityScores.value, [
-      ...drafts.value.flatMap((draft) =>
-        Object.entries(draft.abilityImprovements)
-          .filter(
-            ([id, improvement]) =>
-              id !== choiceId && improvement.mode === 'abilities',
-          )
-          .map(([, improvement]) => improvement.increases),
-      ),
-      ...Object.entries(allFeatChoices.value)
+    return withPendingAbilityIncreases(getSlotAbilityScores(choiceId), [
+      ...Object.entries(linkedFeatIncreases.value)
         .filter(([id]) => id !== choiceId)
-        .map(([, choice]) => collectFeatAbilityIncreases(choice.abilities)),
+        .map(([, increases]) => increases),
     ]);
   }
 
@@ -2258,11 +2288,12 @@ export function useLevelUpWizard(sheetKey: string): LevelUpWizard {
         expertise: [],
       },
       languages: [],
-      abilityIncreases: mergeAbilityIncreases(
-        Object.values(allFeatChoices.value).map((choice) =>
+      abilityIncreases: mergeAbilityIncreases([
+        ...Object.values(allFeatChoices.value).map((choice) =>
           collectFeatAbilityIncreases(choice.abilities),
         ),
-      ),
+        ...Object.values(linkedFeatIncreases.value),
+      ]),
     };
   }
 

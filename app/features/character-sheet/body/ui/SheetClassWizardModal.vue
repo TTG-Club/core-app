@@ -57,6 +57,7 @@
     CLASSES_FILTERS_PATH,
     CLASSES_SEARCH_PATH,
     collectFeatAbilityIncreases,
+    collectLinkedFeatAbilityIncreases,
     collectPickedFeatGrants,
     CUSTOM_CLASS_LABELS,
     DEFAULT_ABILITY_IMPROVEMENT,
@@ -1028,9 +1029,14 @@
       // знакомому оружию. Владения берущегося класса считаются своими: на
       // листе их ещё нет, а приём он даёт здесь же.
       ownedWeaponNames: ownedWeaponNames.value,
-      proficientSavingThrowNames: character.value.savingThrows
-        .filter((savingThrow) => savingThrow.proficient)
-        .map((savingThrow) => ABILITY_LABELS[savingThrow.key]),
+      // Спасброски самого класса лягут на лист вместе с чертой, поэтому уже
+      // считаются владением: «Устойчивый» просит тот, которого нет
+      proficientSavingThrowNames: [
+        ...character.value.savingThrows
+          .filter((savingThrow) => savingThrow.proficient)
+          .map((savingThrow) => savingThrow.key),
+        ...(classDetail.value?.savingThrows ?? []),
+      ].map((key) => ABILITY_LABELS[key]),
       // Варианты, взятые на других ступенях того же списка: одно и то же
       // воззвание по правилам дважды не берут
       takenOptionValues: getTakenOptionValues(choice, selections.value),
@@ -1311,6 +1317,43 @@
   const abilityScores = computed(() => getEffectiveAbilities(character.value));
 
   /**
+   * Характеристики с прибавками, которые игрок разложил сам: повышениями и
+   * слотами черт. Прибавки, привязанные к другим выборам черт, сюда не входят —
+   * они сами считаются от этих значений.
+   *
+   * @param excludedChoiceId выбор, чьи прибавки не учитываются.
+   * @returns характеристики с разложенными прибавками.
+   */
+  function getSlotAbilityScores(excludedChoiceId?: string): CharacterAbilities {
+    return withPendingAbilityIncreases(abilityScores.value, [
+      ...Object.entries(abilityImprovements.value)
+        .filter(
+          ([id, improvement]) =>
+            id !== excludedChoiceId && improvement.mode === 'abilities',
+        )
+        .map(([, improvement]) => improvement.increases),
+      ...Object.entries(featSelections.value)
+        .filter(([id]) => id !== excludedChoiceId)
+        .map(([, selection]) =>
+          collectFeatAbilityIncreases(selection.abilities),
+        ),
+    ]);
+  }
+
+  /**
+   * Прибавки черт к характеристике, названной в другом их выборе («Устойчивый»
+   * — к характеристике спасброска), по идентификатору выбора черты.
+   */
+  const linkedFeatIncreases = computed(() =>
+    collectLinkedFeatAbilityIncreases(
+      featSelections.value,
+      pickedFeats.value,
+      getSlotAbilityScores(),
+      selections.value,
+    ),
+  );
+
+  /**
    * Характеристики, от которых считается предел одного повышения: к итоговым
    * прибавляется всё, что уже разложено другими повышениями и выбранными
    * чертами мастера. Персонаж собирается сразу на нужном уровне, и без этого
@@ -1320,18 +1363,10 @@
    * @returns характеристики с прибавками мастера.
    */
   function abilityScoresFor(choiceId: string): CharacterAbilities {
-    return withPendingAbilityIncreases(abilityScores.value, [
-      ...Object.entries(abilityImprovements.value)
-        .filter(
-          ([id, improvement]) =>
-            id !== choiceId && improvement.mode === 'abilities',
-        )
-        .map(([, improvement]) => improvement.increases),
-      ...Object.entries(featSelections.value)
+    return withPendingAbilityIncreases(getSlotAbilityScores(choiceId), [
+      ...Object.entries(linkedFeatIncreases.value)
         .filter(([id]) => id !== choiceId)
-        .map(([, selection]) =>
-          collectFeatAbilityIncreases(selection.abilities),
-        ),
+        .map(([, increases]) => increases),
     ]);
   }
 
@@ -2019,11 +2054,12 @@
 
     // Прибавки черт с повышением характеристик считаются здесь же — как в
     // мастере повышения уровня
-    const abilityIncreases = mergeAbilityIncreases(
-      Object.values(featSelections.value).map((selection) =>
+    const abilityIncreases = mergeAbilityIncreases([
+      ...Object.values(featSelections.value).map((selection) =>
         collectFeatAbilityIncreases(selection.abilities),
       ),
-    );
+      ...Object.values(linkedFeatIncreases.value),
+    ]);
 
     // Предметы выбранного варианта снаряжения догружаются до применения; их
     // неудачные запросы гасятся внутри, поэтому шаг не бросает.

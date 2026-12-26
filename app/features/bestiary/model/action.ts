@@ -42,6 +42,7 @@ export type CreatureActionListKey =
   | 'bonusActions'
   | 'reactions'
   | 'legendary'
+  | 'mythic'
   | 'lair';
 
 /**
@@ -55,6 +56,7 @@ export const CREATURE_ACTION_EFFECT_CONTEXTS = {
   bonusActions: EFFECT_FORM_CONTEXT.creatureAction,
   reactions: EFFECT_FORM_CONTEXT.creatureAction,
   legendary: EFFECT_FORM_CONTEXT.creatureAction,
+  mythic: EFFECT_FORM_CONTEXT.creatureAction,
   lair: EFFECT_FORM_CONTEXT.creatureAction,
 } as const satisfies Record<CreatureActionListKey, CreatureEffectContext>;
 

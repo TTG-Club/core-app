@@ -45,7 +45,25 @@
 
   const lairEnding = computed(() => creature.lair.ending);
 
+  // Без своего описания выводится стандартный текст, поэтому пустой массив — тоже
+  // «описания нет».
+  const legendaryDescription = computed(() =>
+    creature.legendary.description?.length
+      ? creature.legendary.description
+      : undefined,
+  );
+
   const legendaryActions = computed(() => creature.legendary.actions ?? []);
+
+  const mythicDescription = computed(() => creature.mythic?.description);
+
+  const mythicActions = computed(() => creature.mythic?.actions ?? []);
+
+  const hasMythic = computed(
+    () =>
+      Boolean(mythicDescription.value?.length)
+      || mythicActions.value.length > 0,
+  );
 
   const sectionDescription = computed(
     () => creature.section.description ?? undefined,
@@ -160,11 +178,7 @@
 
               <span>&nbsp;{{ creature.legendary.count }}.</span>
 
-              <span v-if="creature.legendary?.description?.length">
-                {{ creature.legendary.description }}
-              </span>
-
-              <span v-else>
+              <span v-if="!legendaryDescription">
                 Сразу после хода другого существа
                 {{ creature.name.rus }} может потратить 1 использование, чтобы
                 выполнить одно из следующих действий.
@@ -172,6 +186,11 @@
                 использования в начале своего хода.
               </span>
             </p>
+
+            <MarkupRender
+              v-if="legendaryDescription"
+              :render-node="legendaryDescription"
+            />
 
             <UiAction
               v-for="action in legendaryActions"
@@ -182,6 +201,27 @@
           </template>
         </UiCollapse>
       </template>
+
+      <UiCollapse
+        v-if="hasMythic"
+        default-open
+      >
+        <template #default> Мифические действия </template>
+
+        <template #content>
+          <MarkupRender
+            v-if="mythicDescription"
+            :render-node="mythicDescription"
+          />
+
+          <UiAction
+            v-for="action in mythicActions"
+            :key="action.name.eng"
+            :label="action.name.rus"
+            :text="action.description"
+          />
+        </template>
+      </UiCollapse>
 
       <UiCollapse
         v-if="creature.description"

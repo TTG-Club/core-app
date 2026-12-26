@@ -1,7 +1,11 @@
 <script setup lang="ts">
   import type { CreatureOption } from '~initiative/model';
 
-  import type { CustomCreatureDraft, EncounterCreature } from '../model';
+  import type {
+    CustomCreatureDraft,
+    EncounterCreature,
+    EncounterCreaturePatch,
+  } from '../model';
 
   import {
     useCreatureDrawer,
@@ -17,6 +21,7 @@
     getCreatureExperience,
     MAX_ROW_COUNT,
     MIN_ROW_COUNT,
+    MYTHIC_ENCOUNTER_LABEL,
     TRANSFER_LABELS,
   } from '../model';
   import EncounterCustomCreatureForm from './EncounterCustomCreatureForm.vue';
@@ -30,10 +35,7 @@
   const emit = defineEmits<{
     'add': [option: CreatureOption, count: number];
     'add-custom': [draft: CustomCreatureDraft];
-    'update': [
-      id: string,
-      patch: Partial<Pick<EncounterCreature, 'count' | 'inLair'>>,
-    ];
+    'update': [id: string, patch: EncounterCreaturePatch];
     'remove': [id: string];
     'clear': [];
     'transfer': [];
@@ -62,6 +64,7 @@
           ? `${BESTIARY_PAGE_PREFIX}${creature.url}`
           : undefined,
         hasLair: creature.experienceInLair !== undefined,
+        hasMythic: creature.experienceMythic !== undefined,
         experienceText: formatExperience(experience),
         totalText: formatExperience(experience * creature.count),
       };
@@ -258,7 +261,14 @@
         </div>
 
         <USwitch
-          v-if="row.hasLair"
+          v-if="row.hasMythic"
+          :model-value="row.isMythic ?? false"
+          :label="MYTHIC_ENCOUNTER_LABEL"
+          @update:model-value="emit('update', row.id, { isMythic: $event })"
+        />
+
+        <USwitch
+          v-else-if="row.hasLair"
           :model-value="row.inLair"
           label="В логове"
           @update:model-value="emit('update', row.id, { inLair: $event })"

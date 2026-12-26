@@ -10,7 +10,7 @@ import { normalizeCreatureActions } from './create';
 import { normalizeCreatureSpellcasting } from './spellcasting';
 
 /**
- * Чистит состояние формы существа перед отправкой: механику шести списков
+ * Чистит состояние формы существа перед отправкой: механику семи списков
  * боевого блока, блоки заклинаний и собственные эффекты существа.
  *
  * Эффекты записей чистятся по месту своего списка: у черты эффект лежит на
@@ -45,6 +45,13 @@ export function transformCreatureBeforeSubmit(
       actions: normalizeCreatureActions(
         state.legendary.actions,
         CREATURE_ACTION_EFFECT_CONTEXTS.legendary,
+      ),
+    },
+    mythic: {
+      ...state.mythic,
+      actions: normalizeCreatureActions(
+        state.mythic.actions,
+        CREATURE_ACTION_EFFECT_CONTEXTS.mythic,
       ),
     },
     lair: {

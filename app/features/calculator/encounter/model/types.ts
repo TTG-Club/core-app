@@ -36,9 +36,20 @@ export interface EncounterCreature {
   /** Сражается ли существо в своём логове. */
   inLair: boolean;
 
+  /** Опыт за одно существо в мифическом столкновении; нет — его у существа нет. */
+  experienceMythic?: number;
+
+  /** Мифическое ли это столкновение; нет — обычное. */
+  isMythic?: boolean;
+
   /** Сколько таких существ в столкновении. */
   count: number;
 }
+
+/** Что можно поменять у строки существа. */
+export type EncounterCreaturePatch = Partial<
+  Pick<EncounterCreature, 'count' | 'inLair' | 'isMythic'>
+>;
 
 /** Что мастер ввёл о своём монстре. */
 export interface CustomCreatureDraft {
@@ -131,6 +142,7 @@ export interface GenerationCandidate {
   challengeRating: string;
   experience: number;
   experienceInLair?: number;
+  experienceMythic?: number;
 
   /** Коды типов существа (`HUMANOID`, `UNDEAD`). */
   typeCodes: Array<string>;

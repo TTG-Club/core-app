@@ -28,6 +28,7 @@
     CUSTOM_ITEM_SECTION_LABELS,
     CUSTOM_ITEM_TABS,
     CUSTOM_ITEM_VERSATILE_LABELS,
+    CUSTOM_ITEM_WEIGHT_FORMAT_OPTIONS,
     CUSTOM_ITEM_WEIGHT_MAX,
     CUSTOM_ITEM_WEIGHT_MIN,
     CUSTOM_ITEM_WEIGHT_STEP,
@@ -665,6 +666,8 @@
                   :min="CUSTOM_ITEM_WEIGHT_MIN"
                   :max="CUSTOM_ITEM_WEIGHT_MAX"
                   :step="CUSTOM_ITEM_WEIGHT_STEP"
+                  :step-snapping="false"
+                  :format-options="CUSTOM_ITEM_WEIGHT_FORMAT_OPTIONS"
                 />
               </div>
             </div>

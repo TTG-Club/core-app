@@ -17,6 +17,7 @@
   import { WorkshopEditorFormControls } from '~workshop/revision/ui';
 
   import {
+    EXTRA_EXPERIENCE_TYPES,
     getInitialState,
     normalizeLoadedCreatureActions,
     normalizeLoadedCreatureSpellcasting,
@@ -40,6 +41,7 @@
     CreatureLair,
     CreatureLanguages,
     CreatureLegendaryActions,
+    CreatureMythicActions,
     CreatureSection,
     CreatureSenses,
     CreatureSize,
@@ -55,16 +57,34 @@
    */
   const loadedExperienceSchema = z.object({ value: z.number() });
 
+  /**
+   * Опыт из `/raw`: у существ, заведённых до появления выбора, тип
+   * дополнительного опыта не задан — это опыт в логове.
+   */
+  const loadedExperienceBlockSchema = z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((experience) => ({
+      ...experience,
+      extraType: z
+        .enum(EXTRA_EXPERIENCE_TYPES)
+        .catch('LAIR')
+        .parse(experience.extraType),
+    }));
+
   /** Спутники из `/raw`: у существ, заведённых до появления поля, там `null`. */
   const loadedCompanionsSchema = z.array(z.string()).catch([]);
 
-  /** Блок легендарных действий из `/raw`: разбирается только список записей. */
-  const loadedLegendarySchema = z
+  /**
+   * Блок легендарных или мифических действий из `/raw`: разбирается только список
+   * записей.
+   */
+  const loadedActionBlockSchema = z
     .record(z.string(), z.unknown())
     .catch({})
-    .transform((legendary) => ({
-      ...legendary,
-      actions: normalizeLoadedCreatureActions(legendary.actions),
+    .transform((block) => ({
+      ...block,
+      actions: normalizeLoadedCreatureActions(block.actions),
     }));
 
   /** Блок логова из `/raw`: разбирается только список эффектов. */
@@ -93,7 +113,7 @@
   function normalizeLoaded(
     raw: Record<string, unknown>,
   ): Record<string, unknown> {
-    // Механику разбирают все шесть списков боевого блока: без этого поля формы
+    // Механику разбирают все семь списков боевого блока: без этого поля формы
     // остались бы пустыми, а сохранение стёрло бы уже заведённые числа.
     const result: Record<string, unknown> = {
       ...raw,
@@ -101,7 +121,9 @@
       actions: normalizeLoadedCreatureActions(raw.actions),
       bonusActions: normalizeLoadedCreatureActions(raw.bonusActions),
       reactions: normalizeLoadedCreatureActions(raw.reactions),
-      legendary: loadedLegendarySchema.parse(raw.legendary),
+      experience: loadedExperienceBlockSchema.parse(raw.experience),
+      legendary: loadedActionBlockSchema.parse(raw.legendary),
+      mythic: loadedActionBlockSchema.parse(raw.mythic),
       lair: loadedLairSchema.parse(raw.lair),
       spellcasting: normalizeLoadedCreatureSpellcasting(raw.spellcasting),
       companions: loadedCompanionsSchema.parse(raw.companions),
@@ -376,6 +398,8 @@
           />
 
           <CreatureLegendaryActions v-model="state.legendary" />
+
+          <CreatureMythicActions v-model="state.mythic" />
 
           <CreatureLair v-model="state.lair" />
         </div>

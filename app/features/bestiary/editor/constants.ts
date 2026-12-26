@@ -4,6 +4,7 @@ import type {
   CreatureInventorySection,
   CreatureSaveEffect,
   CreatureSpellRestKind,
+  ExtraExperienceType,
 } from '../model';
 
 import {
@@ -93,6 +94,7 @@ export const CREATURE_ACTION_LIST_TITLES = {
   bonusActions: 'Бонусные действия',
   reactions: 'Реакции',
   legendary: 'Легендарные действия',
+  mythic: 'Мифические действия',
   lair: 'Эффекты логова',
 } as const satisfies Record<CreatureActionListKey, string>;
 
@@ -221,8 +223,32 @@ export const CREATURE_ACTION_ADD_LABELS = {
   bonusActions: 'Добавить бонусное действие',
   reactions: 'Добавить реакцию',
   legendary: 'Добавить легендарное действие',
+  mythic: 'Добавить мифическое действие',
   lair: 'Добавить эффект логова',
 } as const satisfies Record<CreatureActionListKey, string>;
+
+/** Подписи дополнительного опыта существа. */
+export const CREATURE_EXTRA_EXPERIENCE_EDITOR = {
+  value: 'Доп. опыт',
+  valuePlaceholder: 'Например: 30000',
+  type: 'За что доп. опыт',
+} as const;
+
+/** За что даётся дополнительный опыт — в порядке показа. */
+export const CREATURE_EXTRA_EXPERIENCE_OPTIONS: Array<{
+  label: string;
+  value: ExtraExperienceType;
+}> = [
+  { label: 'В логове', value: 'LAIR' },
+  { label: 'За мифическое столкновение', value: 'MYTHIC' },
+];
+
+/** Подписи блока мифических действий существа. */
+export const CREATURE_MYTHIC_EDITOR = {
+  description: 'Описание мифических действий',
+  descriptionPlaceholder:
+    'Введи условие, при котором действия становятся доступны',
+} as const;
 
 /** Разделы внутри записи боевого блока. */
 export const CREATURE_ACTION_SECTIONS = {
