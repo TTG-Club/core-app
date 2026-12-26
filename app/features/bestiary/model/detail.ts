@@ -56,7 +56,7 @@ export interface CreatureDetailResponse {
     actions?: Array<CreatureActionResponse>;
     count: string;
     /** Тоже `NON_NULL`: у большинства существ описания нет и ключа нет. */
-    description?: string;
+    description?: Array<string>;
   };
   /**
    * Мифические действия. У существ без них бэкенд присылает `null`, а в ответах,
