@@ -1,6 +1,11 @@
 <script setup lang="ts">
   import type { SpellEffect } from '../../model';
 
+  import {
+    AreaOfEffectSizes,
+    changeAreaOfEffectShape,
+    createEmptyAreaOfEffect,
+  } from '~ui/area-of-effect';
   import { SelectAttackType, SelectSpellArea } from '~ui/select';
 
   import {
@@ -58,11 +63,22 @@
 
   const showAreaOfEffect = computed(() => model.value.targetType === 'AREA');
 
-  const showValue2 = computed(() => {
-    const areaType = model.value.areaOfEffect?.type;
-
-    return areaType === 'LINE' || areaType === 'CYLINDER';
+  // Поле области у воздействия необязательное, а полям формы нужны все ключи
+  const areaOfEffect = computed({
+    get: () => model.value.areaOfEffect ?? createEmptyAreaOfEffect(),
+    set: (area) => {
+      model.value = { ...model.value, areaOfEffect: area };
+    },
   });
+
+  /**
+   * Меняет форму области вместе с размерами, которые от неё зависят.
+   *
+   * @param type форма из справочника.
+   */
+  function updateAreaShape(type: string | undefined) {
+    areaOfEffect.value = changeAreaOfEffectShape(areaOfEffect.value, type);
+  }
 
   const showAutoHitWarning = computed(() => {
     if (!model.value.autoHit) {
@@ -184,33 +200,17 @@
         :label="SPELL_EFFECT_LABELS.areaOfEffect"
         name="effect.areaOfEffect.type"
       >
-        <SelectSpellArea v-model="model.areaOfEffect!.type" />
-      </UFormField>
-
-      <UFormField
-        class="col-span-full md:col-span-6 xl:col-span-3"
-        :label="SPELL_EFFECT_LABELS.areaValue1"
-        name="effect.areaOfEffect.value1"
-      >
-        <UInput
-          v-model.number="model.areaOfEffect!.value1"
-          type="number"
-          :placeholder="SPELL_EFFECT_LABELS.areaValuePlaceholder"
+        <SelectSpellArea
+          :model-value="areaOfEffect.type"
+          @update:model-value="updateAreaShape"
         />
       </UFormField>
 
-      <UFormField
-        v-if="showValue2"
-        class="col-span-full md:col-span-6 xl:col-span-3"
-        :label="SPELL_EFFECT_LABELS.areaValue2"
-        name="effect.areaOfEffect.value2"
-      >
-        <UInput
-          v-model.number="model.areaOfEffect!.value2"
-          type="number"
-          :placeholder="SPELL_EFFECT_LABELS.areaValuePlaceholder"
-        />
-      </UFormField>
+      <AreaOfEffectSizes
+        v-model="areaOfEffect"
+        field-name-prefix="effect.areaOfEffect"
+        field-class="col-span-full md:col-span-12 xl:col-span-6"
+      />
     </template>
   </div>
 </template>

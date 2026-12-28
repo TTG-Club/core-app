@@ -1285,7 +1285,7 @@ imported via the auto-generated `~<domain>` alias (see
 
 ---
 
-## 🎨 Shared UI Kit (`app/shared/ui/` — 40 components)
+## 🎨 Shared UI Kit (`app/shared/ui/` — 41 components)
 
 **UI Components Priority:** Nuxt UI → `shared/ui` → `features/*/ui`
 
@@ -1294,6 +1294,7 @@ imported via the auto-generated `~<domain>` alias (see
 | `action`          | Inline titled action block (markup)                                                                                                                                                                                                                                                                                                                                              |
 | `affiliation`     | Comma-separated links to related entities (spell classes, feat backgrounds)                                                                                                                                                                                                                                                                                                      |
 | `animated-number` | Count-up animated number                                                                                                                                                                                                                                                                                                                                                         |
+| `area-of-effect`  | Area of a spell or a creature action: which sizes each shape has, their labels and what goes to the backend (`AREA_OF_EFFECT_FIELDS`), size fields for both editors                                                                                                                                                                                                              |
 | `card`            | Workshop entity card                                                                                                                                                                                                                                                                                                                                                             |
 | `collapse`        | Collapsible / accordion primitive                                                                                                                                                                                                                                                                                                                                                |
 | `copy-button`     | Copy-to-clipboard buttons: share link + copy entity as Markdown                                                                                                                                                                                                                                                                                                                  |
