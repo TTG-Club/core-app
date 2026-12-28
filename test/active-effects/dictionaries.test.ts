@@ -6,6 +6,7 @@ import {
   EFFECT_CONDITION_EXPR_SUGGESTIONS,
   EFFECT_CONDITION_TEMPLATES,
   EFFECT_FLAG_LABELS,
+  EFFECT_FLAG_MENU,
   EFFECT_MODIFIER_MENU,
   EFFECT_SYSTEM_VERSION,
   EFFECT_TARGET_KEY_SUGGESTIONS,
@@ -23,9 +24,9 @@ import {
  * разошлись, показывает `node scripts/compare-effect-dictionaries.mjs`.
  */
 const SYSTEM_DICTIONARY_SIZES = {
-  version: '0.12.22',
-  flags: 235,
-  changeKeys: 81,
+  version: '1.2.31',
+  flags: 240,
+  changeKeys: 82,
   conditions: 136,
   values: 54,
 };
@@ -227,6 +228,41 @@ describe('словари эффектов', () => {
       mode: 'override',
       value: '2',
     });
+  });
+
+  it('«Видит невидимых» — в меню флагов сразу после «Невидимого»', () => {
+    const visionFlagKeys = EFFECT_FLAG_MENU.flatMap((group) => group.items)
+      .map((flagItem) => flagItem.key)
+      .filter((flagKey) => flagKey.startsWith('vision.'));
+
+    expect(visionFlagKeys).toEqual([
+      'vision.blinded',
+      'vision.invisible',
+      'vision.seeInvisible',
+    ]);
+  });
+
+  it('флаги укрытия цели — в разделе «Свои атаки», после самих атак', () => {
+    const attackFlagKeys = EFFECT_FLAG_MENU.find(
+      (group) => group.label === 'Свои атаки',
+    )?.items.map((flagItem) => flagItem.key);
+
+    expect(attackFlagKeys?.slice(-3)).toEqual([
+      'cover.ignore.rangedAttack',
+      'cover.ignore.spellAttack',
+      'cover.ignore.spellSave',
+    ]);
+  });
+
+  it('флаг урона второй руки — в «Прочем», рядом с безоружным ударом', () => {
+    const otherFlagKeys =
+      EFFECT_FLAG_MENU.find((group) => group.label === 'Прочее')?.items.map(
+        (flagItem) => flagItem.key,
+      ) ?? [];
+
+    expect(
+      otherFlagKeys[otherFlagKeys.indexOf('unarmed.bonusAction') + 1],
+    ).toBe('offHand.abilityDamage');
   });
 
   it('шаблоны «В засаде» и «Застигнутый врасплох» несут свои срабатывания', () => {

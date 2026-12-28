@@ -204,9 +204,9 @@ describe('панель над списком сборок', () => {
 });
 
 describe('ссылки лендинга', () => {
-  it('ссылка на системные требования ведёт в существующий раздел вопросов', () => {
-    const faqAnchors = VTTG_FAQ_GROUPS.map(
-      (faqGroup) => `${VTTG_FAQ_PAGE.path}#${faqGroup.id}`,
+  it('ссылка на системные требования ведёт на существующий вопрос', () => {
+    const faqAnchors = VTTG_FAQ_GROUPS.flatMap((faqGroup) =>
+      faqGroup.entries.map((entry) => `${VTTG_FAQ_PAGE.path}#${entry.value}`),
     );
 
     expect(faqAnchors).toContain(VTTG_DOWNLOAD_REQUIREMENTS_LINK.to);
