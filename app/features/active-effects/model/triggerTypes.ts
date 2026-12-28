@@ -295,7 +295,7 @@ export interface EffectTriggerArea {
 }
 
 /** Событие кнопки «При действии» и включения переключателя. */
-const ACTIVATE_TRIGGER_EVENT = 'activate' satisfies EffectTriggerEvent;
+export const ACTIVATE_TRIGGER_EVENT = 'activate' satisfies EffectTriggerEvent;
 
 /**
  * События с получателем «всем в радиусе»: их выполняет сервер VTTG со сценой
@@ -1096,12 +1096,16 @@ export interface EffectTriggerMoveAction {
  * - `follow` — идёт за носителем на то же смещение, что прошла его фишка
  *   («Тьма» на предмете в руке); только на событии пути;
  * - `away` / `toward` — на N футов от получателя / к нему («Облако смерти»
- *   уходит от заклинателя в начале его хода).
+ *   уходит от заклинателя в начале его хода);
+ * - `point` — в точку, которую показал нажавший кнопку, но не дальше N футов
+ *   («Лунный луч»: действием на расстояние до 60 футов); только на событии
+ *   «При действии».
  */
 export const EFFECT_TRIGGER_AREA_SHIFT_KINDS = [
   'away',
   'toward',
   'follow',
+  'point',
 ] as const;
 
 /** Вид сдвига зоны. */
@@ -1118,6 +1122,14 @@ export const PATH_AREA_SHIFT_KINDS: readonly EffectTriggerAreaShiftKind[] = [
 ];
 
 /**
+ * Виды сдвига, которым нужна точка от человека: они бывают только у события
+ * «При действии» — у остальных событий спросить некого.
+ */
+export const POINT_AREA_SHIFT_KINDS: readonly EffectTriggerAreaShiftKind[] = [
+  'point',
+];
+
+/**
  * Сдвинуть зону, которую оставил тот же каст, что и эффект. Сдвигает ядро
  * VTTG (0.9.533+), форма зоны не меняется; без этой возможности, без каста
  * или без зоны действие молчит.
@@ -1125,7 +1137,10 @@ export const PATH_AREA_SHIFT_KINDS: readonly EffectTriggerAreaShiftKind[] = [
 export interface EffectTriggerMoveAreaAction {
   type: 'moveArea';
   kind: EffectTriggerAreaShiftKind;
-  /** На сколько футов для «от получателя» и «к получателю». */
+  /**
+   * На сколько футов для «от получателя» и «к получателю»; для «в выбранную
+   * точку» — предел.
+   */
   distance?: number;
   on?: EffectTriggerActionGate;
 }

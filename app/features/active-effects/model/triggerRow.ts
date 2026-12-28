@@ -35,6 +35,7 @@ import { buildTriggerRecipientOptions } from './options';
 import { saveDcFormulaReadsDamage } from './saveDc';
 import {
   isTurnTriggerEvent,
+  listAreaShiftKinds,
   triggerEventHasConditionKey,
   triggerEventHasPathFeet,
   triggerEventHasRestType,
@@ -136,13 +137,54 @@ export function omitTriggerSaveDcFormula(
 }
 
 /**
+ * Действие для другого события: сдвиг зоны, которого на нём не бывает,
+ * возвращается к виду по умолчанию — иначе он остался бы в записи невидимым и
+ * молчал бы при срабатывании.
+ *
+ * @param action действие.
+ * @param nextEvent новое событие.
+ * @returns действие, возможное на событии.
+ */
+export function fitActionToEvent(
+  action: EffectTriggerAction,
+  nextEvent: EffectTriggerEvent,
+): EffectTriggerAction {
+  return action.type === 'moveArea'
+    && !listAreaShiftKinds(nextEvent).includes(action.kind)
+    ? { ...action, kind: DEFAULT_TRIGGER_AREA_SHIFT_KIND }
+    : action;
+}
+
+/**
+ * Действия строки или варианта под новое событие: те, что на нём не работают,
+ * уходят, остальные приводятся к возможному на нём виду.
+ *
+ * @param actions действия строки или варианта.
+ * @param nextEvent новое событие.
+ * @param layout раскладка формы: какие действия работают в этом месте.
+ * @returns действия для события.
+ */
+function listActionsForEvent(
+  actions: readonly EffectTriggerAction[],
+  nextEvent: EffectTriggerEvent,
+  layout: EffectFormLayout,
+): EffectTriggerAction[] {
+  const allowedActionTypes = listTriggerActionTypes(layout, nextEvent);
+
+  return actions
+    .filter((action) => allowedActionTypes.includes(action.type))
+    .map((action) => fitActionToEvent(action, nextEvent));
+}
+
+/**
  * Строка срабатывания под новое событие. Смена события отбрасывает то, чего у
  * нового события нет: действия, которые на нём не работают, роль в броске
  * атаки, получателя с его радиусом, шаблон получателей (его ставят только у
  * «При действии»), чей ход, отдых, снятое состояние, шаг пути и формулу Сл,
  * которая читает урон, если у нового события урона нет: формула по владельцу
- * работает у любого события. Роль у броска атаки остаётся прежней, а если её
- * не было — берётся роль по умолчанию.
+ * работает у любого события. Сдвиг зоны, невозможный на новом событии,
+ * возвращается к виду по умолчанию. Роль у броска атаки остаётся прежней, а
+ * если её не было — берётся роль по умолчанию.
  *
  * @param trigger строка срабатывания.
  * @param nextEvent новое событие.
@@ -154,7 +196,6 @@ export function writeTriggerEvent(
   nextEvent: EffectTriggerEvent,
   layout: EffectFormLayout,
 ): EffectTrigger {
-  const allowedActionTypes = listTriggerActionTypes(layout, nextEvent);
   const { save } = trigger;
 
   const dropsDcFormula =
@@ -190,9 +231,7 @@ export function writeTriggerEvent(
         : undefined,
     choice: triggerEventAcceptsChoice(nextEvent) ? trigger.choice : undefined,
     save: save && dropsDcFormula ? omitTriggerSaveDcFormula(save) : save,
-    actions: trigger.actions.filter((action) =>
-      allowedActionTypes.includes(action.type),
-    ),
+    actions: listActionsForEvent(trigger.actions, nextEvent, layout),
     // Варианты «на выбор» несут свои спасброски и действия — те же правила
     variants: trigger.variants?.map((variant) => ({
       ...variant,
@@ -202,9 +241,7 @@ export function writeTriggerEvent(
         && saveDcFormulaReadsDamage(variant.save.dcFormula)
           ? omitTriggerSaveDcFormula(variant.save)
           : variant.save,
-      actions: variant.actions.filter((action) =>
-        allowedActionTypes.includes(action.type),
-      ),
+      actions: listActionsForEvent(variant.actions, nextEvent, layout),
     })),
   };
 }

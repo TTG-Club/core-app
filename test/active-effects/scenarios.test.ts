@@ -45,6 +45,9 @@ const SPELL_AREA_RADIUS = 30;
 /** На сколько толкает «Волна грома» и уходит «Облако смерти», фт. */
 const SHIFT_DISTANCE_FEET = 10;
 
+/** Предел переноса «Лунного луча» действием, фт. */
+const MOONBEAM_MOVE_LIMIT = 60;
+
 /** Шаг пути «Шипастого следа», фт. */
 const PATH_STEP_FEET = 10;
 
@@ -926,6 +929,39 @@ describeScenarios('каталог: ключи и флаги', [
       ],
     }),
   },
+  {
+    id: 'I12',
+    name: 'Камень удачи',
+    context: 'item',
+    storedEffect: createRawEffect({
+      id: 'Камень удачи',
+      name: 'Камень удачи',
+      changes: [
+        {
+          key: 'abilityCheck',
+          mode: 'add',
+          value: '1',
+          priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+        },
+        {
+          key: 'save.all',
+          mode: 'add',
+          value: '1',
+          priority: DEFAULT_EFFECT_CHANGE_PRIORITY,
+        },
+      ],
+    }),
+  },
+  {
+    id: 'H11',
+    name: 'Видение невидимого',
+    context: 'spell',
+    storedEffect: createRawEffect({
+      id: 'Видение невидимого',
+      name: 'Видение невидимого',
+      flags: ['vision.seeInvisible'],
+    }),
+  },
 ]);
 
 describeScenarios('каталог: значения формулой', [
@@ -1454,6 +1490,26 @@ describeScenarios('каталог: зоны и ауры', [
           id: 'trigger_darkness_follow',
           event: 'moved',
           actions: [{ type: 'moveArea', kind: 'follow' }],
+        },
+      ],
+    }),
+  },
+  {
+    id: 'Z18b',
+    name: 'Лунный луч',
+    context: 'spell',
+    // `castId` — см. «Облако смерти»
+    storedEffect: createRawEffect({
+      id: 'Лунный луч',
+      name: 'Лунный луч',
+      triggers: [
+        {
+          id: 'trigger_move_beam',
+          event: 'activate',
+          cost: 'action',
+          actions: [
+            { type: 'moveArea', kind: 'point', distance: MOONBEAM_MOVE_LIMIT },
+          ],
         },
       ],
     }),

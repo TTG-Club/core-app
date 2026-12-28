@@ -102,7 +102,7 @@ import {
 } from './triggerTypes';
 
 /** Версия системы dnd5e-2024, с которой снят порт справочников и подписей. */
-export const EFFECT_SYSTEM_VERSION = '0.12.22';
+export const EFFECT_SYSTEM_VERSION = '1.2.31';
 
 /** Язык сортировки пунктов меню «Готовые»: навыки ищут по русскому названию. */
 export const EFFECT_MENU_SORT_LOCALE = 'ru';
@@ -833,6 +833,14 @@ export function isOptionValueKey(key: string): boolean {
 }
 
 /**
+ * Ключ прибавки ко всем шести спасброскам характеристик разом («Камень
+ * удачи»). Концентрация — тот же спасбросок Телосложения, она его получает;
+ * спасбросок от смерти — нет: у него своя строка. Зеркало `ALL_SAVES_KEY`
+ * VTTG.
+ */
+export const ALL_SAVES_KEY = 'save.all';
+
+/**
  * Библиотека ключей атрибутов (для поля change.key) — зеркало
  * `EFFECT_TARGET_SUGGESTIONS` из VTTG. Список закрыт: неизвестный ключ движок
  * молча пропускает, и эффект выглядел бы настроенным, ничего не делая.
@@ -902,6 +910,7 @@ export const EFFECT_TARGET_KEY_SUGGESTIONS: Array<Option<string>> = [
   { value: 'ability.charisma', label: 'Харизма (очки)' },
 
   // Спасброски
+  { value: ALL_SAVES_KEY, label: 'Все спасброски' },
   { value: 'save.strength', label: 'Спасбросок (Сила)' },
   { value: 'save.dexterity', label: 'Спасбросок (Ловкость)' },
   { value: 'save.constitution', label: 'Спасбросок (Телосложение)' },
@@ -2420,6 +2429,20 @@ export const EFFECT_FLAG_LABELS: Record<string, string> = Object.fromEntries([
     'Помеха атак заклинаниями по этому существу',
   ],
 
+  // Укрытие цели: полное укрытие не игнорирует никто
+  [
+    'cover.ignore.rangedAttack',
+    'Дальнобойные атаки игнорируют укрытие наполовину и на три четверти',
+  ],
+  [
+    'cover.ignore.spellAttack',
+    'Атаки заклинаниями игнорируют укрытие наполовину и на три четверти',
+  ],
+  [
+    'cover.ignore.spellSave',
+    'Спасброски от своих заклинаний: цель не получает прибавку за укрытие',
+  ],
+
   // Проверки характеристик
   ['abilityCheck.advantage', 'Преимущество на ВСЕ проверки характеристик'],
   ['abilityCheck.disadvantage', 'Помеха на ВСЕ проверки характеристик'],
@@ -2514,6 +2537,10 @@ export const EFFECT_FLAG_LABELS: Record<string, string> = Object.fromEntries([
     'unarmed.bonusAction',
     'Безоружный удар бонусным действием в свой ход (Боевые искусства)',
   ],
+  [
+    'offHand.abilityDamage',
+    'Модификатор характеристики идёт в урон оружия во второй руке (Сражение двумя оружиями)',
+  ],
   ['spellcasting.blocked', 'Не может накладывать заклинания'],
   [
     'spellcasting.noVerbal',
@@ -2535,6 +2562,10 @@ export const EFFECT_FLAG_LABELS: Record<string, string> = Object.fromEntries([
     'Ослеплённый (ничего не видит, автопровал проверок зрения)',
   ],
   ['vision.invisible', 'Невидимый (скрыт от глаз, преимущество на атаки)'],
+  [
+    'vision.seeInvisible',
+    'Видит невидимых (невидимость и засада не дают против него преимуществ)',
+  ],
   ['defense.critImmunity', 'Защита: иммунитет к критическим попаданиям'],
   [
     'defense.suppressAll',
@@ -3320,6 +3351,7 @@ export const EFFECT_TRIGGER_AREA_SHIFT_PHRASES: Record<
   away: 'сдвигает зону от получателя на ',
   toward: 'сдвигает зону к получателю на ',
   follow: 'зона идёт за носителем',
+  point: 'переносит зону в выбранную точку, до ',
 };
 
 /** Что делает действие с временными хитами — в фразе. */
@@ -4311,8 +4343,9 @@ export const SAVE_OVERRIDE_PERIOD_LABELS: Record<SaveOverridePeriod, string> = {
 export const EFFECT_DURATION_STEP_LABELS = {
   stackable: 'Складывается с одноимёнными',
   stackableHint:
-    'Обычно повторное наложение одноимённого эффекта заменяет прежнее. '
-    + 'Включите — и каждое наложение ляжет рядом («урон кумулятивный»).',
+    'Обычно из одноимённых эффектов действует один: более высокого круга, а '
+    + 'при равном — последний. Включите — и каждое наложение ляжет рядом '
+    + '(«урон кумулятивный»).',
   turnCurrent: 'До конца текущего хода',
   turnCurrentHint:
     'Эффект, наложенный в ход того, по чьему ходу считается срок, обычно '
@@ -4930,6 +4963,10 @@ export const EFFECT_TRIGGER_ROW_LABELS = {
   moveHint: 'Ядро ставит фишку; препятствия не учитываются',
   areaShiftKind: 'Куда',
   areaShiftHint: 'Сдвигается зона того же каста; форма не меняется',
+  areaPointHint:
+    'Точку на карте показывает тот, кто нажал кнопку. Расстояние — предел от '
+    + 'середины зоны: дальше зона уходит в сторону точки только на него. Кого '
+    + 'зона накрыла на новом месте, тот считается вошедшим в неё',
   removeConditionAll: 'Все состояния',
   tempHpAmount: 'Сколько',
   tempHpMode: 'Как',
@@ -5252,6 +5289,7 @@ export const EFFECT_TRIGGER_AREA_SHIFT_KIND_LABELS: Record<
   away: 'От получателя',
   toward: 'К получателю',
   follow: 'За носителем',
+  point: 'В выбранную точку',
 };
 
 /** Подписи опоры направления перемещения. */
