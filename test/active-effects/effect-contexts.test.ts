@@ -154,6 +154,7 @@ describe('область заклинания', () => {
         type: CYLINDER_AREA_TYPE,
         value1: SPELL_AREA_RADIUS,
         value2: undefined,
+        height: undefined,
       },
     };
 
@@ -168,6 +169,7 @@ describe('область заклинания', () => {
           type: undefined,
           value1: SPELL_AREA_RADIUS,
           value2: undefined,
+          height: undefined,
         },
       }),
     ).toBe(false);

@@ -1,4 +1,5 @@
 import type { ActiveEffect } from '~active-effects/model';
+import type { AreaOfEffect } from '~ui/area-of-effect';
 import type {
   DamageFormulaPart,
   DamageFormulaTarget,
@@ -9,6 +10,11 @@ import { z } from 'zod';
 
 import { AbilityKey } from '~/shared/types';
 import { normalizeLoadedActiveEffects } from '~active-effects/model';
+import {
+  createEmptyAreaOfEffect,
+  normalizeAreaOfEffect,
+  parseLoadedAreaOfEffect,
+} from '~ui/area-of-effect';
 import {
   createEmptyDamageFormulaPart,
   DAMAGE_TYPE_TAGS,
@@ -42,15 +48,6 @@ export type SpellTargetType =
  * урон, успех ничего не меняет.
  */
 export type SpellSaveEffect = 'HALF' | 'NONE' | 'SPECIAL' | 'DOUBLE';
-
-/**
- * Вложенный объект области воздействия.
- */
-export interface SpellAreaOfEffect {
-  type: string | undefined; // тип области (сфера, линия, конус, куб, цилиндр)
-  value1: number | undefined; // первое значение (радиус/длина)
-  value2: number | undefined; // второе значение (высота/ширина, только для LINE и CYLINDER)
-}
 
 /**
  * Режим распределения снарядов по целям при касте.
@@ -139,7 +136,7 @@ export interface SpellProjectiles {
 export interface SpellEffect {
   targetType?: SpellTargetType;
   targetCount?: number;
-  areaOfEffect?: SpellAreaOfEffect;
+  areaOfEffect?: AreaOfEffect;
   attackType?: string;
   deliveryType?: SpellDeliveryType;
   attackBonus?: number;
@@ -243,11 +240,7 @@ export function createEmptySpellEffect(): SpellEffect {
   return {
     targetType: undefined,
     targetCount: undefined,
-    areaOfEffect: {
-      type: undefined,
-      value1: undefined,
-      value2: undefined,
-    },
+    areaOfEffect: createEmptyAreaOfEffect(),
     attackType: undefined,
     deliveryType: undefined,
     attackBonus: undefined,
@@ -695,7 +688,7 @@ function normalizeSpellCantripScalingTiers(
 
 /** Воздействие заклинания, у которого цель — область с выбранной формой. */
 type SpellEffectWithArea = SpellEffect & {
-  areaOfEffect: SpellAreaOfEffect & { type: string };
+  areaOfEffect: AreaOfEffect & { type: string };
 };
 
 /**
@@ -718,7 +711,7 @@ export function hasSpellArea(
  * - Не возвращает пустой effect.
  * - Проверяет targetCount >= 1.
  * - Требует value1, если выбрана область.
- * - Показывает value2 только для LINE и CYLINDER.
+ * - Оставляет только те размеры области, которые есть у её формы.
  */
 export function normalizeSpellEffect(
   effect: SpellEffect,
@@ -744,15 +737,9 @@ export function normalizeSpellEffect(
   }
 
   if (hasSpellArea(migratedEffect)) {
-    const showValue2 =
-      migratedEffect.areaOfEffect.type === 'LINE'
-      || migratedEffect.areaOfEffect.type === 'CYLINDER';
-
-    normalized.areaOfEffect = {
-      type: migratedEffect.areaOfEffect.type,
-      value1: migratedEffect.areaOfEffect.value1,
-      value2: showValue2 ? migratedEffect.areaOfEffect.value2 : undefined,
-    };
+    normalized.areaOfEffect = normalizeAreaOfEffect(
+      migratedEffect.areaOfEffect,
+    );
   }
 
   if (migratedEffect.attackType) {
@@ -883,16 +870,6 @@ function createOptionValueSchema<Value extends string>(
 /** Ключ характеристики: спасброски и заклинательная характеристика. */
 const loadedAbilityKeySchema = z.enum(AbilityKey);
 
-/** Область воздействия: у `effect` и у старого поля записи форма одна. */
-const loadedSpellAreaOfEffectSchema = z
-  .object({
-    type: z.string().nullish().catch(null),
-    value1: z.number().nullish().catch(null),
-    value2: z.number().nullish().catch(null),
-  })
-  .nullish()
-  .catch(null);
-
 const loadedSpellProjectilesSchema = z
   .object({
     count: z.number().nullish().catch(null),
@@ -960,7 +937,8 @@ const loadedSpellEffectSchema = z
       .nullish()
       .catch(null),
     targetCount: z.number().nullish().catch(null),
-    areaOfEffect: loadedSpellAreaOfEffectSchema,
+    // Область разбирает общая схема: она одна и у записи существа
+    areaOfEffect: z.unknown().optional(),
     attackType: z.string().nullish().catch(null),
     deliveryType: createOptionValueSchema(SPELL_DELIVERY_TYPE_OPTIONS)
       .nullish()
@@ -1007,7 +985,7 @@ const legacySpellFieldsSchema = z.object({
   damageFormula: z.string().nullish().catch(null),
   condition: z.array(z.string()).nullish().catch(null),
   attackType: z.string().nullish().catch(null),
-  areaOfEffect: loadedSpellAreaOfEffectSchema,
+  areaOfEffect: z.unknown().optional(),
 });
 
 /** Старые поля записи: после переноса в `effect` с записи снимаются. */
@@ -1021,23 +999,6 @@ const LEGACY_SPELL_FIELD_KEYS: ReadonlySet<string> = new Set([
   'attackType',
   'areaOfEffect',
 ]);
-
-/**
- * Область воздействия для формы: ключи есть всегда — редактор пишет в них
- * через v-model.
- *
- * @param area разобранная область либо пустое значение.
- * @returns область с незаполненными полями вместо отсутствующих.
- */
-function toSpellAreaOfEffect(
-  area: LoadedSpellEffect['areaOfEffect'],
-): SpellAreaOfEffect {
-  return {
-    type: area?.type ?? undefined,
-    value1: area?.value1 ?? undefined,
-    value2: area?.value2 ?? undefined,
-  };
-}
 
 /**
  * Снарядный режим для формы. Гарантирует наличие массива порогов уровня для
@@ -1137,7 +1098,7 @@ function toSpellEffect(effect: LoadedSpellEffect): SpellEffect {
   return {
     targetType: effect.targetType ?? undefined,
     targetCount: effect.targetCount ?? undefined,
-    areaOfEffect: toSpellAreaOfEffect(effect.areaOfEffect),
+    areaOfEffect: parseLoadedAreaOfEffect(effect.areaOfEffect),
     attackType: effect.attackType ?? undefined,
     deliveryType: effect.deliveryType ?? undefined,
     attackBonus: effect.attackBonus ?? undefined,
@@ -1211,7 +1172,7 @@ function migrateLegacySpellFields(
     ),
     conditions: legacyFields.condition ?? [],
     attackType: legacyFields.attackType ?? undefined,
-    areaOfEffect: toSpellAreaOfEffect(legacyFields.areaOfEffect),
+    areaOfEffect: parseLoadedAreaOfEffect(legacyFields.areaOfEffect),
   });
 }
 

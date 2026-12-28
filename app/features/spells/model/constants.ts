@@ -54,9 +54,6 @@ export const SPELL_EFFECT_LABELS = {
   scalingTargets: 'Доп. целей за уровень',
   scalingTargetsHint: 'На сколько растёт число целей за каждый уровень выше',
   areaOfEffect: 'Область воздействия',
-  areaValue1: 'Радиус/длина',
-  areaValue2: 'Высота/ширина',
-  areaValuePlaceholder: 'Значение',
 } as const;
 
 /**

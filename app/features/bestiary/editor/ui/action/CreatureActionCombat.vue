@@ -2,6 +2,10 @@
   import type { CreatureActionEffect } from '../../../model';
 
   import { DictionaryService } from '~/shared/api';
+  import {
+    AreaOfEffectSizes,
+    changeAreaOfEffectShape,
+  } from '~ui/area-of-effect';
   import { DamageParts } from '~ui/damage-formula';
   import { EditorNestedSection } from '~ui/editor';
   import {
@@ -114,16 +118,17 @@
   /** Задана ли область: у атаки по области одной цели нет. */
   const hasArea = computed(() => Boolean(model.value.areaOfEffect.type));
 
-  /** Второе значение области: только у линии (ширина) и цилиндра (высота). */
-  const areaSecondLabel = computed(() => {
-    const type = model.value.areaOfEffect.type;
-
-    if (type === 'LINE') {
-      return CREATURE_ACTION_LABELS.areaWidth;
-    }
-
-    return type === 'CYLINDER' ? CREATURE_ACTION_LABELS.areaHeight : undefined;
-  });
+  /**
+   * Меняет форму области вместе с размерами, которые от неё зависят.
+   *
+   * @param type форма из справочника.
+   */
+  function updateAreaShape(type: string | undefined) {
+    model.value.areaOfEffect = changeAreaOfEffectShape(
+      model.value.areaOfEffect,
+      type,
+    );
+  }
 </script>
 
 <template>
@@ -245,34 +250,17 @@
         :label="CREATURE_ACTION_LABELS.areaType"
         :name="`${fieldNamePrefix}.areaOfEffect.type`"
       >
-        <SelectSpellArea v-model="model.areaOfEffect.type" />
-      </UFormField>
-
-      <UFormField
-        class="col-span-full md:col-span-8"
-        :label="CREATURE_ACTION_LABELS.areaSize"
-        :name="`${fieldNamePrefix}.areaOfEffect.value1`"
-      >
-        <UInputNumber
-          v-model="model.areaOfEffect.value1"
-          :min="0"
-          :disabled="!model.areaOfEffect.type"
-          :placeholder="CREATURE_ACTION_LABELS.distancePlaceholder"
+        <SelectSpellArea
+          :model-value="model.areaOfEffect.type"
+          @update:model-value="updateAreaShape"
         />
       </UFormField>
 
-      <UFormField
-        v-if="areaSecondLabel"
-        class="col-span-full md:col-span-8"
-        :label="areaSecondLabel"
-        :name="`${fieldNamePrefix}.areaOfEffect.value2`"
-      >
-        <UInputNumber
-          v-model="model.areaOfEffect.value2"
-          :min="0"
-          :placeholder="CREATURE_ACTION_LABELS.distancePlaceholder"
-        />
-      </UFormField>
+      <AreaOfEffectSizes
+        v-model="model.areaOfEffect"
+        :field-name-prefix="`${fieldNamePrefix}.areaOfEffect`"
+        field-class="col-span-full md:col-span-8"
+      />
 
       <!-- Модификаторы скрыты: у существа они уже вшиты в плоское число, а
         @mod/@prof/@level в формуле VTTG считает ошибкой -->

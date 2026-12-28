@@ -1,4 +1,5 @@
 import type { ActiveEffect, EffectFormContext } from '~active-effects/model';
+import type { AreaOfEffect } from '~ui/area-of-effect';
 import type { DamageFormulaPart } from '~ui/damage-formula';
 
 import type { CreatureDamageAlternative } from './damageAlternatives';
@@ -9,6 +10,11 @@ import {
   normalizeActiveEffects,
   normalizeLoadedActiveEffects,
 } from '~active-effects/model';
+import {
+  createEmptyAreaOfEffect,
+  normalizeAreaOfEffect,
+  parseLoadedAreaOfEffect,
+} from '~ui/area-of-effect';
 import {
   normalizeDamageFormulaParts,
   parseLoadedDamageFormulaParts,
@@ -73,13 +79,6 @@ export interface CreatureSavingThrow {
   dc: number | undefined;
 }
 
-/** Область воздействия записи — та же форма, что у заклинания. */
-export interface CreatureAreaOfEffect {
-  type: string | undefined;
-  value1: number | undefined;
-  value2: number | undefined;
-}
-
 /**
  * Боевая механика записи существа: действия, реакции, умения, эффекта логова.
  *
@@ -114,7 +113,7 @@ export interface CreatureActionEffect {
 
   savingThrows: Array<CreatureSavingThrow>;
   saveEffect: CreatureSaveEffect | undefined;
-  areaOfEffect: CreatureAreaOfEffect;
+  areaOfEffect: AreaOfEffect;
 
   /**
    * Типы урона старых данных. Формой не показываются: они нужны разбору
@@ -144,11 +143,7 @@ export function createEmptyCreatureActionEffect(): CreatureActionEffect {
     damageAlternatives: [],
     savingThrows: [],
     saveEffect: undefined,
-    areaOfEffect: {
-      type: undefined,
-      value1: undefined,
-      value2: undefined,
-    },
+    areaOfEffect: createEmptyAreaOfEffect(),
     damageTypes: [],
     activeEffects: [],
   };
@@ -190,14 +185,7 @@ const loadedActionEffectSchema = z
       .nullish()
       .catch(null),
     saveEffect: z.string().nullish().catch(null),
-    areaOfEffect: z
-      .object({
-        type: z.string().nullish().catch(null),
-        value1: z.number().nullish().catch(null),
-        value2: z.number().nullish().catch(null),
-      })
-      .nullish()
-      .catch(null),
+    areaOfEffect: z.unknown().nullish().catch(null),
     damageTypes: z.array(z.string()).nullish().catch(null),
     activeEffects: z.unknown().nullish().catch(null),
   })
@@ -236,11 +224,7 @@ export function parseLoadedCreatureActionEffect(
       dc: save.dc ?? undefined,
     })),
     saveEffect: SAVE_EFFECTS.find((effect) => effect === parsed.saveEffect),
-    areaOfEffect: {
-      type: parsed.areaOfEffect?.type ?? undefined,
-      value1: parsed.areaOfEffect?.value1 ?? undefined,
-      value2: parsed.areaOfEffect?.value2 ?? undefined,
-    },
+    areaOfEffect: parseLoadedAreaOfEffect(parsed.areaOfEffect),
     damageTypes: parsed.damageTypes ?? [],
     activeEffects: normalizeLoadedActiveEffects(parsed.activeEffects),
   };
@@ -311,7 +295,8 @@ export function normalizeLoadedCreatureActions(raw: unknown): Array<unknown> {
 
 /**
  * Готовит боевую механику записи к отправке: незаполненные части и спасброски
- * отбрасываются, а область без формы — сбрасывается целиком.
+ * отбрасываются, у области остаются только размеры её формы, а область без
+ * формы сбрасывается целиком.
  *
  * Незаполненную механику бэкенд не считает заведённой и разбирает описание
  * регулярками, как делал до её появления, — поэтому пустой объект отправлять
@@ -329,12 +314,6 @@ export function normalizeCreatureActionEffect(
     return createEmptyCreatureActionEffect();
   }
 
-  // Форма области — единственное обязательное её поле: без неё размеры не к
-  // чему приложить.
-  const areaOfEffect = effect.areaOfEffect.type
-    ? effect.areaOfEffect
-    : createEmptyCreatureActionEffect().areaOfEffect;
-
   return {
     ...effect,
     damageParts: normalizeDamageFormulaParts(effect.damageParts),
@@ -344,7 +323,7 @@ export function normalizeCreatureActionEffect(
     savingThrows: effect.savingThrows.filter(
       (save) => save.ability !== undefined,
     ),
-    areaOfEffect,
+    areaOfEffect: normalizeAreaOfEffect(effect.areaOfEffect),
     activeEffects: normalizeActiveEffects(effect.activeEffects, effectContext),
   };
 }
