@@ -26,11 +26,6 @@
       ...field,
       size: model.value[field.key],
       name: `${fieldNamePrefix}.${field.key}`,
-      // Сравнение с `undefined`, а не проверка на пустоту: ноль — это размер
-      help:
-        model.value[field.key] === undefined
-          ? (field.emptyHelp ?? field.help)
-          : field.help,
     })),
   );
 

@@ -47,8 +47,6 @@ export interface AreaOfEffectField {
   label: string;
   /** Подсказка под полем. */
   help?: string;
-  /** Подсказка, нужная, только пока поле не заполнено. */
-  emptyHelp?: string;
 }
 
 /**

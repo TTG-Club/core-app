@@ -1,5 +1,11 @@
 import type { AreaOfEffectField, AreaOfEffectShape } from './area';
 
+/** Что значит нулевая высота — у любой формы, где высота есть. */
+const AREA_OF_EFFECT_ZERO_HEIGHT_HELP = '0 — только по земле';
+
+/** Подсказка формы, у которой высота не следует из других размеров. */
+const AREA_OF_EFFECT_OPEN_HEIGHT_HELP = `Пусто — в VTTG область займёт весь этаж, ${AREA_OF_EFFECT_ZERO_HEIGHT_HELP}`;
+
 /**
  * Размеры каждой формы области: какие поля показать, как подписать и что
  * отправить. Карта одна на заклинание и на запись существа: разойдись условия
@@ -15,7 +21,7 @@ export const AREA_OF_EFFECT_FIELDS: Record<
     {
       key: 'height',
       label: 'Высота, фт',
-      help: 'Пусто — по стороне куба, 0 — только по земле',
+      help: `Пусто — по стороне куба, ${AREA_OF_EFFECT_ZERO_HEIGHT_HELP}`,
     },
   ],
   CYLINDER: [
@@ -23,7 +29,7 @@ export const AREA_OF_EFFECT_FIELDS: Record<
     {
       key: 'value2',
       label: 'Высота, фт',
-      emptyHelp: 'Без высоты область в VTTG займёт весь этаж',
+      help: AREA_OF_EFFECT_OPEN_HEIGHT_HELP,
     },
   ],
   EMANATION: [{ key: 'value1', label: 'Расстояние, фт' }],
@@ -33,7 +39,7 @@ export const AREA_OF_EFFECT_FIELDS: Record<
     {
       key: 'height',
       label: 'Высота, фт',
-      help: 'Высота стены. Пусто — в VTTG область займёт весь этаж',
+      help: `Высота стены. ${AREA_OF_EFFECT_OPEN_HEIGHT_HELP}`,
     },
   ],
   SPHERE: [{ key: 'value1', label: 'Радиус, фт' }],
