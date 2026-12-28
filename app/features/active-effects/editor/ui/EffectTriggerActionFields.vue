@@ -42,6 +42,7 @@
     MIN_TRIGGER_MOVE_DISTANCE,
     moveKindTakesDistance,
     PATH_AREA_SHIFT_KINDS,
+    POINT_AREA_SHIFT_KINDS,
   } from '../../model';
 
   /**
@@ -52,7 +53,7 @@
    * ничего.
    */
   const { event = undefined } = defineProps<{
-    /** Событие срабатывания: «зона за носителем» бывает только на пути. */
+    /** Событие срабатывания: от него зависит, как можно сдвинуть зону. */
     event?: EffectTriggerEvent;
   }>();
 
@@ -191,6 +192,12 @@
       }
     },
   });
+
+  const areaShiftHint = computed(() =>
+    POINT_AREA_SHIFT_KINDS.includes(areaShiftKind.value)
+      ? EFFECT_TRIGGER_ROW_LABELS.areaPointHint
+      : EFFECT_TRIGGER_ROW_LABELS.areaShiftHint,
+  );
 
   // Без своего числа зона сдвигается на расстояние по умолчанию;
   // очищенное поле — ноль
@@ -525,7 +532,7 @@
   >
     <UFormField
       :label="EFFECT_TRIGGER_ROW_LABELS.areaShiftKind"
-      :help="EFFECT_TRIGGER_ROW_LABELS.areaShiftHint"
+      :help="areaShiftHint"
       class="w-full sm:w-52"
     >
       <USelect

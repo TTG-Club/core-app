@@ -20,6 +20,7 @@ import type {
 import { camelCase } from 'es-toolkit';
 
 import {
+  ALL_SAVES_KEY,
   EFFECT_ATTACK_ABILITY_CONDITION_PREFIX,
   hasConditionAlternatives,
   splitQuotedList,
@@ -42,6 +43,7 @@ const EFFECT_FIXED_TARGETS: Record<string, InventoryBonusTarget> = {
   'initiative': { kind: 'initiative' },
   'spellSaveDC': { kind: 'spell-save-dc' },
   'abilityCheck': { kind: 'all-ability-checks' },
+  [ALL_SAVES_KEY]: { kind: 'all-saving-throws' },
   'attack.spell': { kind: 'spell-attack' },
   'attack.melee': { kind: 'melee-attack' },
   'attack.ranged': { kind: 'ranged-attack' },

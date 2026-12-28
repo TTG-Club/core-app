@@ -20,6 +20,7 @@ import type {
   EffectTrigger,
   EffectTriggerAction,
   EffectTriggerActionGate,
+  EffectTriggerAreaShiftKind,
   EffectTriggerBranchFields,
   EffectTriggerEvent,
   EffectTriggerSave,
@@ -29,13 +30,17 @@ import type {
 import type { ActiveEffect, EffectSaveTiming } from './types';
 
 import {
+  ACTIVATE_TRIGGER_EVENT,
   CONDITION_LOST_TRIGGER_EVENTS,
   DEFAULT_TRIGGER_VARIANT_LABEL,
+  EFFECT_TRIGGER_AREA_SHIFT_KINDS,
   isEffectTag,
   LEGACY_TRIGGER_ID_PREFIX,
   LEGACY_TRIGGER_IDS,
   listTriggerBranches,
   MOVEMENT_TRIGGER_EVENTS,
+  PATH_AREA_SHIFT_KINDS,
+  POINT_AREA_SHIFT_KINDS,
   triggerHasVariants,
   TURN_TRIGGER_EVENTS,
 } from './triggerTypes';
@@ -612,6 +617,30 @@ export function triggerEventHasConditionKey(
  */
 export function triggerEventHasPathFeet(event: EffectTriggerEvent): boolean {
   return MOVEMENT_TRIGGER_EVENTS.includes(event);
+}
+
+/**
+ * Какие виды сдвига зоны возможны на событии. «За носителем» — только на
+ * событии пути: смещение берётся у фишки носителя, на других событиях его нет.
+ * «В выбранную точку» — только на событии «При действии»: точку показывает
+ * нажавший кнопку.
+ *
+ * @param event событие срабатывания; нет — событие неизвестно.
+ * @returns виды сдвига в порядке показа.
+ */
+export function listAreaShiftKinds(
+  event: EffectTriggerEvent | undefined,
+): EffectTriggerAreaShiftKind[] {
+  return EFFECT_TRIGGER_AREA_SHIFT_KINDS.filter((shiftKind) => {
+    if (PATH_AREA_SHIFT_KINDS.includes(shiftKind)) {
+      return event !== undefined && triggerEventHasPathFeet(event);
+    }
+
+    return (
+      !POINT_AREA_SHIFT_KINDS.includes(shiftKind)
+      || event === ACTIVATE_TRIGGER_EVENT
+    );
+  });
 }
 
 /**

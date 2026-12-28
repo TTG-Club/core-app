@@ -163,7 +163,7 @@ import {
 } from './layout';
 import { EFFECT_PRICE_KINDS } from './pay';
 import { TRIGGER_ATTACK_KINDS } from './triggerConditions';
-import { triggerEventHasPathFeet } from './triggers';
+import { listAreaShiftKinds } from './triggers';
 import {
   AREA_CHOICE_FALLBACKS,
   AREA_CHOICE_MODES,
@@ -175,7 +175,6 @@ import {
   EFFECT_RESTORE_KINDS,
   EFFECT_TEMP_HP_MODES,
   EFFECT_TRIGGER_ACTION_GATES,
-  EFFECT_TRIGGER_AREA_SHIFT_KINDS,
   EFFECT_TRIGGER_ATTACK_ROLES,
   EFFECT_TRIGGER_CHOOSERS,
   EFFECT_TRIGGER_LIMIT_PERIODS,
@@ -185,7 +184,6 @@ import {
   EFFECT_TRIGGER_RECIPIENTS,
   EFFECT_TRIGGER_REST_TYPES,
   EFFECT_TRIGGER_SAVE_MODES,
-  PATH_AREA_SHIFT_KINDS,
 } from './triggerTypes';
 import {
   EFFECT_ACTIVATION_COSTS,
@@ -636,8 +634,7 @@ export const EFFECT_TRIGGER_MOVE_KIND_OPTIONS: Array<
 }));
 
 /**
- * Как сдвигается зона. «За носителем» — только на событии пути: смещение
- * берётся у фишки носителя, на других событиях его нет.
+ * Как сдвигается зона: виды, возможные на событии.
  *
  * @param event событие срабатывания.
  * @returns виды сдвига для события.
@@ -645,11 +642,7 @@ export const EFFECT_TRIGGER_MOVE_KIND_OPTIONS: Array<
 export function buildAreaShiftKindOptions(
   event: EffectTriggerEvent | undefined,
 ): EffectSegmentOption<EffectTriggerAreaShiftKind>[] {
-  return EFFECT_TRIGGER_AREA_SHIFT_KINDS.filter(
-    (shiftKind) =>
-      !PATH_AREA_SHIFT_KINDS.includes(shiftKind)
-      || (event !== undefined && triggerEventHasPathFeet(event)),
-  ).map((shiftKind) => ({
+  return listAreaShiftKinds(event).map((shiftKind) => ({
     value: shiftKind,
     label: EFFECT_TRIGGER_AREA_SHIFT_KIND_LABELS[shiftKind],
   }));

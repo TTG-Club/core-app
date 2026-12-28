@@ -161,7 +161,8 @@ function getFlagGroupKey(flagKey: string): string {
     return 'attacksAgainst';
   }
 
-  if (flagKey.startsWith('attack.')) {
+  // Чужое укрытие мешает своим атакам и заклинаниям — ищут его там же
+  if (flagKey.startsWith('attack.') || flagKey.startsWith('cover.')) {
     return 'attack';
   }
 
