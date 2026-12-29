@@ -319,9 +319,6 @@ export const CREATURE_ACTION_LABELS = {
   saveEffect: 'При успехе',
   saveEffectPlaceholder: 'Выбери исход',
   areaType: 'Область воздействия',
-  areaSize: 'Радиус или длина, фт',
-  areaWidth: 'Ширина, фт',
-  areaHeight: 'Высота, фт',
   remove: 'Удалить запись',
 } as const;
 

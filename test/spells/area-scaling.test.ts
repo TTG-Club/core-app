@@ -31,6 +31,7 @@ function createFogCloudEffect(
       type: 'SPHERE',
       value1: FOG_CLOUD_RADIUS,
       value2: undefined,
+      height: undefined,
     },
     scaling: {
       ...createEmptySpellScaling(),
