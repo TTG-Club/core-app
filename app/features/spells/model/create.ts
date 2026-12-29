@@ -145,6 +145,11 @@ export interface SpellEffect {
   uses?: SpellUses;
   scaling?: SpellScaling;
   cantripScalingTiers?: SpellCantripScalingTier[];
+
+  /**
+   * Формулы урона и лечения. Пустой список — автор отметил, что их нет; поля
+   * нет — не заполнено, и VTTG возьмёт кости из описания.
+   */
   damageFormulas?: string[];
   damageFormulaTargets?: DamageFormulaTarget[]; // цели частей урона, по индексам damageFormulas
   damageFormulaRequiresDamage?: boolean[]; // «только если нанесён урон», по индексам damageFormulas
@@ -249,7 +254,7 @@ export function createEmptySpellEffect(): SpellEffect {
     uses: undefined,
     scaling: undefined,
     cantripScalingTiers: [],
-    damageFormulas: [],
+    damageFormulas: undefined,
     damageFormulaTargets: [],
     damageFormulaRequiresDamage: [],
     damageFormula: undefined,
@@ -505,6 +510,18 @@ export function getSpellManualDamageTypes(
 }
 
 /**
+ * Отметил ли автор, что урона и лечения у заклинания нет. Незаполненный урон
+ * — другое: его VTTG берёт из описания, и «Переносящая дверь» бросала бы при
+ * накладывании кости неудачной телепортации.
+ *
+ * @param effect воздействие заклинания.
+ * @returns `true`, если урона нет по решению автора.
+ */
+export function isSpellDamageless(effect: SpellEffect): boolean {
+  return effect.damageFormulas?.length === 0;
+}
+
+/**
  * Раскладывает части урона редактора обратно в параллельные массивы
  * SpellEffect одним обновлением — иначе формулы и цели разъезжаются по индексам.
  *
@@ -536,10 +553,16 @@ function getLegacySpellDamageFormulaTarget(
 
 /**
  * Мигрирует legacy-теги цели из формул урона в отдельное поле
- * `damageFormulaTargets` и выравнивает его по длине списка формул.
+ * `damageFormulaTargets` и выравнивает его по длине списка формул. Незаполненный
+ * список таким и остаётся: пустой значил бы «урона нет».
  */
 function migrateSpellEffectDamageTargets(effect: SpellEffect): SpellEffect {
-  const damageFormulas = effect.damageFormulas ?? [];
+  const { damageFormulas } = effect;
+
+  if (!damageFormulas) {
+    return effect;
+  }
+
   const damageFormulaTargets = effect.damageFormulaTargets ?? [];
   const damageFormulaRequiresDamage = effect.damageFormulaRequiresDamage ?? [];
 
@@ -706,7 +729,8 @@ export function hasSpellArea(
 
 /**
  * Нормализует SpellEffect перед отправкой на сервер:
- * - Удаляет пустые массивы и незаполненные вложенные объекты.
+ * - Удаляет пустые массивы и незаполненные вложенные объекты. Пустой список
+ *   формул урона остаётся: он значит «урона нет».
  * - Очищает areaOfEffect, если targetType не AREA.
  * - Не возвращает пустой effect.
  * - Проверяет targetCount >= 1.
@@ -782,6 +806,8 @@ export function normalizeSpellEffect(
         (part) => part.requiresDamage,
       );
     }
+  } else if (isSpellDamageless(migratedEffect)) {
+    normalized.damageFormulas = [];
   }
 
   const damageTypes = getSpellFilterDamageTypes(migratedEffect);
@@ -1089,7 +1115,8 @@ function toSpellCantripScalingTiers(
 
 /**
  * Воздействие для формы: все поля на месте, списки — пустые вместо
- * отсутствующих, чтобы v-model не обращался к undefined.
+ * отсутствующих, чтобы v-model не обращался к undefined. Только у формул урона
+ * пустой список и его отсутствие значат разное.
  *
  * @param effect разобранное воздействие.
  * @returns воздействие для формы до миграций старых форматов.
@@ -1107,7 +1134,7 @@ function toSpellEffect(effect: LoadedSpellEffect): SpellEffect {
     uses: toSpellUses(effect.uses),
     scaling: toSpellScaling(effect.scaling),
     cantripScalingTiers: toSpellCantripScalingTiers(effect.cantripScalingTiers),
-    damageFormulas: effect.damageFormulas ?? [],
+    damageFormulas: effect.damageFormulas ?? undefined,
     damageFormulaTargets: effect.damageFormulaTargets ?? [],
     damageFormulaRequiresDamage: effect.damageFormulaRequiresDamage ?? [],
     damageFormula: effect.damageFormula ?? undefined,
@@ -1127,15 +1154,15 @@ function toSpellEffect(effect: LoadedSpellEffect): SpellEffect {
  * @param damageFormula старая единая формула.
  * @param damageTypes старые типы урона.
  * @param healingTypes старые типы лечения.
- * @returns формулы в нынешнем формате.
+ * @returns формулы в нынешнем формате либо `undefined`, если урона в записи нет.
  */
 function getLegacySpellDamageFormulas(
   damageFormula: string | undefined,
   damageTypes: string[],
   healingTypes: string[],
-): string[] {
+): string[] | undefined {
   if (damageFormula === undefined) {
-    return [];
+    return undefined;
   }
 
   if (damageTypes.length > 0) {
@@ -1144,7 +1171,7 @@ function getLegacySpellDamageFormulas(
     );
   }
 
-  return healingTypes.length > 0 ? [damageFormula] : [];
+  return healingTypes.length > 0 ? [damageFormula] : undefined;
 }
 
 /**
