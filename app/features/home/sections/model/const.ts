@@ -1,4 +1,4 @@
-import { Role } from '~/shared/types';
+import type { Role } from '~/shared/types';
 
 /**
  * Разделы каталога плиткой на главной. `icon` — опознавательный знак раздела:
@@ -72,7 +72,5 @@ export const CARD_LINKS: Array<{
     url: '/bastions',
     img: '/s3/home/section-link/bastions.webp',
     icon: 'tabler:building-castle',
-    // Бастионы пока открыты только админам, остальным плитка видна закрытой
-    roles: [Role.ADMIN],
   },
 ];
