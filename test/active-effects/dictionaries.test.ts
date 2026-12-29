@@ -24,7 +24,7 @@ import {
  * разошлись, показывает `node scripts/compare-effect-dictionaries.mjs`.
  */
 const SYSTEM_DICTIONARY_SIZES = {
-  version: '1.2.31',
+  version: '1.2.40',
   flags: 240,
   changeKeys: 82,
   conditions: 136,
