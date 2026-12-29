@@ -457,6 +457,7 @@ const DAMAGE_EVENT_CONTEXTS: ReadonlySet<EffectFormContext> = new Set([
   'spell',
   'feature',
   'item',
+  'creatureAction',
   'creatureTrait',
 ]);
 
@@ -1028,6 +1029,8 @@ export function resolveEffectFormLayout(
     actsWithCarrier:
       livesOnItsOwn
       || (delivery === 'carrier' && ACTING_CARRIER_CONTEXTS.has(context)),
+    // «Шипастая поросль»: урон за каждые 5 футов, пройденные в области
+    hearsAreaPath: delivery === 'zone' && trigger === 'stay',
   });
 
   return {
@@ -1125,13 +1128,16 @@ interface TriggerListPlace {
    * снятое состояние.
    */
   actsWithCarrier: boolean;
+  /** Зона «пока внутри»: слышит путь, пройденный внутри неё. */
+  hearsAreaPath: boolean;
 }
 
 /**
  * Что умеет список «Срабатывания» в месте формы. Ход — там, где эффект тикает
- * на существе, вход и выход — у зоны и ауры, бросок атаки и поступки носителя —
- * у всего, что действует вместе с ним: эффекта, лежащего на существе, эффекта
- * умения, скопированного на персонажа, надетого предмета и черты статблока.
+ * на существе, вход и выход — у зоны и ауры, путь внутри — у зоны, бросок атаки
+ * и поступки носителя — у всего, что действует вместе с ним: эффекта, лежащего
+ * на существе, эффекта умения, скопированного на персонажа, надетого предмета и
+ * черты статблока.
  * Снять эффект можно только лежащий на существе сам: черту, умение, свойство
  * предмета, ауру чужого токена и зону срабатывание не снимает.
  *
@@ -1169,8 +1175,11 @@ function resolveTriggerListLayout(
     // «На глазах ранили союзника» — про носителя с фишкой: кого он видит,
     // знает только сцена
     ...(place.actsWithCarrier ? WITNESS_TRIGGER_EVENTS : []),
-    // «Прошёл N футов» — про носителя, у которого есть фишка и путь
-    ...(place.actsWithCarrier ? MOVEMENT_TRIGGER_EVENTS : []),
+    // «Прошёл N футов» — про носителя, у которого есть фишка и путь, и про
+    // зону: она считает пройденное внутри себя
+    ...(place.actsWithCarrier || place.hearsAreaPath
+      ? MOVEMENT_TRIGGER_EVENTS
+      : []),
     ...(place.endsWithCast ? (['castEnd'] as const) : []),
     ...(place.actsWithCarrier ? (['rest'] as const) : []),
   ];

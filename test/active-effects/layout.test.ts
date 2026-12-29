@@ -1020,6 +1020,7 @@ describe('список «Срабатывания»', () => {
       'turnEnd',
       'enter',
       'exit',
+      'moved',
     ]);
 
     expect(spellZone.triggerActions).toEqual([
@@ -1305,6 +1306,59 @@ describe('список «Срабатывания»', () => {
         resolveLayoutFor('ownEffects'),
       ),
     ).toEqual([]);
+  });
+
+  it('путь внутри зоны слышит зона «пока внутри», а аура — нет', () => {
+    const effect = createEffect({
+      effectTarget: 'zone',
+      triggers: [
+        {
+          id: 'trigger_path',
+          event: 'moved',
+          everyFeet: 5,
+          actions: [{ type: 'damage', parts: POISON_DAMAGE }],
+        },
+      ],
+    });
+
+    expect(
+      listInertEffectFields(effect, resolveEffectFormLayout('spell', effect)),
+    ).toEqual([]);
+
+    const auraEffect = createEffect({
+      triggers: effect.triggers,
+      aura: { radius: 10, target: 'enemies' },
+    });
+
+    expect(
+      listInertEffectFields(
+        auraEffect,
+        resolveEffectFormLayout('spell', auraEffect),
+      ),
+    ).toEqual(['triggers']);
+  });
+
+  it('действие существа «на себя»: эффект слышит урон по существу', () => {
+    const effect = createEffect({
+      effectTarget: 'self',
+      triggers: [
+        {
+          id: 'trigger_damage',
+          event: 'damageTaken',
+          actions: [{ type: 'removeSelf' }],
+        },
+        {
+          id: 'trigger_zero',
+          event: 'hpZero',
+          actions: [{ type: 'setHp', value: 1 }],
+        },
+      ],
+    });
+
+    const layout = resolveEffectFormLayout('creatureAction', effect);
+
+    expect(listInertEffectFields(effect, layout)).toEqual([]);
+    expect(layout.showSaveOverride).toBe(true);
   });
 
   it('черта существа: срабатывание броска атаки работает', () => {

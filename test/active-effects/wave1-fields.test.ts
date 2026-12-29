@@ -324,7 +324,12 @@ describe('провал в успех (saveOverride)', () => {
   it('работает только там, где эффект лежит на носителе', () => {
     expect(resolveLayoutFor('creatureTrait').showSaveOverride).toBe(true);
     expect(resolveLayoutFor('generic').showSaveOverride).toBe(true);
-    expect(resolveLayoutFor('creatureAction').showSaveOverride).toBe(false);
+    expect(resolveLayoutFor('creatureAction').showSaveOverride).toBe(true);
+
+    expect(
+      resolveLayoutFor('creatureAction', { effectTarget: 'target' })
+        .showSaveOverride,
+    ).toBe(false);
   });
 });
 

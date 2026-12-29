@@ -51,6 +51,9 @@ const MOONBEAM_MOVE_LIMIT = 60;
 /** Шаг пути «Шипастого следа», фт. */
 const PATH_STEP_FEET = 10;
 
+/** Шаг пути внутри зоны «Шипастой поросли», фт. */
+const SPIKE_GROWTH_STEP_FEET = 5;
+
 /** Заряды «Огненного щита». */
 const FIRE_SHIELD_CHARGES = 2;
 
@@ -1451,6 +1454,30 @@ describeScenarios('каталог: зоны и ауры', [
               type: 'applyCondition',
               conditionKey: 'restrained',
               endsOnExit: true,
+            },
+          ],
+        },
+      ],
+    }),
+  },
+  {
+    id: 'S18b',
+    name: 'Шипастая поросль',
+    context: 'spell',
+    storedEffect: createRawEffect({
+      id: 'Шипастая поросль',
+      name: 'Шипастая поросль',
+      effectTarget: 'zone',
+      triggers: [
+        {
+          id: 'trigger_spikes_path',
+          event: 'moved',
+          everyFeet: SPIKE_GROWTH_STEP_FEET,
+          actions: [
+            {
+              type: 'damage',
+              // Цель части урона сайт пишет явно — у системы это умолчание
+              parts: [{ formula: '2к4@dmg.piercing', target: 'selected' }],
             },
           ],
         },
