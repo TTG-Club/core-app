@@ -10,7 +10,10 @@
     applySpellDamageFormulaParts,
     getSpellDamageFormulaParts,
     hasSpellArea,
+    isSpellDamageless,
     SPELL_DAMAGE_PART_EMPTY,
+    SPELL_DAMAGE_PART_UNFILLED,
+    SPELL_DAMAGELESS_LABELS,
     SPELL_EDITOR_SECTIONS,
     SPELL_PROJECTILE_HINTS,
   } from '../../model';
@@ -50,6 +53,24 @@
       model.value = applySpellDamageFormulaParts(model.value, value);
     },
   });
+
+  const hasDamageParts = computed(() => damageFormulaParts.value.length > 0);
+
+  // Снятая отметка возвращает урон в «не заполнено», а не в «есть»: частей у
+  // него по-прежнему нет.
+  const isDamageless = computed({
+    get: () => isSpellDamageless(model.value),
+    set: (damageless) => {
+      model.value = {
+        ...model.value,
+        damageFormulas: damageless ? [] : undefined,
+      };
+    },
+  });
+
+  const damageEmptyLabel = computed(() =>
+    isDamageless.value ? SPELL_DAMAGE_PART_EMPTY : SPELL_DAMAGE_PART_UNFILLED,
+  );
 
   // Нужен ли бросок атаки на каждый снаряд — выводится из «Тип атаки»/«Авто
   // попадание», поэтому противоречивую комбинацию задать нельзя.
@@ -125,9 +146,21 @@
           v-model="damageFormulaParts"
           :damage-type-options="damageTypeOptions"
           :damage-types-pending="isDamageTypesPending"
-          :empty-label="SPELL_DAMAGE_PART_EMPTY"
+          :empty-label="damageEmptyLabel"
           field-name-prefix="effect.damageFormulaTargets"
         />
+
+        <UFormField
+          v-if="!hasDamageParts"
+          class="col-span-full"
+          name="effect.damageFormulas"
+        >
+          <UCheckbox
+            v-model="isDamageless"
+            :label="SPELL_DAMAGELESS_LABELS.enable"
+            :description="SPELL_DAMAGELESS_LABELS.hint"
+          />
+        </UFormField>
 
         <SpellScaling
           v-model:scaling="scaling"
