@@ -148,8 +148,6 @@ export const MENU_SECTION_COLUMNS: Array<Array<MenuSection>> = [
           label: 'Сооружения бастиона',
           icon: 'tabler:building-castle',
           disabled: false,
-          // Бастионы пока открыты только админам, остальным пункт виден закрытым
-          enabledRoles: [Role.ADMIN],
         },
       ],
     },
