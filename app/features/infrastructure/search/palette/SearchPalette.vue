@@ -13,7 +13,6 @@
   } from './model';
 
   const { isOpen, close } = useGlobalSearch();
-  const { isAdmin } = useUserRoles();
 
   const searchTerm = shallowRef('');
   const searchQuery = refDebounced(searchTerm, 700);
@@ -57,12 +56,7 @@
       return [];
     }
 
-    // Бастионы пока открыты только админам
-    const types = Object.values(SearchItems).filter(
-      (type) => isAdmin.value || type !== SearchItems.BASTION,
-    );
-
-    const results = types.map((type) => ({
+    const results = Object.values(SearchItems).map((type) => ({
       id: type,
       label: getTypeNameBySearchItem(type),
       ignoreFilter: true,

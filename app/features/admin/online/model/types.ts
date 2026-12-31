@@ -99,15 +99,24 @@ export interface AdminOnlinePreferenceRow {
   value: string;
 }
 
+/** Колонка панели настроек: внешний вид или устройство страницы. */
+export type AdminOnlinePreferenceColumn = 'appearance' | 'layout';
+
 /** Сводка одной настройки за период: варианты и итог. */
 export interface AdminOnlinePreferenceSummary {
+  column: AdminOnlinePreferenceColumn;
   /** Пояснение к настройке: прячется за значком у заголовка */
   hint?: string;
   name: string;
   rows: Array<AdminOnlinePreferenceRow>;
   title: string;
   total: string;
-  wide: boolean;
+}
+
+/** Колонка панели настроек вместе со своими сводками. */
+export interface AdminOnlinePreferenceColumnGroup {
+  column: AdminOnlinePreferenceColumn;
+  summaries: Array<AdminOnlinePreferenceSummary>;
 }
 
 /** Вариант настройки отображения, который панель знает в лицо. */
@@ -118,13 +127,12 @@ export interface AdminOnlinePreferenceOption {
 
 /** Настройка отображения и её известные варианты. */
 export interface AdminOnlinePreferenceSection {
+  column: AdminOnlinePreferenceColumn;
   /** Пояснение к настройке: прячется за значком у заголовка */
   hint?: string;
   name: string;
   options: ReadonlyArray<AdminOnlinePreferenceOption>;
   title: string;
-  /** Вариантов много и подписи длинные — сводка идёт строкой во всю ширину панели */
-  wide?: boolean;
 }
 
 /**

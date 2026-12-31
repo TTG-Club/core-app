@@ -12,11 +12,11 @@
     ADMIN_ONLINE_HISTORY_CHART_GRID_LINES,
     ADMIN_ONLINE_HISTORY_CHART_GRID_OPACITY,
     ADMIN_ONLINE_HISTORY_CHART_HALO_RADIUS,
-    ADMIN_ONLINE_HISTORY_CHART_HEIGHT,
     ADMIN_ONLINE_HISTORY_CHART_LABEL,
     ADMIN_ONLINE_HISTORY_CHART_LABEL_BASELINE,
     ADMIN_ONLINE_HISTORY_CHART_LABEL_GAP,
     ADMIN_ONLINE_HISTORY_CHART_LINE_WIDTH,
+    ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT,
     ADMIN_ONLINE_HISTORY_CHART_PADDING,
     ADMIN_ONLINE_HISTORY_CHART_POINT_RADIUS,
     ADMIN_ONLINE_HISTORY_CHART_POINTS_MAX_DAYS,
@@ -54,9 +54,14 @@
 
   const wrapperRef = useTemplateRef<HTMLDivElement>('wrapper');
 
-  // Ширина нужна в пикселях: сетка, подписи и точки считаются в них, а не
+  // Размеры нужны в пикселях: сетка, подписи и точки считаются в них, а не
   // растягиваются вместе с viewBox — иначе текст и линии плющило бы.
-  const { width: chartWidth } = useElementSize(wrapperRef);
+  const { width: chartWidth, height: wrapperHeight } =
+    useElementSize(wrapperRef);
+
+  const chartHeight = computed(() =>
+    Math.max(wrapperHeight.value, ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT),
+  );
 
   const hoveredIndex = ref<number | null>(null);
 
@@ -69,20 +74,24 @@
     ),
   );
 
-  const plotHeight =
-    ADMIN_ONLINE_HISTORY_CHART_HEIGHT
-    - ADMIN_ONLINE_HISTORY_CHART_PADDING.top
-    - ADMIN_ONLINE_HISTORY_CHART_PADDING.bottom;
+  const plotHeight = computed(
+    () =>
+      chartHeight.value
+      - ADMIN_ONLINE_HISTORY_CHART_PADDING.top
+      - ADMIN_ONLINE_HISTORY_CHART_PADDING.bottom,
+  );
 
-  const plotBottom = ADMIN_ONLINE_HISTORY_CHART_PADDING.top + plotHeight;
+  const plotBottom = computed(
+    () => ADMIN_ONLINE_HISTORY_CHART_PADDING.top + plotHeight.value,
+  );
 
   const gridLabelX =
     ADMIN_ONLINE_HISTORY_CHART_PADDING.left
     - ADMIN_ONLINE_HISTORY_CHART_LABEL_GAP;
 
-  const axisLabelY =
-    ADMIN_ONLINE_HISTORY_CHART_HEIGHT
-    - ADMIN_ONLINE_HISTORY_CHART_LABEL_BASELINE;
+  const axisLabelY = computed(
+    () => chartHeight.value - ADMIN_ONLINE_HISTORY_CHART_LABEL_BASELINE,
+  );
 
   const scaleMaximum = computed(() =>
     getHistoryScaleMaximum(
@@ -106,7 +115,7 @@
       pointY:
         value === null
           ? null
-          : plotBottom - (plotHeight * value) / scaleMaximum.value,
+          : plotBottom.value - (plotHeight.value * value) / scaleMaximum.value,
     })),
   );
 
@@ -156,7 +165,7 @@
         .map(({ pointX, pointY }) => `L${pointX},${pointY}`)
         .join(' ');
 
-      return `M${first.pointX},${plotBottom} ${line} L${last.pointX},${plotBottom} Z`;
+      return `M${first.pointX},${plotBottom.value} ${line} L${last.pointX},${plotBottom.value} Z`;
     }),
   );
 
@@ -184,8 +193,8 @@
         props.metric,
       ),
       lineY:
-        plotBottom
-        - (plotHeight * line) / ADMIN_ONLINE_HISTORY_CHART_GRID_LINES,
+        plotBottom.value
+        - (plotHeight.value * line) / ADMIN_ONLINE_HISTORY_CHART_GRID_LINES,
     })),
   );
 
@@ -284,11 +293,11 @@
   });
 
   const chartViewBox = computed(
-    () => `0 0 ${chartWidth.value} ${ADMIN_ONLINE_HISTORY_CHART_HEIGHT}`,
+    () => `0 0 ${chartWidth.value} ${chartHeight.value}`,
   );
 
-  const placeholderStyle = {
-    height: `${ADMIN_ONLINE_HISTORY_CHART_HEIGHT}px`,
+  const wrapperStyle = {
+    minHeight: `${ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT}px`,
   };
 
   const chartAriaLabel = computed(
@@ -322,9 +331,12 @@
 </script>
 
 <template>
+  <!-- График лежит поверх обёртки, а не распирает её: иначе панель, один раз
+    вытянувшись, обратно бы не сжалась -->
   <div
     ref="wrapper"
-    class="relative touch-pan-y select-none"
+    class="relative h-full touch-pan-y select-none"
+    :style="wrapperStyle"
     @pointermove="handlePointerMove"
     @pointerdown="handlePointerMove"
     @pointerleave="handlePointerLeave"
@@ -332,9 +344,9 @@
     <svg
       v-if="chartWidth"
       :width="chartWidth"
-      :height="ADMIN_ONLINE_HISTORY_CHART_HEIGHT"
+      :height="chartHeight"
       :viewBox="chartViewBox"
-      class="block"
+      class="absolute inset-0"
       role="img"
       :aria-label="chartAriaLabel"
     >
@@ -437,11 +449,6 @@
         </template>
       </g>
     </svg>
-
-    <div
-      v-else
-      :style="placeholderStyle"
-    />
 
     <div
       v-if="hoveredPoint"

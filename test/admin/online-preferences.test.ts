@@ -1,10 +1,15 @@
-import type { AdminOnlineSiteStats } from '~admin/online/model';
+import type {
+  AdminOnlinePreferenceSection,
+  AdminOnlineSiteStats,
+} from '~admin/online/model';
 
 import { describe, expect, it } from 'vitest';
 
 import {
+  ADMIN_ONLINE_PREFERENCE_SECTIONS,
   collectPreferencePeriods,
   createPreferenceSummary,
+  groupPreferenceSummaries,
   sumPreferencePeriod,
 } from '~admin/online/model';
 
@@ -45,7 +50,8 @@ describe('sumPreferencePeriod', () => {
 });
 
 describe('createPreferenceSummary', () => {
-  const section = {
+  const section: AdminOnlinePreferenceSection = {
+    column: 'appearance',
     name: 'theme',
     options: [
       { label: 'Светлая', value: 'light' },
@@ -80,5 +86,29 @@ describe('createPreferenceSummary', () => {
 
     expect(summary.rows.map(({ value }) => value)).toEqual(['—', '—']);
     expect(summary.total).toBe('—');
+  });
+});
+
+describe('groupPreferenceSummaries', () => {
+  const preferenceColumns = groupPreferenceSummaries(
+    ADMIN_ONLINE_PREFERENCE_SECTIONS.map((section) =>
+      createPreferenceSummary(section, null),
+    ),
+  );
+
+  it('показывает каждую настройку ровно в одной колонке', () => {
+    const shownNames = preferenceColumns.flatMap(({ summaries }) =>
+      summaries.map(({ name }) => name),
+    );
+
+    expect(shownNames.toSorted()).toEqual(
+      ADMIN_ONLINE_PREFERENCE_SECTIONS.map(({ name }) => name).toSorted(),
+    );
+  });
+
+  it('не оставляет пустых колонок', () => {
+    expect(preferenceColumns.every(({ summaries }) => summaries.length)).toBe(
+      true,
+    );
   });
 });

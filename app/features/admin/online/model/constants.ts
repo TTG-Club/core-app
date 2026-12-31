@@ -1,6 +1,7 @@
 import type {
   AdminOnlineHistoryMetric,
   AdminOnlineHistoryMetricSection,
+  AdminOnlinePreferenceColumn,
   AdminOnlinePreferenceSection,
   AdminOnlineUsageSection,
 } from './types';
@@ -191,35 +192,44 @@ export const ADMIN_ONLINE_USAGE_HOURS_UNIT = 'ч';
 export const ADMIN_ONLINE_USAGE_MINUTES_IN_HOUR = 60;
 
 /**
+ * Колонки панели настроек. Настройки разложены так, чтобы колонки выходили
+ * примерно одной высоты и под короткой не оставалось пустоты.
+ */
+export const ADMIN_ONLINE_PREFERENCE_COLUMNS: ReadonlyArray<AdminOnlinePreferenceColumn> =
+  ['appearance', 'layout'];
+
+/**
  * Какие настройки показываем. Имена совпадают с теми, под которыми браузер
  * передаёт их в heartbeat, а варианты — те же, что в панели настроек отображения.
  */
 export const ADMIN_ONLINE_PREFERENCE_SECTIONS: ReadonlyArray<AdminOnlinePreferenceSection> =
   [
     {
+      column: 'appearance',
       name: 'theme',
       options: THEME_OPTIONS,
       title: THEME_SECTION_TITLE,
     },
     {
+      column: 'appearance',
+      hint: ADMIN_ONLINE_PREFERENCES_LIST_HINT,
+      name: 'list',
+      options: LIST_VIEW_OPTIONS,
+      title: LIST_VIEW_SETTING_TITLE,
+    },
+    {
+      column: 'layout',
       hint: ADMIN_ONLINE_PREFERENCES_WIDTH_HINT,
       name: 'width',
       options: LAYOUT_WIDTH_OPTIONS,
       title: LAYOUT_WIDTH_SECTION_TITLE,
     },
     {
+      column: 'layout',
       hint: ADMIN_ONLINE_PREFERENCES_LAYOUT_HINT,
       name: 'layout',
       options: SECTION_LAYOUT_OPTIONS,
       title: SECTION_LAYOUT_SETTING_TITLE,
-      wide: true,
-    },
-    {
-      hint: ADMIN_ONLINE_PREFERENCES_LIST_HINT,
-      name: 'list',
-      options: LIST_VIEW_OPTIONS,
-      title: LIST_VIEW_SETTING_TITLE,
-      wide: true,
     },
   ];
 
@@ -319,8 +329,11 @@ export const ADMIN_ONLINE_HISTORY_PEAK_TIME_FORMAT = new Intl.DateTimeFormat(
   { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' },
 );
 
-/** Размеры графика в пикселях; ширину задаёт контейнер. */
-export const ADMIN_ONLINE_HISTORY_CHART_HEIGHT = 180;
+/**
+ * Наименьшая высота графика в пикселях: он растёт вместе с панелью, когда та
+ * тянется до высоты соседней. Ширину задаёт контейнер.
+ */
+export const ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT = 180;
 
 export const ADMIN_ONLINE_HISTORY_CHART_PADDING = {
   bottom: 22,

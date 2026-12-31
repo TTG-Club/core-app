@@ -15,6 +15,7 @@
     collectPreferencePeriods,
     createPreferenceSummary,
     formatPreferencePeriod,
+    groupPreferenceSummaries,
     sumPreferencePeriod,
   } from '../model';
   import AdminOnlinePreferenceBreakdown from './AdminOnlinePreferenceBreakdown.vue';
@@ -71,13 +72,8 @@
     );
   });
 
-  // Короткие настройки стоят парой колонок, длинные — строками под ними
-  const compactSummaries = computed(() =>
-    preferenceSummaries.value.filter(({ wide }) => !wide),
-  );
-
-  const wideSummaries = computed(() =>
-    preferenceSummaries.value.filter(({ wide }) => wide),
+  const summaryColumns = computed(() =>
+    groupPreferenceSummaries(preferenceSummaries.value),
   );
 
   /**
@@ -110,24 +106,21 @@
       />
     </template>
 
-    <div class="flex h-full flex-col divide-y divide-default">
+    <div
+      class="grid h-full divide-y divide-default lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+    >
       <div
-        class="grid divide-y divide-default sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+        v-for="summaryColumn in summaryColumns"
+        :key="summaryColumn.column"
+        class="flex min-w-0 flex-col divide-y divide-default"
       >
         <AdminOnlinePreferenceBreakdown
-          v-for="preferenceSummary in compactSummaries"
+          v-for="preferenceSummary in summaryColumn.summaries"
           :key="preferenceSummary.name"
           :preference-summary="preferenceSummary"
           :is-pending="isPending"
         />
       </div>
-
-      <AdminOnlinePreferenceBreakdown
-        v-for="preferenceSummary in wideSummaries"
-        :key="preferenceSummary.name"
-        :preference-summary="preferenceSummary"
-        :is-pending="isPending"
-      />
     </div>
   </AdminDashboardPanel>
 </template>
