@@ -119,7 +119,7 @@
 
       <div
         v-else-if="hasBreakdowns"
-        class="grid border-t border-default sm:grid-cols-2 sm:divide-x sm:divide-default"
+        class="grid flex-1 border-t border-default sm:grid-cols-2 sm:divide-x sm:divide-default"
       >
         <section
           v-for="breakdown in breakdowns"

@@ -9,8 +9,12 @@
 
   import { FetchStatus } from '~/shared/consts';
   import {
+    ADMIN_OLD_SITE_SHEET_STATS_API_URL,
+    ADMIN_OLD_SITE_SHEET_STATS_DATA_KEY,
+    ADMIN_OLD_SITE_SHEET_STATS_EDITION,
     ADMIN_SHEET_STATS_API_URL,
     ADMIN_SHEET_STATS_DATA_KEY,
+    ADMIN_SHEET_STATS_EDITION,
     parseAdminCharacterSheetStats,
   } from '~admin/character-sheets/model';
   import { AdminCharacterSheetStatsTile } from '~admin/character-sheets/ui';
@@ -109,6 +113,22 @@
     },
   );
 
+  // Листы сайта 2014 грузятся отдельно: он может не ответить, и это не должно
+  // прятать число нашего сайта.
+  const {
+    data: oldSiteSheetStats,
+    error: oldSiteSheetStatsError,
+    refresh: refreshOldSiteSheetStats,
+    status: oldSiteSheetStatsStatus,
+  } = await useAsyncData<AdminCharacterSheetStats>(
+    ADMIN_OLD_SITE_SHEET_STATS_DATA_KEY,
+    async () =>
+      parseAdminCharacterSheetStats(
+        await requestFetch<unknown>(ADMIN_OLD_SITE_SHEET_STATS_API_URL),
+      ),
+    { server: false, lazy: true },
+  );
+
   // Историю берём сразу за самый длинный период: короткие — её хвост.
   const {
     data: onlineHistory,
@@ -167,6 +187,18 @@
   const hasSheetStatsError = computed(() => !!sheetStatsError.value);
 
   const resolvedSheetStats = computed(() => sheetStats.value ?? null);
+
+  const isOldSiteSheetStatsLoading = computed(
+    () => oldSiteSheetStatsStatus.value === FetchStatus.Pending,
+  );
+
+  const hasOldSiteSheetStatsError = computed(
+    () => !!oldSiteSheetStatsError.value,
+  );
+
+  const resolvedOldSiteSheetStats = computed(
+    () => oldSiteSheetStats.value ?? null,
+  );
 
   const {
     data: gameStatistics,
@@ -283,6 +315,7 @@
       || isOnlineHistoryLoading.value
       || isUsersTotalLoading.value
       || isSheetStatsLoading.value
+      || isOldSiteSheetStatsLoading.value
       || isGameStatisticsLoading.value
       || isSubscriptionsLoading.value,
   );
@@ -295,6 +328,7 @@
       refreshOnlineStats(),
       refreshOnlineHistory(),
       refreshSheetStats(),
+      refreshOldSiteSheetStats(),
       refreshGameStatistics(),
       refreshSubscriptions(),
       refreshUsersTotal(),
@@ -317,20 +351,30 @@
           {{ ADMIN_DASHBOARD_SECTIONS_TITLE }}
         </h2>
 
-        <div
-          class="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-1"
-        >
-          <AdminSectionGroup :group="ADMIN_USERS_SECTION_GROUP">
-            <SubscriptionSalesSwitch />
-          </AdminSectionGroup>
+        <!-- Группы сложены стопками так, чтобы колонки выходили вровень: две
+             до xl, четыре на xl, одна — в боковой колонке -->
+        <div class="grid items-start gap-3 sm:grid-cols-2 2xl:grid-cols-1">
+          <!-- Первая шире: иначе «Оплата подписки» рядом с выключателем
+               обрезается -->
+          <div
+            class="grid items-start gap-3 xl:grid-cols-[1.2fr_1fr] 2xl:grid-cols-1"
+          >
+            <AdminSectionGroup :group="ADMIN_USERS_SECTION_GROUP">
+              <SubscriptionSalesSwitch />
+            </AdminSectionGroup>
 
-          <AdminSectionGroup :group="ADMIN_CONTENT_SECTION_GROUP" />
+            <AdminSectionGroup :group="ADMIN_CONTENT_SECTION_GROUP" />
+          </div>
 
-          <AdminSectionGroup :group="ADMIN_MODERATION_SECTION_GROUP" />
+          <div class="grid items-start gap-3 xl:grid-cols-2 2xl:grid-cols-1">
+            <AdminSectionGroup :group="ADMIN_MODERATION_SECTION_GROUP" />
 
-          <AdminSectionGroup :group="ADMIN_TOOLS_SECTION_GROUP" />
+            <div class="grid gap-3">
+              <AdminSectionGroup :group="ADMIN_TOOLS_SECTION_GROUP" />
 
-          <AdminSectionGroup :group="ADMIN_VTTG_SECTION_GROUP" />
+              <AdminSectionGroup :group="ADMIN_VTTG_SECTION_GROUP" />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -358,86 +402,106 @@
           </UButton>
         </div>
 
-        <!-- Короткие панели стопкой слева, высокая панель настроек — справа:
-             иначе соседи по ряду тянутся до её высоты и пустеют -->
-        <div class="grid gap-3 lg:grid-cols-2">
-          <div class="flex flex-col gap-3">
-            <AdminOnlineSitesPanel
-              :stats="resolvedOnlineStats"
-              :is-pending="isOnlineStatsPending"
-              :has-error="hasOnlineStatsError"
+        <!-- Панели стоят рядами, и в каждом ряду — одинаковые по высоте: иначе
+             короткая тянется за длинной соседкой и пустеет -->
+        <AdminDashboardPanel :title="ADMIN_DASHBOARD_TOTALS_TITLE">
+          <!-- Линии между плитками — их верхние и левые рамки; крайние уходят
+               за край панели, поэтому при любом числе колонок лишних нет -->
+          <div
+            class="-mt-px -ml-px grid grid-cols-2 lg:grid-cols-5 [&>*]:border-t [&>*]:border-l [&>*]:border-default"
+          >
+            <!-- Плиток пять: в две колонки первая занимает весь ряд -->
+            <AdminUsersTotalTile
+              class="col-span-2 lg:col-span-1"
+              :total="resolvedUsersTotal"
+              :is-loading="isUsersTotalLoading"
+              :has-error="hasUsersTotalError"
             />
 
-            <AdminDashboardPanel :title="ADMIN_DASHBOARD_TOTALS_TITLE">
-              <!-- Две плитки в ряд: вчетвером подписи обрезались («Листы персо…») -->
-              <div
-                class="grid h-full grid-cols-2 [&>*]:border-default [&>:nth-child(-n+2)]:border-b [&>:nth-child(odd)]:border-r"
-              >
-                <AdminUsersTotalTile
-                  :total="resolvedUsersTotal"
-                  :is-loading="isUsersTotalLoading"
-                  :has-error="hasUsersTotalError"
+            <ClientOnly>
+              <AdminCharacterSheetStatsTile
+                :edition="ADMIN_SHEET_STATS_EDITION"
+                :stats="resolvedSheetStats"
+                :is-loading="isSheetStatsLoading"
+                :has-error="hasSheetStatsError"
+              />
+
+              <AdminCharacterSheetStatsTile
+                :edition="ADMIN_OLD_SITE_SHEET_STATS_EDITION"
+                :stats="resolvedOldSiteSheetStats"
+                :is-loading="isOldSiteSheetStatsLoading"
+                :has-error="hasOldSiteSheetStatsError"
+              />
+
+              <template #fallback>
+                <AdminCharacterSheetStatsTile
+                  :edition="ADMIN_SHEET_STATS_EDITION"
+                  :stats="null"
+                  is-loading
+                  :has-error="false"
                 />
 
-                <ClientOnly>
-                  <AdminCharacterSheetStatsTile
-                    :stats="resolvedSheetStats"
-                    :is-loading="isSheetStatsLoading"
-                    :has-error="hasSheetStatsError"
-                  />
-
-                  <template #fallback>
-                    <AdminCharacterSheetStatsTile
-                      :stats="null"
-                      is-loading
-                      :has-error="false"
-                    />
-                  </template>
-                </ClientOnly>
-
-                <AdminGameStatisticsTile
-                  :statistics="resolvedGameStatistics"
-                  :is-loading="isGameStatisticsLoading"
-                  :has-error="hasGameStatisticsError"
+                <AdminCharacterSheetStatsTile
+                  :edition="ADMIN_OLD_SITE_SHEET_STATS_EDITION"
+                  :stats="null"
+                  is-loading
+                  :has-error="false"
                 />
+              </template>
+            </ClientOnly>
 
-                <AdminSubscribersTile
-                  :subscriptions="subscriptions"
-                  :is-pending="isSubscriptionsPending"
-                  :has-error="hasSubscriptionsError"
-                />
-              </div>
-            </AdminDashboardPanel>
-
-            <AdminOnlineVttgPanel
-              :stats="resolvedOnlineStats"
-              :is-pending="isOnlineStatsPending"
-              class="flex-1"
+            <AdminGameStatisticsTile
+              :statistics="resolvedGameStatistics"
+              :is-loading="isGameStatisticsLoading"
+              :has-error="hasGameStatisticsError"
             />
 
-            <AdminVttgDownloadsPanel
-              :downloads="resolvedVttgDownloads"
-              :is-pending="isVttgDownloadsPending"
-              :has-error="hasVttgDownloadsError"
-            />
-
-            <AdminOnlineUsagePanel
-              :section="ADMIN_ONLINE_DM_SCREEN_USAGE"
-              :stats="resolvedOnlineStats"
-              :is-pending="isOnlineStatsPending"
+            <AdminSubscribersTile
+              :subscriptions="subscriptions"
+              :is-pending="isSubscriptionsPending"
+              :has-error="hasSubscriptionsError"
             />
           </div>
+        </AdminDashboardPanel>
 
-          <AdminOnlinePreferencesPanel
+        <!-- Ширма шире соседей: иначе её период переносится под заголовок, и
+             весь ряд становится выше -->
+        <div class="grid gap-3 lg:grid-cols-[1fr_1fr_1.2fr]">
+          <AdminOnlineSitesPanel
+            :stats="resolvedOnlineStats"
+            :is-pending="isOnlineStatsPending"
+            :has-error="hasOnlineStatsError"
+          />
+
+          <AdminOnlineVttgPanel
+            :stats="resolvedOnlineStats"
+            :is-pending="isOnlineStatsPending"
+          />
+
+          <AdminOnlineUsagePanel
+            :section="ADMIN_ONLINE_DM_SCREEN_USAGE"
             :stats="resolvedOnlineStats"
             :is-pending="isOnlineStatsPending"
           />
         </div>
 
-        <AdminOnlineHistoryPanel
-          :history="resolvedOnlineHistory"
-          :is-pending="isOnlineHistoryPending"
-          :has-error="hasOnlineHistoryError"
+        <div class="grid gap-3 lg:grid-cols-2">
+          <AdminOnlineHistoryPanel
+            :history="resolvedOnlineHistory"
+            :is-pending="isOnlineHistoryPending"
+            :has-error="hasOnlineHistoryError"
+          />
+
+          <AdminVttgDownloadsPanel
+            :downloads="resolvedVttgDownloads"
+            :is-pending="isVttgDownloadsPending"
+            :has-error="hasVttgDownloadsError"
+          />
+        </div>
+
+        <AdminOnlinePreferencesPanel
+          :stats="resolvedOnlineStats"
+          :is-pending="isOnlineStatsPending"
         />
       </section>
     </div>

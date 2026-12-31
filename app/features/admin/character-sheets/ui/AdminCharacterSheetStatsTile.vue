@@ -3,18 +3,22 @@
 
   import type { AdminCharacterSheetStats } from '../model';
 
-  import { ADMIN_DASHBOARD_EMPTY_VALUE } from '~admin/dashboard/model';
+  import {
+    ADMIN_DASHBOARD_EMPTY_VALUE,
+    ADMIN_DASHBOARD_NUMBER_FORMAT,
+  } from '~admin/dashboard/model';
   import { AdminStatFigures, AdminStatTile } from '~admin/dashboard/ui';
 
   import {
     ADMIN_SHEET_STATS_ACTIVE_LABEL,
     ADMIN_SHEET_STATS_ERROR_TEXT,
-    ADMIN_SHEET_STATS_SITE_VALUE,
     ADMIN_SHEET_STATS_TITLE,
     ADMIN_SHEET_STATS_TOTAL_HINT,
   } from '../model';
 
   const props = defineProps<{
+    /** Редакция сайта, чьи листы посчитаны: 2024 или 2014 */
+    edition: string;
     hasError: boolean;
     isLoading: boolean;
     stats: AdminCharacterSheetStats | null;
@@ -31,14 +35,16 @@
   );
 
   const totalValue = computed(() =>
-    props.stats ? String(props.stats.total) : ADMIN_DASHBOARD_EMPTY_VALUE,
+    props.stats
+      ? ADMIN_DASHBOARD_NUMBER_FORMAT.format(props.stats.total)
+      : ADMIN_DASHBOARD_EMPTY_VALUE,
   );
 
   const sheetFigures = computed<AdminStatFigure[]>(() => [
     {
       label: ADMIN_SHEET_STATS_ACTIVE_LABEL,
       value: props.stats
-        ? String(props.stats.active)
+        ? ADMIN_DASHBOARD_NUMBER_FORMAT.format(props.stats.active)
         : ADMIN_DASHBOARD_EMPTY_VALUE,
     },
   ]);
@@ -47,7 +53,7 @@
 <template>
   <AdminStatTile
     :label="ADMIN_SHEET_STATS_TITLE"
-    :badge="ADMIN_SHEET_STATS_SITE_VALUE"
+    :badge="edition"
     :value="totalValue"
     :value-hint="ADMIN_SHEET_STATS_TOTAL_HINT"
     :error-text="errorText"

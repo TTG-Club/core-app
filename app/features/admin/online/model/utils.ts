@@ -1,4 +1,5 @@
 import type {
+  AdminOnlinePreferenceColumnGroup,
   AdminOnlinePreferenceCounts,
   AdminOnlinePreferenceRow,
   AdminOnlinePreferenceSection,
@@ -9,6 +10,7 @@ import type {
 } from './types';
 
 import {
+  ADMIN_ONLINE_PREFERENCE_COLUMNS,
   ADMIN_ONLINE_PREFERENCES_PERCENT_SIGN,
   ADMIN_ONLINE_PREFERENCES_PERIOD_LABELS,
   ADMIN_ONLINE_PREFERENCES_SHARE_MAX,
@@ -259,11 +261,26 @@ export function createPreferenceSummary(
   );
 
   return {
+    column: section.column,
     hint: section.hint,
     name: section.name,
     rows: optionRows,
     title: section.title,
     total: counts ? String(total) : ADMIN_ONLINE_STATS_EMPTY_VALUE,
-    wide: section.wide ?? false,
   };
+}
+
+/**
+ * Раскладывает сводки настроек по колонкам панели. Порядок колонок и настроек
+ * внутри них — тот же, что в константах.
+ */
+export function groupPreferenceSummaries(
+  preferenceSummaries: ReadonlyArray<AdminOnlinePreferenceSummary>,
+): Array<AdminOnlinePreferenceColumnGroup> {
+  return ADMIN_ONLINE_PREFERENCE_COLUMNS.map((column) => ({
+    column,
+    summaries: preferenceSummaries.filter(
+      (preferenceSummary) => preferenceSummary.column === column,
+    ),
+  }));
 }

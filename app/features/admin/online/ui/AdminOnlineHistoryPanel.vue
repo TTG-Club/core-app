@@ -12,7 +12,7 @@
 
   import {
     ADMIN_ONLINE_HISTORY_ALL_SITES,
-    ADMIN_ONLINE_HISTORY_CHART_HEIGHT,
+    ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT,
     ADMIN_ONLINE_HISTORY_DEFAULT_METRIC,
     ADMIN_ONLINE_HISTORY_DEFAULT_PERIOD,
     ADMIN_ONLINE_HISTORY_EMPTY_TEXT,
@@ -106,7 +106,7 @@
   });
 
   const placeholderStyle = {
-    height: `${ADMIN_ONLINE_HISTORY_CHART_HEIGHT}px`,
+    minHeight: `${ADMIN_ONLINE_HISTORY_CHART_MIN_HEIGHT}px`,
   };
 
   /** Переключает период графика. */
@@ -144,7 +144,7 @@
       />
     </template>
 
-    <div class="flex flex-col">
+    <div class="flex h-full flex-col">
       <div class="border-b border-default px-4 py-2">
         <UTabs
           :items="siteTabs"
@@ -194,16 +194,17 @@
         </UTooltip>
       </div>
 
-      <div class="px-2 pt-3 pb-2">
+      <!-- Панель тянется до высоты соседней, лишнее место забирает график -->
+      <div class="flex-1 px-2 pt-3 pb-2">
         <USkeleton
           v-if="isPending"
-          class="w-full"
+          class="size-full"
           :style="placeholderStyle"
         />
 
         <div
           v-else-if="statusText"
-          class="flex items-center justify-center px-4 text-center text-sm text-muted"
+          class="flex h-full items-center justify-center px-4 text-center text-sm text-muted"
           :style="placeholderStyle"
           role="status"
         >
