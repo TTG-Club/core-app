@@ -8,7 +8,6 @@ import {
   getRectCells,
   getRectPolygon,
   getRockHatch,
-  getRoomLabelWidth,
   getShadeHatch,
   getWallShade,
   mixPlanColors,
@@ -150,14 +149,5 @@ describe('тени', () => {
 
       expect(middleX < 2 && middleY < 1).toBe(false);
     }
-  });
-});
-
-describe('ширина подписи комнаты', () => {
-  it('— по ближнему краю строки', () => {
-    const room = createRoom('ROOM', { x: 2, y: 2 }, { x: 5, y: 3 });
-
-    expect(getRoomLabelWidth(room, { x: 4, y: 3 })).toBe(4);
-    expect(getRoomLabelWidth(room, { x: 3, y: 3 })).toBe(2);
   });
 });

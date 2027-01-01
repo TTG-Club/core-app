@@ -877,39 +877,3 @@ export function getLevelCenter(
       }
     : undefined;
 }
-
-/**
- * Сколько клеток комнаты подряд лежит в строке под подписью: шире подписи
- * быть нельзя, иначе она наползёт на стены.
- *
- * @param room Комната.
- * @param point Середина подписи.
- * @returns Ширина в клетках.
- */
-export function getRoomLabelWidth(room: PlanRoom, point: PlanCell): number {
-  if (room.shape) {
-    const offset = point.y - room.shape.cy;
-
-    return 2 * Math.sqrt(Math.max(0, room.shape.r ** 2 - offset ** 2));
-  }
-
-  const row = Math.floor(point.y);
-
-  const columns = new Set(
-    room.cells.filter((cell) => cell.y === row).map((cell) => cell.x),
-  );
-
-  let left = Math.floor(point.x);
-  let right = left;
-
-  while (columns.has(left - 1)) {
-    left--;
-  }
-
-  while (columns.has(right)) {
-    right++;
-  }
-
-  // Подпись стоит посередине: считается ближний к ней край.
-  return 2 * Math.min(point.x - left, right - point.x);
-}

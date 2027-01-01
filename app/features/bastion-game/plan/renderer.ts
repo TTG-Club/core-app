@@ -4,11 +4,13 @@ import type {
   CellSide,
   DoorKind,
   FurnitureKind,
+  PlanBounds,
   PlanCell,
   PlanCircle,
   PlanDocument,
   PlanEdge,
   PlanFurniture,
+  PlanLabelPlace,
   PlanOccupancy,
   PlanPoint,
   PlanPreview,
@@ -33,11 +35,11 @@ import {
   getEdgeCells,
   getEllipsePolygon,
   getFurnitureSize,
+  getLabelBounds,
+  getLabelObstacles,
   getNearestEdge,
   getOccupancy,
   getRectPolygon,
-  getRoomLabelPoint,
-  getRoomLabelWidth,
   getSelectedIds,
   getShadeHatch,
   getTowerApothem,
@@ -48,6 +50,7 @@ import {
   isDefenseWallCell,
   isFloorFurniture,
   isWallEdge,
+  placeRoomLabel,
   PLAN_ALPHA,
   PLAN_CELL_PIXELS,
   PLAN_CURSOR,
@@ -79,6 +82,7 @@ import {
   shiftPolygon,
   snapToHalf,
   sortFurnitureByLayer,
+  wrapRoomName,
 } from '../model';
 import { drawPaper, drawTowerBrush, getPlanInk, traceSegments } from './paper';
 
@@ -149,12 +153,17 @@ export interface PlanTextStyle {
   color: number;
   size: number;
   isBold: boolean;
-  /** Шире этого подпись уменьшается, пикселей мира. */
-  maxWidth?: number;
 }
 
 /** Конструктор подписи: PixiJS загружается динамически, класс приходит снаружи. */
 export type TextFactory = (text: string, style: PlanTextStyle) => Text;
+
+/** Название комнаты, готовое встать на план. */
+interface RoomCaption {
+  label: Text;
+  place: PlanLabelPlace;
+  lineCount: number;
+}
 
 /** Всё, что нужно функциям рисования одного кадра. */
 interface DrawContext {
@@ -166,8 +175,14 @@ interface DrawContext {
   wallWidth: number;
   /** Линия в один пиксель экрана. */
   hairline: number;
-  /** Ставит подпись и возвращает, во сколько раз её пришлось уменьшить. */
-  addLabel: (text: string, point: PlanCell, style: PlanTextStyle) => number;
+  /** Где уже стоят подписи, клетки: новая не должна лечь на них. */
+  labelBounds: Array<PlanBounds>;
+  /** Создаёт подпись, не ставя её: так известен её размер. */
+  createLabel: (text: string, style: PlanTextStyle) => Text;
+  /** Ставит созданную подпись. */
+  putLabel: (label: Text, point: PlanCell, shrink: number) => void;
+  /** Создаёт и сразу ставит подпись. */
+  addLabel: (text: string, point: PlanCell, style: PlanTextStyle) => void;
 }
 
 /**
@@ -1383,7 +1398,8 @@ function drawWalls(
 }
 
 /**
- * Подписи комнат: название и, если стоит сооружение, его площадь.
+ * Подписи комнат: название и, если стоит сооружение, его площадь. Каждая
+ * ищет в комнате место, свободное от мебели, лестниц и других подписей.
  *
  * @param context Кадр.
  * @param rooms Комнаты этажа.
@@ -1395,47 +1411,116 @@ function drawRoomLabels(
   scene: PlanScene,
 ): void {
   const { theme, scale } = context;
+  const obstacles = getLabelObstacles(scene.document, scene.level);
+  // Сколько клеток занимает пиксель экрана: подпись держит размер на экране.
+  const pixel = 1 / (CELL * scale);
+  const line = LABEL_SIZES.room * PLAN_LABEL_LINE_HEIGHT * pixel;
+
+  /**
+   * Название комнаты одной строкой, а если ей тесно — двумя.
+   *
+   * @param room Комната.
+   * @param findPlace Ищет место подписи с таким числом строк.
+   * @returns Подпись и её место или undefined у пустой комнаты.
+   */
+  const createRoomCaption = (
+    room: PlanRoom,
+    findPlace: (label: Text, lineCount: number) => PlanLabelPlace | undefined,
+  ): RoomCaption | undefined => {
+    const style = {
+      color: theme.text,
+      size: LABEL_SIZES.room,
+      isBold: true,
+    };
+
+    const label = context.createLabel(room.name, style);
+    const place = findPlace(label, 1);
+
+    if (!place) {
+      label.destroy();
+
+      return undefined;
+    }
+
+    const wrappedName = place.overlap > 0 ? wrapRoomName(room.name) : undefined;
+
+    if (wrappedName) {
+      const wrappedLabel = context.createLabel(wrappedName, style);
+      const wrappedPlace = findPlace(wrappedLabel, 2);
+
+      if (wrappedPlace && wrappedPlace.overlap < place.overlap) {
+        label.destroy();
+
+        return { label: wrappedLabel, place: wrappedPlace, lineCount: 2 };
+      }
+
+      wrappedLabel.destroy();
+    }
+
+    return { label, place, lineCount: 1 };
+  };
 
   for (const room of rooms) {
-    const point = getRoomLabelPoint(room);
-
-    if (!point || (room.kind === 'CORRIDOR' && !room.facilityId)) {
+    if (room.kind === 'CORRIDOR' && !room.facilityId) {
       continue;
     }
 
-    const area = room.facilityId
+    const facilityArea = room.facilityId
       ? scene.facilityAreas.get(room.facilityId)
       : undefined;
 
-    // Высота строки в клетках: подпись держит размер на экране.
-    const line = (LABEL_SIZES.room * PLAN_LABEL_LINE_HEIGHT) / (CELL * scale);
+    const area = facilityArea
+      ? context.createLabel(
+          fillTemplate(PLAN_LABELS.areaLabel, {
+            used: facilityArea.used,
+            max: facilityArea.squares,
+          }),
+          {
+            color:
+              facilityArea.used > facilityArea.squares
+                ? theme.error
+                : theme.muted,
+            size: LABEL_SIZES.note,
+            isBold: false,
+          },
+        )
+      : undefined;
 
-    // С площадью подпись в две строки: название поднимается на половину
-    // строки, чтобы обе остались посередине комнаты.
-    const shrink = context.addLabel(
-      room.name,
-      { x: point.x, y: area ? point.y - line / 2 : point.y },
-      {
-        color: theme.text,
-        size: LABEL_SIZES.room,
-        isBold: true,
-        maxWidth:
-          (getRoomLabelWidth(room, point) - PLAN_SHAPES.wallWidth * 2) * CELL,
-      },
+    const areaHeight = area ? line : 0;
+
+    const caption = createRoomCaption(room, (label, lineCount) =>
+      placeRoomLabel(
+        room,
+        {
+          width: Math.max(label.width, area?.width ?? 0) * pixel,
+          height: line * lineCount + areaHeight,
+        },
+        [...obstacles, ...context.labelBounds],
+      ),
+    );
+
+    if (!caption) {
+      area?.destroy();
+
+      continue;
+    }
+
+    const { label, place, lineCount } = caption;
+    const { point, shrink } = place;
+
+    // Название и площадь вместе стоят по середине места: название сдвинуто
+    // вверх на половину строки площади, площадь вниз — на половину названия.
+    context.putLabel(
+      label,
+      { x: point.x, y: point.y - (areaHeight * shrink) / 2 },
+      shrink,
     );
 
     if (area) {
-      context.addLabel(
-        fillTemplate(PLAN_LABELS.areaLabel, {
-          used: area.used,
-          max: area.squares,
-        }),
-        { x: point.x, y: point.y + line * (shrink - 0.5) },
-        {
-          color: area.used > area.squares ? theme.error : theme.muted,
-          size: Math.max(PLAN_LABEL_MIN_SIZE, LABEL_SIZES.note * shrink),
-          isBold: false,
-        },
+      context.putLabel(
+        area,
+        { x: point.x, y: point.y + (line * lineCount * shrink) / 2 },
+        Math.max(shrink, PLAN_LABEL_MIN_SIZE / LABEL_SIZES.note),
       );
     }
   }
@@ -1464,6 +1549,43 @@ function createContext(
     label.destroy();
   }
 
+  const labelBounds: Array<PlanBounds> = [];
+
+  /**
+   * Создаёт подпись, не ставя её на холст.
+   *
+   * @param text Текст.
+   * @param style Цвет, размер и начертание.
+   * @returns Подпись; её размер — в пикселях экрана.
+   */
+  const createLabel = (text: string, style: PlanTextStyle): Text => {
+    const label = createText(text, style);
+
+    label.anchor.set(0.5);
+
+    return label;
+  };
+
+  /**
+   * Ставит подпись. Она держит размер на экране при любом масштабе: масштаб
+   * слоя компенсируется обратным масштабом самой подписи.
+   *
+   * @param label Подпись.
+   * @param point Середина в клетках.
+   * @param shrink Во сколько раз уменьшить.
+   */
+  const putLabel = (label: Text, point: PlanCell, shrink: number): void => {
+    const size = {
+      width: (label.width * shrink) / (CELL * scale),
+      height: (label.height * shrink) / (CELL * scale),
+    };
+
+    labelBounds.push(getLabelBounds(point, size));
+    label.scale.set(shrink / scale);
+    label.position.set(point.x * CELL, point.y * CELL);
+    labels.addChild(label);
+  };
+
   return {
     graphics,
     theme,
@@ -1474,36 +1596,11 @@ function createContext(
       PLAN_WALL_MIN_PIXELS / scale,
     ),
     hairline: 1 / scale,
-    /**
-     * Подпись на холсте, которая держит размер на экране.
-     *
-     * @param text Текст.
-     * @param point Середина подписи в клетках.
-     * @param style Цвет, размер и начертание.
-     * @returns Во сколько раз подпись уменьшена, чтобы влезть.
-     */
-    addLabel: (text, point, style) => {
-      const label = createText(text, style);
-
-      // Подпись держит размер на экране при любом масштабе: масштаб слоя
-      // компенсируется обратным масштабом самой подписи.
-      const fit =
-        style.maxWidth === undefined
-          ? 1
-          : (style.maxWidth * scale) / Math.max(1, label.width);
-
-      const shrink = Math.min(
-        1,
-        Math.max(fit, PLAN_LABEL_MIN_SIZE / style.size),
-      );
-
-      label.anchor.set(0.5);
-      label.scale.set(shrink / scale);
-      label.position.set(point.x * CELL, point.y * CELL);
-      labels.addChild(label);
-
-      return shrink;
-    },
+    labelBounds,
+    createLabel,
+    putLabel,
+    addLabel: (text, point, style) =>
+      putLabel(createLabel(text, style), point, 1),
   };
 }
 

@@ -26,6 +26,7 @@
     PLAN_CELL_PIXELS,
     PLAN_CONTEXT_MENU_TOLERANCE,
     PLAN_FACILITY_DRAG_TYPE,
+    PLAN_LABEL_LINE_HEIGHT,
     PLAN_LONG_PRESS_MS,
     PLAN_PAN_MOUSE_BUTTONS,
     PLAN_START_FOCUS,
@@ -796,6 +797,8 @@
         style: {
           fontFamily,
           fontSize: style.size,
+          align: 'center',
+          lineHeight: style.size * PLAN_LABEL_LINE_HEIGHT,
           fontWeight: style.isBold
             ? PLAN_CANVAS_TEXT.boldWeight
             : PLAN_CANVAS_TEXT.regularWeight,

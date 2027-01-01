@@ -8,6 +8,7 @@ export * from './plan-edit';
 export * from './plan-facility-room';
 export * from './plan-geometry';
 export * from './plan-ink';
+export * from './plan-labels';
 export * from './plan-presence';
 export * from './plan-schema';
 export * from './plan-selection';
