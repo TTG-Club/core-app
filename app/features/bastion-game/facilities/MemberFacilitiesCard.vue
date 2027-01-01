@@ -14,6 +14,7 @@
   import {
     AddSpecialModal,
     BuildBasicModal,
+    EnlargeModal,
     MenagerieModal,
     OrderModal,
   } from '../activity';
@@ -23,7 +24,6 @@
     BASTION_CARD_UI,
     BASTION_OVERVIEW_LABELS,
     confirmFacilityPrerequisite,
-    enlargeFacility,
     FACILITY_SETUP_LABELS,
     getActiveOrders,
     getBastionErrorMessage,
@@ -68,10 +68,11 @@
   const isAddSpecialOpen = ref(false);
   const isOrderOpen = ref(false);
   const isRemoveOpen = ref(false);
+  const isEnlargeOpen = ref(false);
   const isMenagerieOpen = ref(false);
   const isStableOpen = ref(false);
 
-  /** Сооружение, которому отдают приказ или которое убирают. */
+  /** Сооружение, которому отдают приказ, которое расширяют или убирают. */
   const selected = ref<PlayerBastionFacility>();
 
   /** Зверинец, чьи вольеры открыты: берётся из свежего персонажа после правок. */
@@ -208,19 +209,13 @@
   }
 
   /**
-   * Начинает расширение сооружения до следующего пространства.
+   * Спрашивает, расширять ли сооружение: показывает цену и срок.
    *
-   * @param facilityId Сооружение.
+   * @param facility Сооружение.
    */
-  async function enlarge(facilityId: string): Promise<void> {
-    const updated = await run(
-      () => enlargeFacility(bastion.id, facilityId),
-      ACTIVITY_LABELS.enlargeDone,
-    );
-
-    if (updated) {
-      emit('updated', updated);
-    }
+  function askEnlarge(facility: PlayerBastionFacility): void {
+    selected.value = facility;
+    isEnlargeOpen.value = true;
   }
 
   /** Убирает выбранное сооружение. */
@@ -346,7 +341,7 @@
             @order="openOrder(facility)"
             @menagerie="openMenagerie(facility)"
             @stable="openStable(facility)"
-            @enlarge="enlarge(facility.id)"
+            @enlarge="askEnlarge(facility)"
             @remove="askRemove(facility)"
           />
 
@@ -386,7 +381,7 @@
             :can-act="member.canGiveOrders"
             :can-remove
             :bastion-turn="bastion.turn"
-            @enlarge="enlarge(facility.id)"
+            @enlarge="askEnlarge(facility)"
             @remove="askRemove(facility)"
           />
 
@@ -433,6 +428,14 @@
         :bastion
         :facility="selected"
         :character-level="member.characterLevel"
+        @updated="emit('updated', $event)"
+      />
+
+      <EnlargeModal
+        v-if="selected"
+        v-model:open="isEnlargeOpen"
+        :bastion
+        :facility="selected"
         @updated="emit('updated', $event)"
       />
     </template>

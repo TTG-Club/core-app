@@ -1,13 +1,19 @@
+import type { EnlargementTerms } from './activity-utils';
 import type {
   BastionActivity,
   BastionEventDecision,
   BastionOrderCode,
+  FacilityDetail,
   FacilityOrderOptionDetail,
   FacilitySpaceCode,
   PlayerBastion,
+  PlayerBastionFacility,
   SelectedChoice,
 } from './schema';
 
+import { BASTION_RULES_API_PATH, bastionRulesSchema } from '~bastions/model';
+
+import { getBasicEnlargement, getSpecialEnlargement } from './activity-utils';
 import {
   BASTION_FACILITY_API_PATH,
   PLAYER_BASTIONS_API_PATH,
@@ -85,6 +91,23 @@ export async function fetchBastionActivity(
 }
 
 /**
+ * Загружает сооружение из справочника.
+ *
+ * @param facilityUrl Сооружение справочника.
+ * @returns Варианты приказов и расширение.
+ */
+async function fetchFacilityDetail(
+  facilityUrl: string,
+): Promise<FacilityDetail> {
+  const response = await $fetch<unknown>(
+    `${BASTION_FACILITY_API_PATH}/${facilityUrl}`,
+    { method: 'GET', retry: 0 },
+  );
+
+  return facilityDetailSchema.parse(response);
+}
+
+/**
  * Варианты приказов сооружения из справочника.
  *
  * @param facilityUrl Сооружение справочника.
@@ -93,15 +116,34 @@ export async function fetchBastionActivity(
 export async function fetchFacilityOrderOptions(
   facilityUrl: string,
 ): Promise<Array<FacilityOrderOptionDetail>> {
-  const response = await $fetch<unknown>(
-    `${BASTION_FACILITY_API_PATH}/${facilityUrl}`,
-    {
-      method: 'GET',
-      retry: 0,
-    },
-  );
+  return (await fetchFacilityDetail(facilityUrl)).orderOptions ?? [];
+}
 
-  return facilityDetailSchema.parse(response).orderOptions ?? [];
+/**
+ * Загружает условия расширения сооружения: у базового — из правил бастиона, у
+ * специализированного — из его описания. По ним же цену списывает сервер.
+ *
+ * @param facility Сооружение персонажа.
+ * @returns Условия или undefined, если расширять некуда.
+ */
+export async function fetchEnlargementTerms(
+  facility: PlayerBastionFacility,
+): Promise<EnlargementTerms | undefined> {
+  if (facility.category?.value !== 'BASIC') {
+    return getSpecialEnlargement(
+      await fetchFacilityDetail(facility.facilityUrl),
+    );
+  }
+
+  const response = await $fetch<unknown>(BASTION_RULES_API_PATH, {
+    method: 'GET',
+    retry: 0,
+  });
+
+  return getBasicEnlargement(
+    bastionRulesSchema.parse(response),
+    facility.space.value,
+  );
 }
 
 /**

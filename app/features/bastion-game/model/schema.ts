@@ -539,11 +539,22 @@ export const facilityDetailSchema = z.object({
       }),
     )
     .nullish(),
+  /** Расширение; null — сооружение не расширяется. */
+  enlargement: z
+    .object({
+      space: z.enum(FACILITY_SPACES).nullish(),
+      cost: z.number().nullish(),
+      /** Дней; null — в описании не указано. */
+      days: z.number().nullish(),
+    })
+    .nullish(),
 });
 
 export type BastionActivity = z.infer<typeof bastionActivitySchema>;
 export type BastionActivityOrder = BastionActivity['orders'][number];
 export type BastionOrderCode = (typeof BASTION_ORDERS)[number];
+/** Сооружение справочника с вариантами приказа и расширением. */
+export type FacilityDetail = z.infer<typeof facilityDetailSchema>;
 export type FacilityOrderOptionDetail = NonNullable<
   z.infer<typeof facilityDetailSchema>['orderOptions']
 >[number];

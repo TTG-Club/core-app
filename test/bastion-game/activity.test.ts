@@ -4,18 +4,22 @@ import type {
   PlayerBastion,
   PlayerBastionFacility,
 } from '~bastion-game/model';
+import type { BastionRules } from '~bastions/model';
 
 import { describe, expect, it } from 'vitest';
 
 import {
   formatLedgerAmount,
+  getBasicEnlargement,
   getBastionDefenders,
   getBastionWorkload,
   getBuildTermsText,
   getConstructionText,
+  getEnlargementDurationText,
   getFacilityIcon,
   getOptionTermsText,
   getOrderTitle,
+  getSpecialEnlargement,
   getTurnsFor,
   isBastionOrderCode,
 } from '~bastion-game/model';
@@ -248,5 +252,73 @@ describe('сооружение на карточке', () => {
     ).toBe('Расширяется до «Просторное», осталось 3 хода');
 
     expect(getConstructionText(createFacility('smithy'), 1)).toBe('');
+  });
+});
+
+describe('условия расширения', () => {
+  const rules: BastionRules = {
+    categories: [],
+    spaces: [
+      {
+        value: 'CRAMPED',
+        name: 'Тесное',
+        squares: 4,
+        buildCost: 500,
+        buildDays: 20,
+        enlargeTo: 'ROOMY',
+        enlargeCost: 500,
+        enlargeDays: 25,
+      },
+      {
+        value: 'VAST',
+        name: 'Просторное',
+        squares: 36,
+        buildCost: 3000,
+        buildDays: 125,
+        enlargeTo: null,
+        enlargeCost: null,
+        enlargeDays: null,
+      },
+    ],
+    orders: [],
+    prerequisites: [],
+    specialFacilities: [],
+    startingBasicFacilities: [],
+    defensiveWall: {
+      height: 20,
+      costPerSquare: 250,
+      daysPerSquare: 10,
+      defenderDiceReduction: 2,
+    },
+  };
+
+  const garden = { url: 'garden-dmg', name: { rus: 'Сад', eng: 'Garden' } };
+
+  it('базовое — до следующего пространства по цене правил', () => {
+    expect(getBasicEnlargement(rules, 'CRAMPED')).toEqual({
+      space: 'ROOMY',
+      cost: 500,
+      days: 25,
+    });
+
+    expect(getBasicEnlargement(rules, 'VAST')).toBeUndefined();
+  });
+
+  it('специализированное — по своему описанию', () => {
+    expect(
+      getSpecialEnlargement({
+        ...garden,
+        enlargement: { space: 'VAST', cost: 2000, days: null },
+      }),
+    ).toEqual({ space: 'VAST', cost: 2000, days: undefined });
+
+    expect(
+      getSpecialEnlargement({ ...garden, enlargement: null }),
+    ).toBeUndefined();
+  });
+
+  it('срок — в ходах и днях, без дней — один ход', () => {
+    expect(getEnlargementDurationText(80)).toBe('12 ходов (80 дн.)');
+    expect(getEnlargementDurationText(undefined)).toBe('1 ход');
   });
 });

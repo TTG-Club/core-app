@@ -1,9 +1,12 @@
+import type { BastionRules } from '~bastions/model';
+
 import type {
   BastionActivity,
   BastionActivityOrder,
   BastionEvent,
   BastionGuest,
   BastionOrderCode,
+  FacilityDetail,
   FacilityOrderOptionDetail,
   FacilitySpaceCode,
   PlayerBastion,
@@ -383,4 +386,75 @@ export function getConstructionText(
         left: getTurnsLeftText(facility.pendingReadyOnTurn, currentTurn),
       })
     : '';
+}
+
+/** Условия расширения сооружения — те же, по которым его считает сервер. */
+export interface EnlargementTerms {
+  space: FacilitySpaceCode;
+  /** Цена, зм. */
+  cost: number;
+  /** Дней; undefined — в описании не указано, сервер считает это одним ходом. */
+  days: number | undefined;
+}
+
+/**
+ * Условия расширения базового сооружения: до следующего пространства по цене
+ * правил.
+ *
+ * @param rules Правила бастиона.
+ * @param space Нынешнее пространство.
+ * @returns Условия или undefined, если расширять некуда.
+ */
+export function getBasicEnlargement(
+  rules: BastionRules,
+  space: FacilitySpaceCode,
+): EnlargementTerms | undefined {
+  const current = rules.spaces.find((entry) => entry.value === space);
+
+  return current?.enlargeTo
+    ? {
+        space: current.enlargeTo,
+        cost: current.enlargeCost ?? 0,
+        days: current.enlargeDays ?? undefined,
+      }
+    : undefined;
+}
+
+/**
+ * Условия расширения специализированного сооружения — из его описания.
+ *
+ * @param detail Сооружение справочника.
+ * @returns Условия или undefined, если оно не расширяется.
+ */
+export function getSpecialEnlargement(
+  detail: FacilityDetail,
+): EnlargementTerms | undefined {
+  const { enlargement } = detail;
+
+  return enlargement?.space
+    ? {
+        space: enlargement.space,
+        cost: enlargement.cost ?? 0,
+        days: enlargement.days ?? undefined,
+      }
+    : undefined;
+}
+
+/**
+ * Срок расширения подписью.
+ *
+ * @param days Дней; undefined — не указано.
+ * @returns «12 ходов (80 дн.)» или «1 ход», если дни не указаны.
+ */
+export function getEnlargementDurationText(days: number | undefined): string {
+  const count = getTurnsFor(days);
+
+  const turns = fillTemplate(TURNS_LEFT_LABELS.span, {
+    count,
+    turns: getPlural(count, TURN_FORMS),
+  });
+
+  return days
+    ? fillTemplate(ACTIVITY_LABELS.enlargeDurationTerms, { turns, days })
+    : turns;
 }
