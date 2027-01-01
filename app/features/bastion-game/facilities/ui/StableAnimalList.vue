@@ -88,7 +88,6 @@
             icon="tabler:x"
             color="neutral"
             variant="ghost"
-            size="xs"
             class="ml-auto"
             :aria-label="STABLE_LABELS.remove"
             @click.left.exact.prevent="emit('remove', animal)"

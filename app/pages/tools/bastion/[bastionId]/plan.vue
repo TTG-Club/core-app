@@ -2,6 +2,7 @@
   import { StatusCodes } from 'http-status-codes';
 
   import { Role } from '~/shared/types';
+  import { useClientLoading } from '~bastion-game/composables';
   import {
     BASTION_DETAIL_LABELS,
     fetchPlayerBastion,
@@ -48,8 +49,13 @@
 
   const bastionRoute = computed(() => getBastionRoute(bastionId.value));
 
-  const isLoading = computed(
-    () => status.value === 'pending' || status.value === 'idle',
+  const isLoading = useClientLoading(status);
+
+  /** Название бастиона, а пока оно грузится — общий заголовок. */
+  const pageTitle = computed(() =>
+    isLoading.value
+      ? PLAN_LABELS.title
+      : (bastion.value?.name ?? PLAN_LABELS.title),
   );
 
   const errorTitle = computed(() =>
@@ -68,7 +74,8 @@
 <template>
   <NuxtLayout
     name="detail"
-    :title="bastion?.name ?? PLAN_LABELS.title"
+    wide
+    :title="pageTitle"
   >
     <template #actions>
       <UButton
@@ -83,7 +90,7 @@
 
     <USkeleton
       v-if="isLoading"
-      class="h-[70vh]"
+      class="h-[calc(100dvh-6.5rem)]"
     />
 
     <UiResult

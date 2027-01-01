@@ -133,10 +133,11 @@
       v-for="(group, index) in groups"
       :key="index"
     >
+      <!-- На телефоне группы переносятся, и черта оказалась бы у края строки -->
       <USeparator
         v-if="index > 0"
         orientation="vertical"
-        class="mx-1 h-6"
+        class="mx-1 hidden h-6 sm:block"
       />
 
       <template
@@ -156,7 +157,6 @@
               :aria-label="option.label"
               :aria-pressed="tool === option.tool"
               v-bind="getLook('tool', tool === option.tool)"
-              size="sm"
               trailing-icon="tabler:chevron-down"
               @click.left.exact="tool = option.tool"
             />
@@ -169,7 +169,6 @@
                 :key="shape"
                 :icon="TOWER_SHAPE_ICONS[shape]"
                 v-bind="getLook('panel', towerShape === shape)"
-                size="sm"
                 class="text-left"
                 @click.left.exact.prevent="chooseTower(shape)"
               >
@@ -193,7 +192,6 @@
               :aria-label="option.label"
               :aria-pressed="tool === option.tool"
               v-bind="getLook('tool', tool === option.tool)"
-              size="sm"
               trailing-icon="tabler:chevron-down"
               @click.left.exact="tool = option.tool"
             />
@@ -203,13 +201,12 @@
             <div
               class="flex max-h-[70vh] w-[32rem] max-w-full flex-col gap-2 overflow-x-hidden overflow-y-auto p-1"
             >
-              <div class="grid grid-cols-3 gap-1">
+              <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
                 <UButton
                   v-for="kind in BASIC_FURNITURE_KINDS"
                   :key="kind"
                   :icon="FURNITURE_KIND_ICONS[kind]"
                   v-bind="getLook('panel', furnitureKind === kind)"
-                  size="sm"
                   class="text-left"
                   @click.left.exact.prevent="chooseFurniture(kind)"
                 >
@@ -228,13 +225,12 @@
                 <span>{{ premiumText }}</span>
               </div>
 
-              <div class="grid grid-cols-3 gap-1">
+              <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
                 <UButton
                   v-for="kind in PREMIUM_FURNITURE_KINDS"
                   :key="kind"
                   :icon="FURNITURE_KIND_ICONS[kind]"
                   v-bind="getLook('panel', furnitureKind === kind)"
-                  size="sm"
                   class="text-left"
                   :class="premiumItemClass"
                   :disabled="!premium"
@@ -257,7 +253,6 @@
             :aria-label="option.label"
             :aria-pressed="tool === option.tool"
             v-bind="getLook('tool', tool === option.tool)"
-            size="sm"
             :disabled="Boolean(disabledTools[option.tool])"
             @click.left.exact.prevent="tool = option.tool"
           />
@@ -268,7 +263,7 @@
     <template v-if="canEdit">
       <USeparator
         orientation="vertical"
-        class="mx-1 h-6"
+        class="mx-1 hidden h-6 sm:block"
       />
 
       <UTooltip
@@ -280,7 +275,6 @@
           :aria-label="PLAN_LABELS.undo"
           color="neutral"
           variant="ghost"
-          size="sm"
           :disabled="!canUndo"
           @click.left.exact.prevent="$emit('undo')"
         />
@@ -295,7 +289,6 @@
           :aria-label="PLAN_LABELS.redo"
           color="neutral"
           variant="ghost"
-          size="sm"
           :disabled="!canRedo"
           @click.left.exact.prevent="$emit('redo')"
         />

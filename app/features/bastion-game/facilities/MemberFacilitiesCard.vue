@@ -1,7 +1,6 @@
 <script setup lang="ts">
   import type {
     BastionActivity,
-    BastionActivityOrder,
     PlayerBastion,
     PlayerBastionFacility,
     PlayerBastionMember,
@@ -10,6 +9,7 @@
   import { fillTemplate } from '~bastions/model';
   import { ParticipantName } from '~find-game/ui';
   import { ConfirmDialog } from '~initiative/ui-kit';
+  import { UserAvatar } from '~ui/user-avatar';
 
   import {
     AddSpecialModal,
@@ -21,14 +21,20 @@
   import {
     ACTIVITY_LABELS,
     BASTION_CARD_UI,
-    BASTION_GAME_LABELS,
+    BASTION_OVERVIEW_LABELS,
     confirmFacilityPrerequisite,
     enlargeFacility,
     FACILITY_SETUP_LABELS,
+    getActiveOrders,
     getBastionErrorMessage,
     removeBastionFacility,
   } from '../model';
-  import { FacilityCard, FacilitySetupSlideover, StableModal } from './ui';
+  import {
+    BasicFacilityCard,
+    FacilityCard,
+    FacilitySetupSlideover,
+    StableModal,
+  } from './ui';
 
   /**
    * Персонаж в бастионе и его сооружения: специализированные и базовые, с
@@ -95,9 +101,15 @@
   );
 
   const specialCounter = computed(() =>
-    fillTemplate(FACILITY_SETUP_LABELS.specialCounter, {
+    fillTemplate(BASTION_OVERVIEW_LABELS.ratio, {
       count: specialFacilities.value.length,
-      limit: member.specialFacilityLimit,
+      total: member.specialFacilityLimit,
+    }),
+  );
+
+  const levelText = computed(() =>
+    fillTemplate(FACILITY_SETUP_LABELS.levelGroup, {
+      level: member.characterLevel,
     }),
   );
 
@@ -138,27 +150,22 @@
       : undefined,
   );
 
-  /** Приказы, которые сооружения выполняют сейчас, по сооружению. */
-  const activeOrders = computed(
-    () =>
-      new Map(
-        (activity?.orders ?? [])
-          .filter((order) => order.status === 'ACTIVE' && order.facilityId)
-          .map((order) => [order.facilityId, order]),
-      ),
+  const activeOrders = computed(() => getActiveOrders(activity));
+  const areOrdersKnown = computed(() => !!activity);
+
+  /** Раздел виден и без сооружений, когда в него можно добавить. */
+  const isSpecialShown = computed(
+    () => specialFacilities.value.length > 0 || canAddSpecial.value,
   );
 
-  /**
-   * Приказ, который сооружение выполняет сейчас.
-   *
-   * @param facilityId Сооружение.
-   * @returns Приказ или undefined, если простаивает.
-   */
-  function getActiveOrder(
-    facilityId: string,
-  ): BastionActivityOrder | undefined {
-    return activeOrders.value.get(facilityId);
-  }
+  /** Сооружения уже выбирали, но без обязательных базовых. */
+  const isBasicMissing = computed(
+    () => member.facilities.length > 0 && !member.basicComplete,
+  );
+
+  const isBasicShown = computed(
+    () => basicFacilities.value.length > 0 || canBuild.value,
+  );
 
   /**
    * Открывает приказ сооружению.
@@ -270,52 +277,37 @@
     :ui="BASTION_CARD_UI"
   >
     <template #header>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex min-w-0 flex-col">
-          <span class="font-semibold text-highlighted">
-            {{ member.characterName }}
-          </span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
+          <UserAvatar
+            :user-id="member.userId"
+            :name="member.characterName"
+            size="lg"
+          />
 
-          <span class="text-sm text-muted">
-            <ParticipantName :user-id="member.userId" /> ·
-            {{ member.characterLevel }} {{ BASTION_GAME_LABELS.level }} ·
-            {{ specialCounter }}
-          </span>
+          <div class="flex min-w-0 flex-col">
+            <h2 class="truncate text-base font-semibold text-highlighted">
+              {{ member.characterName }}
+            </h2>
+
+            <span class="text-sm text-muted">
+              {{ levelText }} · <ParticipantName :user-id="member.userId" />
+            </span>
+          </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <UButton
-            v-if="member.canEditFacilities"
-            icon="tabler:building-castle"
-            variant="subtle"
-            @click.left.exact.prevent="isSetupOpen = true"
-          >
-            {{ FACILITY_SETUP_LABELS.choose }}
-          </UButton>
-
-          <UButton
-            v-if="canBuild"
-            icon="tabler:hammer"
-            color="neutral"
-            variant="subtle"
-            @click.left.exact.prevent="isBuildOpen = true"
-          >
-            {{ ACTIVITY_LABELS.build }}
-          </UButton>
-
-          <UButton
-            v-if="canAddSpecial"
-            icon="tabler:plus"
-            variant="subtle"
-            @click.left.exact.prevent="isAddSpecialOpen = true"
-          >
-            {{ ACTIVITY_LABELS.addSpecial }}
-          </UButton>
-        </div>
+        <UButton
+          v-if="member.canEditFacilities"
+          icon="tabler:building-castle"
+          variant="subtle"
+          @click.left.exact.prevent="isSetupOpen = true"
+        >
+          {{ FACILITY_SETUP_LABELS.choose }}
+        </UButton>
       </div>
     </template>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-5">
       <p
         v-if="!member.facilities.length"
         class="text-sm text-muted"
@@ -323,71 +315,93 @@
         {{ FACILITY_SETUP_LABELS.empty }}
       </p>
 
-      <template v-else>
-        <section
-          v-if="specialFacilities.length"
-          class="flex flex-col gap-2"
-        >
-          <h3 class="text-sm font-medium text-muted">
+      <section
+        v-if="isSpecialShown"
+        class="flex flex-col gap-2"
+      >
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 class="text-sm font-medium text-toned">
             {{ FACILITY_SETUP_LABELS.specialTitle }}
           </h3>
 
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <FacilityCard
-              v-for="facility in specialFacilities"
-              :key="facility.id"
-              :facility
-              :can-confirm="bastion.canManage"
-              :show-prerequisite="editing"
-              :can-act="member.canGiveOrders"
-              :can-remove
-              :active-order="getActiveOrder(facility.id)"
-              :order-lock="orderLock"
-              :bastion-turn="bastion.turn"
-              @toggle-confirmation="toggleConfirmation(facility.id, $event)"
-              @order="openOrder(facility)"
-              @menagerie="openMenagerie(facility)"
-              @stable="openStable(facility)"
-              @enlarge="enlarge(facility.id)"
-              @remove="askRemove(facility)"
-            />
-          </div>
-        </section>
+          <span class="text-sm text-muted tabular-nums">
+            {{ specialCounter }}
+          </span>
+        </div>
 
-        <p
-          v-if="!member.basicComplete"
-          class="text-sm text-warning"
-        >
-          {{ FACILITY_SETUP_LABELS.basicMissing }}
-        </p>
+        <div class="grid gap-3 md:grid-cols-2">
+          <FacilityCard
+            v-for="facility in specialFacilities"
+            :key="facility.id"
+            :facility
+            :can-confirm="bastion.canManage"
+            :show-prerequisite="editing"
+            :can-act="member.canGiveOrders"
+            :can-remove
+            :active-order="activeOrders.get(facility.id)"
+            :are-orders-known="areOrdersKnown"
+            :order-lock="orderLock"
+            :bastion-turn="bastion.turn"
+            @toggle-confirmation="toggleConfirmation(facility.id, $event)"
+            @order="openOrder(facility)"
+            @menagerie="openMenagerie(facility)"
+            @stable="openStable(facility)"
+            @enlarge="enlarge(facility.id)"
+            @remove="askRemove(facility)"
+          />
 
-        <section
-          v-if="basicFacilities.length"
-          class="flex flex-col gap-2"
-        >
-          <h3 class="text-sm font-medium text-muted">
-            {{ FACILITY_SETUP_LABELS.basicTitle }}
-          </h3>
+          <UButton
+            v-if="canAddSpecial"
+            icon="tabler:plus"
+            color="neutral"
+            variant="ghost"
+            class="min-h-24 justify-center rounded-lg border border-dashed border-accented"
+            @click.left.exact.prevent="isAddSpecialOpen = true"
+          >
+            {{ ACTIVITY_LABELS.addSpecial }}
+          </UButton>
+        </div>
+      </section>
 
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <FacilityCard
-              v-for="facility in basicFacilities"
-              :key="facility.id"
-              :facility
-              :can-act="member.canGiveOrders"
-              :can-remove
-              :active-order="getActiveOrder(facility.id)"
-              :order-lock="orderLock"
-              :bastion-turn="bastion.turn"
-              @order="openOrder(facility)"
-              @menagerie="openMenagerie(facility)"
-              @stable="openStable(facility)"
-              @enlarge="enlarge(facility.id)"
-              @remove="askRemove(facility)"
-            />
-          </div>
-        </section>
-      </template>
+      <p
+        v-if="isBasicMissing"
+        class="text-sm text-warning"
+      >
+        {{ FACILITY_SETUP_LABELS.basicMissing }}
+      </p>
+
+      <section
+        v-if="isBasicShown"
+        class="flex flex-col gap-2"
+      >
+        <h3 class="text-sm font-medium text-toned">
+          {{ FACILITY_SETUP_LABELS.basicTitle }}
+        </h3>
+
+        <div class="grid gap-3 md:grid-cols-2">
+          <BasicFacilityCard
+            v-for="facility in basicFacilities"
+            :key="facility.id"
+            :facility
+            :can-act="member.canGiveOrders"
+            :can-remove
+            :bastion-turn="bastion.turn"
+            @enlarge="enlarge(facility.id)"
+            @remove="askRemove(facility)"
+          />
+
+          <UButton
+            v-if="canBuild"
+            icon="tabler:hammer"
+            color="neutral"
+            variant="ghost"
+            class="min-h-13 justify-center rounded-lg border border-dashed border-accented"
+            @click.left.exact.prevent="isBuildOpen = true"
+          >
+            {{ ACTIVITY_LABELS.build }}
+          </UButton>
+        </div>
+      </section>
     </div>
 
     <FacilitySetupSlideover

@@ -35,6 +35,7 @@ function createBastion(): PlayerBastion {
         specialFacilityLimit: 4,
         canEditFacilities: true,
         basicComplete: false,
+        canGiveOrders: true,
         facilities: [],
       },
     ],

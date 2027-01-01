@@ -192,11 +192,10 @@
     class="flex flex-col gap-3"
   >
     <UFormField :label="PLAN_LABELS.stairKind">
-      <div class="flex gap-1">
+      <div class="flex flex-wrap gap-1">
         <UButton
           v-for="kind in STAIR_KINDS"
           :key="kind"
-          size="xs"
           :icon="STAIR_KIND_ICONS[kind]"
           v-bind="getChoiceLook(stairKind === kind)"
           @click.left.exact.prevent="stairKind = kind"
@@ -208,7 +207,7 @@
 
     <p
       v-if="isSpiral"
-      class="text-xs text-muted"
+      class="text-sm text-muted"
     >
       {{ PLAN_LABELS.spiralHint }}
     </p>
@@ -217,10 +216,9 @@
       :label="PLAN_LABELS.spiralSize"
       :help="PLAN_LABELS.spiralSizeHint"
     >
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         <UButton
           icon="tabler:minus"
-          size="xs"
           color="neutral"
           variant="outline"
           :aria-label="PLAN_LABELS.spiralSmaller"
@@ -234,7 +232,6 @@
 
         <UButton
           icon="tabler:plus"
-          size="xs"
           color="neutral"
           variant="outline"
           :aria-label="PLAN_LABELS.spiralLarger"
@@ -244,7 +241,6 @@
 
         <UButton
           v-if="spiralSide !== undefined"
-          size="xs"
           color="neutral"
           variant="ghost"
           @click.left.exact.prevent="spiralSide = undefined"
@@ -255,11 +251,10 @@
     </UFormField>
 
     <UFormField :label="PLAN_LABELS.stairTarget">
-      <div class="flex gap-1">
+      <div class="flex flex-wrap gap-1">
         <UButton
           v-for="target in STAIR_TARGETS"
           :key="target"
-          size="xs"
           v-bind="getChoiceLook(stairTarget === target)"
           :disabled="!hasTarget(target, hasLevelAbove, hasLevelBelow)"
           @click.left.exact.prevent="toggleStairTarget(target)"
@@ -273,11 +268,10 @@
       v-if="!isSpiral"
       :label="PLAN_LABELS.stairDirection"
     >
-      <div class="flex gap-1">
+      <div class="flex flex-wrap gap-1">
         <UButton
           v-for="side in CELL_SIDES"
           :key="side"
-          size="xs"
           :icon="DIRECTION_ICONS[side]"
           :aria-label="DIRECTION_LABELS[side]"
           v-bind="getChoiceLook(stairDirection === side)"
@@ -287,7 +281,7 @@
     </UFormField>
 
     <p
-      class="text-xs"
+      class="text-sm"
       :class="stairTextClass"
     >
       {{ stairText }}
@@ -302,7 +296,6 @@
       <div class="flex items-center gap-2">
         <UButton
           icon="tabler:rotate-clockwise"
-          size="xs"
           color="neutral"
           variant="outline"
           @click.left.exact.prevent="emit('rotate-furniture')"
@@ -320,11 +313,10 @@
     class="flex flex-col gap-2"
   >
     <UFormField :label="PLAN_LABELS.corridorWidth">
-      <div class="flex gap-1">
+      <div class="flex flex-wrap gap-1">
         <UButton
           v-for="width in PLAN_CORRIDOR_WIDTHS"
           :key="width"
-          size="xs"
           v-bind="getChoiceLook(corridorWidth === width)"
           @click.left.exact.prevent="corridorWidth = width"
         >

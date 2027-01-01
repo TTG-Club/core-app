@@ -130,7 +130,6 @@
           v-if="isOwn"
           color="primary"
           variant="subtle"
-          size="sm"
           class="shrink-0"
         >
           {{ BASTION_GAME_LABELS.yours }}
@@ -152,7 +151,6 @@
               icon="tabler:share"
               color="neutral"
               variant="ghost"
-              size="xs"
               :aria-label="BASTION_SHARE_LABELS.share"
               @click.left.exact.prevent="$emit('share')"
             />
@@ -168,7 +166,6 @@
             icon="tabler:dots"
             color="neutral"
             variant="ghost"
-            size="xs"
             :aria-label="BASTION_GAME_LABELS.actions"
           />
         </UDropdownMenu>
@@ -206,7 +203,6 @@
             icon="tabler:users-group"
             color="neutral"
             variant="subtle"
-            size="xs"
           >
             {{ BASTION_GAME_LABELS.inGame }}
           </UButton>

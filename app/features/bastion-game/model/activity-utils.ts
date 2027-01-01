@@ -6,18 +6,24 @@ import type {
   BastionOrderCode,
   FacilityOrderOptionDetail,
   FacilitySpaceCode,
+  PlayerBastion,
+  PlayerBastionFacility,
 } from './schema';
+
+import { sumBy } from 'es-toolkit';
 
 import { fillTemplate } from '~bastions/model';
 
 import {
   ACTIVITY_LABELS,
   BASIC_BUILD_TERMS,
+  BASTION_ORDER_ICONS,
   DAYS_PER_TURN,
   DEFENSE_WALL_COST_PER_SQUARE,
   DEFENSE_WALL_DAYS_PER_SQUARE,
   DEFENSE_WALL_LABELS,
   EVENT_LABELS,
+  FACILITY_DEFAULT_ICON,
   LEDGER_AMOUNT_CLASSES,
   MENAGERIE_CREATURE_ICON_CLASSES,
   TURN_FORMS,
@@ -266,4 +272,115 @@ export function getGuestDismissLabel(guest: BastionGuest): string {
   return guest.kind.value === 'REFUGEES'
     ? EVENT_LABELS.dismissRefugees
     : EVENT_LABELS.dismiss;
+}
+
+/** Сколько занято из скольких. */
+export interface BastionRatio {
+  count: number;
+  total: number;
+}
+
+/**
+ * Приказы, которые сооружения выполняют сейчас, по сооружению.
+ *
+ * @param activity Журналы бастиона; пока не загружены — пусто.
+ * @returns Приказы по идентификатору сооружения.
+ */
+export function getActiveOrders(
+  activity: BastionActivity | undefined,
+): Map<string, BastionActivityOrder> {
+  return new Map(
+    (activity?.orders ?? []).flatMap((order) =>
+      order.status === 'ACTIVE' && order.facilityId
+        ? [[order.facilityId, order] as const]
+        : [],
+    ),
+  );
+}
+
+/**
+ * Сколько построенных сооружений с приказами сейчас заняты: видно, всем ли
+ * отданы приказы перед ходом.
+ *
+ * @param bastion Бастион.
+ * @param activity Журналы бастиона.
+ * @returns Занятые сооружения и все, кому можно отдать приказ.
+ */
+export function getBastionWorkload(
+  bastion: PlayerBastion,
+  activity: BastionActivity | undefined,
+): BastionRatio {
+  const activeOrders = getActiveOrders(activity);
+
+  const facilities = bastion.members
+    .flatMap((member) => member.facilities)
+    .filter(
+      (facility) => facility.status === 'READY' && facility.orders.length > 0,
+    );
+
+  return {
+    count: facilities.filter((facility) => activeOrders.has(facility.id))
+      .length,
+    total: facilities.length,
+  };
+}
+
+/**
+ * Защитники во всех бараках бастиона.
+ *
+ * @param bastion Бастион.
+ * @returns Защитники и места для них или undefined, если бараков нет.
+ */
+export function getBastionDefenders(
+  bastion: PlayerBastion,
+): BastionRatio | undefined {
+  const barracks = bastion.members
+    .flatMap((member) => member.facilities)
+    .filter((facility) => !!facility.defenderCapacity);
+
+  return barracks.length
+    ? {
+        count: sumBy(barracks, (facility) => facility.defenders ?? 0),
+        total: sumBy(barracks, (facility) => facility.defenderCapacity ?? 0),
+      }
+    : undefined;
+}
+
+/**
+ * Значок сооружения по его первому приказу.
+ *
+ * @param facility Сооружение персонажа.
+ * @returns Название значка.
+ */
+export function getFacilityIcon(facility: PlayerBastionFacility): string {
+  const code = facility.orders[0]?.value;
+
+  return code && isBastionOrderCode(code)
+    ? BASTION_ORDER_ICONS[code]
+    : FACILITY_DEFAULT_ICON;
+}
+
+/**
+ * Стройка или расширение: подпись с числом оставшихся ходов.
+ *
+ * @param facility Сооружение персонажа.
+ * @param currentTurn Текущий ход бастиона.
+ * @returns Подпись или пустая строка, если ничего не строится.
+ */
+export function getConstructionText(
+  facility: PlayerBastionFacility,
+  currentTurn: number | undefined,
+): string {
+  if (facility.status === 'BUILDING') {
+    return fillTemplate(ACTIVITY_LABELS.building, {
+      left: getTurnsLeftText(facility.readyOnTurn, currentTurn),
+    });
+  }
+
+  return facility.pendingSpace
+    ? fillTemplate(ACTIVITY_LABELS.enlarging, {
+        space: facility.pendingSpace.name,
+        left: getTurnsLeftText(facility.pendingReadyOnTurn, currentTurn),
+      })
+    : '';
 }

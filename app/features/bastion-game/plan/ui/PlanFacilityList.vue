@@ -23,6 +23,11 @@
     pickedId: string | undefined;
   }>();
 
+  /** Подсказка нужна, пока есть что поставить на план. */
+  const isHintShown = computed(
+    () => canEdit && facilities.some((facility) => facility.used === 0),
+  );
+
   const emit = defineEmits<{
     /** Сооружение выбрали касанием, чтобы поставить его на план. */
     'pick': [facility: PlanPaletteFacility];
@@ -98,10 +103,10 @@
    * Подпись площади сооружения.
    *
    * @param facility Сооружение.
-   * @returns «12 / 16».
+   * @returns «12 / 16 кл.».
    */
   function getAreaText(facility: PlanPaletteFacility): string {
-    return fillTemplate(PLAN_LABELS.area, {
+    return fillTemplate(PLAN_LABELS.areaLabel, {
       used: facility.used,
       max: facility.squares,
     });
@@ -128,8 +133,8 @@
     </p>
 
     <p
-      v-if="canEdit && facilities.length"
-      class="text-xs text-muted"
+      v-if="isHintShown"
+      class="text-sm text-muted"
     >
       {{ PLAN_LABELS.facilityDragHint }}
     </p>
@@ -137,7 +142,7 @@
     <div
       v-for="facility in facilities"
       :key="facility.id"
-      class="flex items-center gap-2 rounded-md px-1 py-0.5 text-sm"
+      class="flex items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors"
       :class="getRowClass(facility)"
       :draggable="isDraggable(facility)"
       @click.left.exact.prevent="handlePick(facility)"
@@ -163,6 +168,13 @@
       >
         {{ getAreaText(facility) }}
       </span>
+
+      <!-- Ручка — только у того, что ещё можно вытянуть на план -->
+      <UIcon
+        v-if="isDraggable(facility)"
+        name="tabler:grip-vertical"
+        class="size-4 shrink-0 text-dimmed"
+      />
     </div>
   </section>
 </template>

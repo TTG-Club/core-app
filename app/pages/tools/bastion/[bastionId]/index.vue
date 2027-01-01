@@ -10,8 +10,10 @@
     BastionGuests,
     BastionJournal,
     BastionLastTurn,
+    BastionOverview,
     BastionPendingEvents,
   } from '~bastion-game/activity';
+  import { useClientLoading } from '~bastion-game/composables';
   import { MemberFacilitiesCard } from '~bastion-game/facilities';
   import {
     activatePlayerBastion,
@@ -24,11 +26,8 @@
     getBastionErrorMessage,
     getBastionPlanRoute,
     getGameRoute,
-    isBastionStatusShown,
     MY_BASTIONS_ROUTE,
     PLAN_LABELS,
-    PLAYER_BASTION_STATUS_COLORS,
-    PLAYER_BASTION_STATUS_LABELS,
   } from '~bastion-game/model';
   import { UiResult } from '~ui/result';
 
@@ -83,10 +82,6 @@
   const toast = useToast();
   const isActivating = ref(false);
 
-  const isStatusShown = computed(
-    () => !!bastion.value && isBastionStatusShown(bastion.value.status),
-  );
-
   /** Режим редактирования: стройка, новые и разрушение сооружений, стены. */
   const isEditing = ref(false);
 
@@ -117,8 +112,25 @@
     isEditing.value ? 'primary' : 'neutral',
   );
 
-  const isLoading = computed(
-    () => status.value === 'pending' || status.value === 'idle',
+  /** Заголовок над персонажами нужен, когда их несколько или нет ни одного. */
+  const isMembersTitleShown = computed(
+    () => bastion.value?.members.length !== 1,
+  );
+
+  /** Журнал появляется с запуском бастиона: до этого писать в него нечего. */
+  const isJournalShown = computed(
+    () => !!bastion.value && bastion.value.status !== 'SETUP',
+  );
+
+  const layoutClass = computed(() =>
+    isJournalShown.value ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : '',
+  );
+
+  const isLoading = useClientLoading(status);
+
+  /** Название бастиона, а пока оно грузится — заглушка. */
+  const pageTitle = computed(() =>
+    isLoading.value ? undefined : bastion.value?.name,
   );
 
   /** Тот, кто ведёт бастион, может запустить его, пока тот в закладке. */
@@ -182,7 +194,7 @@
 <template>
   <NuxtLayout
     name="detail"
-    :title="bastion?.name"
+    :title="pageTitle"
   >
     <template #actions>
       <UButton
@@ -195,15 +207,12 @@
       </UButton>
     </template>
 
-    <div class="flex flex-col gap-6">
-      <div
-        v-if="isLoading"
-        class="flex flex-col gap-3"
-      >
-        <USkeleton class="h-8 w-1/3" />
+    <div class="flex flex-col gap-4">
+      <template v-if="isLoading">
+        <USkeleton class="h-32" />
 
-        <USkeleton class="h-40" />
-      </div>
+        <USkeleton class="h-72" />
+      </template>
 
       <UiResult
         v-else-if="status === 'error' || !bastion"
@@ -213,29 +222,32 @@
       />
 
       <template v-else>
-        <div class="flex flex-wrap items-center gap-3 text-sm text-muted">
-          <UBadge
-            v-if="isStatusShown"
-            :color="PLAYER_BASTION_STATUS_COLORS[bastion.status]"
-            variant="subtle"
-          >
-            {{ PLAYER_BASTION_STATUS_LABELS[bastion.status] }}
-          </UBadge>
+        <BastionOverview
+          :bastion
+          :activity="activity ?? undefined"
+          @updated="handleUpdated"
+        >
+          <template #actions>
+            <BastionActionsBar
+              :bastion
+              :activity="activity ?? undefined"
+              @updated="handleUpdated"
+            />
 
-          <span class="tabular-nums">
-            {{ BASTION_GAME_LABELS.turn }}: {{ bastion.turn }}
-          </span>
+            <UButton
+              v-if="canActivate"
+              icon="tabler:player-play"
+              :loading="isActivating"
+              @click.left.exact.prevent="activate"
+            >
+              {{ BASTION_DETAIL_LABELS.activate }}
+            </UButton>
 
-          <span class="tabular-nums">
-            {{ BASTION_GAME_LABELS.treasury }}: {{ bastion.treasuryGp }}
-            {{ BASTION_GAME_LABELS.gold }}
-          </span>
-
-          <div class="ml-auto flex flex-wrap gap-2">
             <UButton
               :to="planRoute"
               icon="tabler:map-2"
               variant="subtle"
+              class="sm:ml-auto"
             >
               {{ PLAN_LABELS.open }}
             </UButton>
@@ -253,17 +265,8 @@
                 {{ editButtonLabel }}
               </UButton>
             </UTooltip>
-
-            <UButton
-              v-if="canActivate"
-              icon="tabler:player-play"
-              :loading="isActivating"
-              @click.left.exact.prevent="activate"
-            >
-              {{ BASTION_DETAIL_LABELS.activate }}
-            </UButton>
-          </div>
-        </div>
+          </template>
+        </BastionOverview>
 
         <p
           v-if="canActivate"
@@ -272,62 +275,70 @@
           {{ BASTION_DETAIL_LABELS.activateHint }}
         </p>
 
-        <BastionActionsBar
-          :bastion
-          :activity="activity ?? undefined"
-          @updated="handleUpdated"
-        />
-
-        <BastionLastTurn
-          :bastion
-          :activity="activity ?? undefined"
-          @updated="handleUpdated"
-        />
-
-        <BastionPendingEvents
-          :bastion
-          :activity="activity ?? undefined"
-          @updated="handleUpdated"
-        />
-
-        <BastionGuests
-          :bastion
-          @updated="handleUpdated"
-        />
-
-        <BastionDefenseWalls
-          :bastion
-          :editing="isEditing"
-          @updated="handleUpdated"
-        />
-
-        <h2 class="text-base font-semibold text-highlighted">
-          {{ BASTION_DETAIL_LABELS.members }}
-        </h2>
-
-        <p
-          v-if="!bastion.members.length"
-          class="text-sm text-muted"
+        <div
+          class="grid gap-4"
+          :class="layoutClass"
         >
-          {{ BASTION_GAME_LABELS.noMembers }}
-        </p>
+          <div class="flex min-w-0 flex-col gap-4">
+            <BastionLastTurn
+              :bastion
+              :activity="activity ?? undefined"
+              @updated="handleUpdated"
+            />
 
-        <MemberFacilitiesCard
-          v-for="member in bastion.members"
-          :key="member.id"
-          :bastion
-          :member
-          :activity="activity ?? undefined"
-          :editing="isEditing"
-          @updated="handleUpdated"
-        />
+            <BastionPendingEvents
+              :bastion
+              :activity="activity ?? undefined"
+              @updated="handleUpdated"
+            />
 
-        <BastionJournal
-          v-if="bastion.status !== 'SETUP'"
-          :bastion
-          :activity="activity ?? undefined"
-          @updated="handleUpdated"
-        />
+            <h2
+              v-if="isMembersTitleShown"
+              class="text-base font-semibold text-highlighted"
+            >
+              {{ BASTION_DETAIL_LABELS.members }}
+            </h2>
+
+            <p
+              v-if="!bastion.members.length"
+              class="text-sm text-muted"
+            >
+              {{ BASTION_GAME_LABELS.noMembers }}
+            </p>
+
+            <MemberFacilitiesCard
+              v-for="member in bastion.members"
+              :key="member.id"
+              :bastion
+              :member
+              :activity="activity ?? undefined"
+              :editing="isEditing"
+              @updated="handleUpdated"
+            />
+          </div>
+
+          <aside
+            v-if="isJournalShown"
+            class="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:self-start"
+          >
+            <BastionGuests
+              :bastion
+              @updated="handleUpdated"
+            />
+
+            <BastionDefenseWalls
+              :bastion
+              :editing="isEditing"
+              @updated="handleUpdated"
+            />
+
+            <BastionJournal
+              :bastion
+              :activity="activity ?? undefined"
+              @updated="handleUpdated"
+            />
+          </aside>
+        </div>
       </template>
     </div>
   </NuxtLayout>

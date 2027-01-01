@@ -104,7 +104,7 @@ function getRequestToken(headers: Headers): string | undefined {
 }
 
 /**
- * Бастион из пути подключения `/bastion-plan-sync/<id>`.
+ * Бастион из пути подключения `/bastion-plan-sync/{id}`.
  *
  * @param url Адрес запроса.
  * @returns Идентификатор бастиона или undefined.

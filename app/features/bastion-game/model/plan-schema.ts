@@ -152,7 +152,6 @@ export const planResponseSchema = z.object({
   }),
 });
 
-export type PlanResponse = z.infer<typeof planResponseSchema>;
 export type RoomKind = (typeof ROOM_KINDS)[number];
 export type TowerShape = (typeof TOWER_SHAPES)[number];
 export type CellSide = (typeof CELL_SIDES)[number];

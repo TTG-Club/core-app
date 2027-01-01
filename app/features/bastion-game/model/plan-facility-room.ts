@@ -22,6 +22,7 @@ import {
   isFloorFurniture,
   sortFurnitureByLayer,
 } from './plan-geometry';
+import { findByFacilityUrl } from './utils';
 
 /** Сооружение, из которого ставится готовая комната. */
 export interface PlanFacilityRoomSource {
@@ -148,12 +149,8 @@ export function getFacilityFurniture(
 export function getDefaultFacilityFurniture(
   facilityUrl: string,
 ): ReadonlyArray<FurnitureKind> {
-  const key = Object.keys(PLAN_FACILITY_FURNITURE).find(
-    (name) => facilityUrl === name || facilityUrl.startsWith(`${name}-`),
-  );
-
   return (
-    (key ? PLAN_FACILITY_FURNITURE[key] : undefined)
+    findByFacilityUrl(PLAN_FACILITY_FURNITURE, facilityUrl)
     ?? PLAN_FACILITY_FURNITURE_DEFAULT
   );
 }

@@ -147,7 +147,6 @@
         v-if="isPending"
         color="warning"
         variant="outline"
-        size="sm"
       >
         {{ EVENT_LABELS.pending }}
       </UBadge>
@@ -190,7 +189,6 @@
       <UButton
         v-if="canPay"
         icon="tabler:coins"
-        size="sm"
         :loading="isRunning"
         :disabled="isPayDisabled"
         @click.left.exact.prevent="decide('PAY')"
@@ -209,7 +207,6 @@
             v-model="defenders"
             :min="1"
             :max="event.defenders"
-            size="sm"
             class="w-32"
           />
         </UFormField>
@@ -217,7 +214,6 @@
         <UButton
           v-if="event.defenders"
           icon="tabler:shield"
-          size="sm"
           :loading="isRunning"
           @click.left.exact.prevent="decide('SEND')"
         >
@@ -245,7 +241,6 @@
 
         <UButton
           icon="tabler:pencil"
-          size="sm"
           :loading="isRunning"
           :disabled="isRecordDisabled"
           @click.left.exact.prevent="decide('RECORD')"
@@ -256,7 +251,6 @@
 
       <UButton
         v-if="canRefuse"
-        size="sm"
         color="neutral"
         variant="subtle"
         :loading="isRunning"

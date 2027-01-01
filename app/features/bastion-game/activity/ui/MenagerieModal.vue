@@ -162,7 +162,6 @@
           <UButton
             v-if="canManage"
             icon="tabler:trash"
-            size="xs"
             color="error"
             variant="ghost"
             :disabled="isRunning"

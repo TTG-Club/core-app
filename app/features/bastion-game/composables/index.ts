@@ -1,5 +1,7 @@
 export * from './useBastionAction';
+export * from './useClientLoading';
 export * from './useFacilityCatalog';
+export * from './useFacilityDrawer';
 export * from './useGameBastions';
 export * from './useMyBastions';
 export * from './usePlanEditor';

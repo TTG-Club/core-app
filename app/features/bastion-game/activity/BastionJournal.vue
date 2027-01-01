@@ -12,6 +12,7 @@
   import {
     ACTIVITY_LABELS,
     BASTION_CARD_UI,
+    BASTION_JOURNAL_DEFAULT_TAB,
     BASTION_JOURNAL_TABS,
     cancelBastionOrder,
     EVENT_LABELS,
@@ -26,7 +27,8 @@
 
   /**
    * Журнал бастиона: приказы, события, ходы и казна. Приказ текущего хода можно
-   * отменить — цена вернётся в казну.
+   * отменить — цена вернётся в казну. Длинный журнал прокручивается внутри
+   * карточки: на широком экране она стоит сбоку от сооружений.
    */
   const { bastion, activity } = defineProps<{
     bastion: PlayerBastion;
@@ -110,8 +112,13 @@
 
     <UTabs
       :items="BASTION_JOURNAL_TABS"
+      :default-value="BASTION_JOURNAL_DEFAULT_TAB"
       variant="link"
-      :ui="{ list: 'justify-start', content: 'pt-3' }"
+      :ui="{
+        list: 'hidden-scrollbar justify-start overflow-x-auto',
+        trigger: 'shrink-0',
+        content: 'max-h-[60dvh] overflow-y-auto pt-3',
+      }"
     >
       <template #orders>
         <p
@@ -139,14 +146,12 @@
                 <UBadge
                   :color="ORDER_STATUS_COLORS[order.status]"
                   variant="subtle"
-                  size="sm"
                 >
                   {{ ACTIVITY_LABELS.status[order.status] }}
                 </UBadge>
 
                 <UButton
                   v-if="order.canCancel"
-                  size="xs"
                   color="neutral"
                   variant="ghost"
                   @click.left.exact.prevent="cancel(order.id)"
@@ -244,7 +249,6 @@
                 v-if="turn.maintain"
                 color="warning"
                 variant="subtle"
-                size="sm"
               >
                 {{ ACTIVITY_LABELS.maintain }}
               </UBadge>

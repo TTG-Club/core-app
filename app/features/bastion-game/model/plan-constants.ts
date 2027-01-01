@@ -262,15 +262,53 @@ export const PLAN_HIT_TOLERANCE = {
  * окон, радиус колонны.
  */
 export const PLAN_SHAPES = {
-  wallWidth: 0.18,
+  wallWidth: 0.14,
   towerWallWidth: 0.5,
-  doorLength: 0.7,
-  doorThickness: 0.26,
+  doorLength: 0.84,
+  doorThickness: 0.32,
+  /** Косяк двери вдоль стены и толщина створки. */
+  doorJamb: 0.14,
+  doorLeaf: 0.12,
+  /** Сторона замка на створке. */
+  doorLock: 0.14,
+  /** Кружок потайной двери, доля её толщины. */
+  secretDoorShare: 0.8,
   windowLength: 0.8,
   windowThickness: 0.18,
   columnRadius: 0.26,
   stepsPerCell: 3,
 } as const;
+
+/**
+ * Проёмы в толщинах стены: чуть шире неё, чтобы закрыть линию целиком.
+ */
+export const PLAN_OPENING_WIDTHS = {
+  door: 1.1,
+  window: 1.2,
+  arch: 1.3,
+  /** Столбик арки поперёк стены. */
+  archPost: 1.6,
+} as const;
+
+/** Винтовая лестница: доли радиуса и наибольшие размеры в клетках. */
+export const PLAN_SPIRAL = {
+  newel: 0.14,
+  newelShare: 0.25,
+  /** Радиус дуги со стрелкой. */
+  path: 0.62,
+  wing: 0.2,
+  wingShare: 0.3,
+  wingSpread: 0.6,
+} as const;
+
+/** Насколько толщина линий скалы падает к краю каймы, доля. */
+export const PLAN_ROCK_TAPER = 0.5;
+
+/** Радиус прута решётки, доля клетки. */
+export const PLAN_PORTCULLIS_BAR = 0.05;
+
+/** Толщина створки ворот защитной стены, доля клетки. */
+export const PLAN_GATE_LEAF = 0.12;
 
 /**
  * Насколько можно сдвинуть указатель с зажатой правой кнопкой, чтобы это
@@ -348,7 +386,12 @@ export const PLAN_TOOL_GROUPS: ReadonlyArray<ReadonlyArray<PlanToolOption>> = [
   ],
 ];
 
-/** Подсказка к инструменту под холстом. */
+/** Инструменты по коду: название и значок выбранного в боковой панели. */
+export const PLAN_TOOL_OPTIONS: ReadonlyMap<PlanTool, PlanToolOption> = new Map(
+  PLAN_TOOL_GROUPS.flat().map((option) => [option.tool, option]),
+);
+
+/** Подсказка к инструменту в боковой панели. */
 export const PLAN_TOOL_HINTS: Record<PlanTool, string> = {
   select:
     'Щёлкните объект, чтобы выбрать его; Shift+щелчок добавляет к выбору, рамка с пустого места выбирает всё внутри. Тяните выбранное, чтобы переставить. Delete удаляет выбранное, правая кнопка над несколькими комнатами открывает меню.',
@@ -621,10 +664,8 @@ export const PLAN_ALPHA = {
   gateBackground: 0.9,
   /** Выбранная комната и выбранные объекты. */
   selected: 0.16,
-  /** Сердцевина выбранной башни: светлее, чтобы штриховка не терялась. */
-  selectedTowerCore: 0.14,
   /** Пол комнаты цветом её сооружения. */
-  facilityTint: 0.08,
+  facilityTint: 0.14,
   /** Набросок комнаты или башни, пока жест не закончен. */
   preview: 0.15,
   /** Клетки, куда переедут перетаскиваемые объекты. */
@@ -648,6 +689,129 @@ export const PLAN_STROKE = {
   wall: 2.5,
   bold: 3,
 } as const;
+
+/**
+ * Рисунок «тушью», как на картах подземелий: скала вокруг помещений, тени стен
+ * и плиты пола. Размеры — в клетках.
+ */
+export const PLAN_INK = {
+  /** Расстояние между пучками штрихов скалы и случайный сдвиг, доля шага. */
+  tuftStep: 1.1,
+  tuftJitter: 0.8,
+  /** Штрихов в пучке, расстояние между ними и наибольшая половина длины. */
+  tuftStrokes: 9,
+  tuftGap: 0.2,
+  tuftReach: 1.1,
+  /** Зазор до соседнего пучка и насколько гуляют концы штрихов. */
+  tuftInset: 0.03,
+  tuftRagged: 0.14,
+  /** Разброс длины чёрточек и промежутков, доля. */
+  dashRagged: 0.6,
+  dashGapRagged: 0.8,
+  /** Ширина каймы скалы: на этом расстоянии от стены штрихи тают совсем. */
+  rockDepth: 1,
+  /** Доля каймы у самой стены, где штрихи ещё сплошные. */
+  rockSolid: 0.3,
+  /** Чёрточка, на которые распадается штрих: у стены и у края каймы. */
+  rockDash: [0.3, 0.05],
+  /** Промежуток между чёрточками у края каймы; у стены его нет. */
+  rockDashGap: 0.14,
+  /** Ступеней таяния от стены к краю каймы. */
+  rockTones: 8,
+  /** Тень стен: ширина полосы и шаг штрихов. */
+  shadeDepth: 0.34,
+  shadeStep: 0.09,
+  /** Тень предметов и колонн. */
+  objectShade: 0.13,
+  /** Короче этого штрих не рисуется. */
+  minStroke: 0.03,
+  /** Сторон у многоугольника вместо овала. */
+  ellipseSides: 48,
+  /** Тонкая линия снаружи стены: отступ от неё. */
+  contourGap: 0.07,
+  /** Плита пола: сторон клетки и сколько оттенков. */
+  slabSize: 2,
+  slabTones: 4,
+  /** Мазков кисти на клетку пола и их угол, радианы. */
+  brushStrokes: 3,
+  brushAngle: -0.5,
+  /** Длина мазка: наименьшая и наибольшая. */
+  brushLength: [0.3, 0.8],
+} as const;
+
+/** Пучок травы во дворе, доли клетки. */
+export const PLAN_GRASS = {
+  /** Где в клетке растёт пучок: отступ от угла и разброс. */
+  left: 0.2,
+  spreadX: 0.6,
+  top: 0.4,
+  spreadY: 0.45,
+  /** Наклон травинок и их высота. */
+  leans: [-0.1, 0, 0.1],
+  height: 0.2,
+  /** Во сколько раз верх травинки отклонён сильнее, чем корень. */
+  rootLean: 0.5,
+  tipLean: 1.4,
+} as const;
+
+/**
+ * Номера случайных величин рисунка: у каждой свой, иначе сдвиг пучка и его
+ * угол оказались бы связаны. Величины со списком занимают подряд несколько
+ * номеров, поэтому между ними оставлен запас.
+ */
+export const PLAN_INK_NOISE = {
+  tuftX: 0,
+  tuftY: 1,
+  tuftAngle: 2,
+  slabShift: 5,
+  slabTone: 6,
+  grassX: 7,
+  grassY: 8,
+  strokeStart: 10,
+  strokeEnd: 30,
+  brushLength: 40,
+  brushX: 50,
+  brushY: 60,
+} as const;
+
+/** Толщина линий рисунка тушью, в клетках: он масштабируется вместе с планом. */
+export const PLAN_INK_WIDTH = {
+  /** У стены; к краю каймы линия тоньше вдвое. */
+  rock: 0.05,
+  shade: 0.022,
+  contour: 0.025,
+  slab: 0.02,
+  brush: 0.05,
+  grass: 0.03,
+} as const;
+
+/** Прозрачность линий рисунка тушью. */
+export const PLAN_INK_ALPHA = {
+  rock: 0.6,
+  shade: 0.5,
+  contour: 0.75,
+  slab: 0.14,
+  brush: 0.045,
+  grass: 0.35,
+} as const;
+
+/** Сколько цвета линий подмешано в цвет листа, 0–1. */
+export const PLAN_INK_MIX = {
+  /** Земля двора. */
+  yard: 0.035,
+  floor: 0.13,
+  /** Разброс оттенка плит пола. */
+  slab: 0.075,
+  object: 0.24,
+  /** Сколько акцента в створке двери. */
+  door: 0.45,
+} as const;
+
+/** Подпись не мельче этого, экранных пикселей. */
+export const PLAN_LABEL_MIN_SIZE = 9;
+
+/** План на старте: поля вокруг него в клетках и наибольший масштаб. */
+export const PLAN_START_VIEW = { margin: 2, maxZoom: 2 } as const;
 
 /** Заметная линия сетки — каждые столько клеток (25 футов). */
 export const PLAN_GRID_MAJOR_STEP = 5;
@@ -702,13 +866,13 @@ export const PLAN_LABELS = {
   open: 'План бастиона',
   back: 'К бастиону',
   save: 'Сохранить',
-  saved: 'План сохранён',
   saveError: 'Не удалось сохранить план',
   loadError: 'Не удалось загрузить план',
-  unsaved: 'Есть несохранённые изменения',
+  unsaved: 'Не сохранено',
   saving: 'Сохраняю…',
   allSaved: 'Сохранено',
-  offline: 'Нет связи: соавторы не видят правок',
+  offline: 'Нет связи',
+  offlineHint: 'Соавторы не видят правок, пока связь не вернётся',
   participants: 'Сейчас рисуют',
   readOnly: 'Только просмотр',
   undo: 'Отменить',
@@ -717,7 +881,7 @@ export const PLAN_LABELS = {
   zoomOut: 'Мельче',
   centerPlan: 'Центрировать',
   level: 'Этаж',
-  levelsMenu: 'Этаж',
+  levelsMenu: 'Добавить или убрать этаж',
   addLevelUp: 'Добавить этаж выше',
   addLevelDown: 'Добавить подвал',
   removeLevel: 'Убрать этаж',
@@ -731,6 +895,7 @@ export const PLAN_LABELS = {
   roomFacility: 'Сооружение',
   noFacility: 'Без сооружения',
   roomArea: '{cells} кл. · {feet} кв. фт.',
+  roomCells: '{cells} кл.',
   removeRoom: 'Удалить',
   removeSelected: 'Удалить',
   mergeRooms: 'Объединить',
@@ -743,7 +908,6 @@ export const PLAN_LABELS = {
   area: '{used} / {max}',
   areaLabel: '{used} / {max} кл.',
   doorKind: 'Вид двери',
-  furnitureKind: 'Предмет',
   premiumFurniture: 'По подписке',
   premiumFurnitureLocked:
     'По подписке: доступно, когда подписка есть у владельца бастиона',

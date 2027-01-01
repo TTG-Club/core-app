@@ -62,13 +62,11 @@
       :maxlength="ORDER_RESULT_MAX_LENGTH"
       autoresize
       :placeholder="ACTIVITY_LABELS.resultPlaceholder"
-      size="sm"
       class="min-w-64 flex-1"
     />
 
     <UButton
       icon="tabler:check"
-      size="sm"
       :loading="isRunning"
       @click.left.exact.prevent="save"
     >
@@ -76,7 +74,6 @@
     </UButton>
 
     <UButton
-      size="sm"
       color="neutral"
       variant="ghost"
       @click.left.exact.prevent="isEditing = false"
@@ -88,7 +85,6 @@
   <UButton
     v-else
     icon="tabler:pencil"
-    size="xs"
     color="neutral"
     variant="ghost"
     class="self-start"

@@ -105,9 +105,29 @@
 
 <template>
   <section class="flex flex-col gap-3">
-    <h3 class="text-sm font-semibold text-highlighted">
-      {{ getRoomKindLabel(room) }}
-    </h3>
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex min-w-0 flex-col">
+        <h3 class="text-sm font-semibold text-highlighted">
+          {{ getRoomKindLabel(room) }}
+        </h3>
+
+        <span class="text-sm text-muted tabular-nums">{{ areaText }}</span>
+      </div>
+
+      <UTooltip
+        v-if="canEdit"
+        :text="PLAN_LABELS.removeRoom"
+      >
+        <UButton
+          icon="tabler:trash"
+          color="error"
+          variant="ghost"
+          class="shrink-0"
+          :aria-label="PLAN_LABELS.removeRoom"
+          @click.left.exact.prevent="emit('remove')"
+        />
+      </UTooltip>
+    </div>
 
     <UFormField :label="PLAN_LABELS.roomName">
       <UInput
@@ -146,21 +166,5 @@
         @update:model-value="changeFacility"
       />
     </UFormField>
-
-    <p class="text-sm text-muted tabular-nums">
-      {{ areaText }}
-    </p>
-
-    <UButton
-      v-if="canEdit"
-      icon="tabler:trash"
-      color="error"
-      variant="subtle"
-      size="sm"
-      class="self-start"
-      @click.left.exact.prevent="emit('remove')"
-    >
-      {{ PLAN_LABELS.removeRoom }}
-    </UButton>
   </section>
 </template>

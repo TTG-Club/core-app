@@ -9,10 +9,18 @@
     PlanSelection,
     PlanTool,
   } from '../../model';
-  import type { PlanCursor, PlanLayers, TextFactory } from '../renderer';
+  import type {
+    PlanCursor,
+    PlanLayers,
+    PlanScene,
+    TextFactory,
+  } from '../renderer';
+
+  import { isEqual } from 'es-toolkit';
 
   import { usePlanTheme } from '../../composables';
   import {
+    getLevelBounds,
     getLevelCenter,
     PLAN_CANVAS_TEXT,
     PLAN_CELL_PIXELS,
@@ -21,6 +29,7 @@
     PLAN_LONG_PRESS_MS,
     PLAN_PAN_MOUSE_BUTTONS,
     PLAN_START_FOCUS,
+    PLAN_START_VIEW,
     PLAN_TOUCH_HOLD_MS,
     PLAN_TOUCH_TOLERANCE,
     PLAN_WHEEL_ROTATE_MS,
@@ -28,7 +37,12 @@
     PLAN_ZOOM_MIN,
     PLAN_ZOOM_STEP,
   } from '../../model';
-  import { drawGrid, drawPlan } from '../renderer';
+  import {
+    drawGrid,
+    drawPlan,
+    drawPlanHints,
+    drawPlanPaper,
+  } from '../renderer';
 
   /**
    * Холст плана на WebGL (PixiJS). Рисует план и сообщает родителю точки
@@ -134,32 +148,64 @@
       : 'cursor-crosshair';
   });
 
-  /** Перерисовывает план с текущим масштабом. */
-  function render(): void {
-    if (!layers || !world || !createText) {
-      return;
-    }
+  /**
+   * Что сейчас нарисовано на холсте.
+   *
+   * @returns Сцена из свойств компонента.
+   */
+  function getScene(): PlanScene {
+    return {
+      document: props.document,
+      level: props.level,
+      tool: props.tool,
+      selection: props.selection,
+      facilityColors: props.facilityColors,
+      facilityAreas: props.facilityAreas,
+      preview: props.preview,
+      hoverPoint: props.hoverPoint,
+      cursors: props.cursors,
+      furnitureKind: props.furnitureKind,
+      furnitureRotation: props.furnitureRotation,
+      spiralSide: props.spiralSide,
+    };
+  }
 
-    drawPlan(
-      layers,
-      {
-        document: props.document,
-        level: props.level,
-        tool: props.tool,
-        selection: props.selection,
-        facilityColors: props.facilityColors,
-        facilityAreas: props.facilityAreas,
-        preview: props.preview,
-        hoverPoint: props.hoverPoint,
-        cursors: props.cursors,
-        furnitureKind: props.furnitureKind,
-        furnitureRotation: props.furnitureRotation,
-        spiralSide: props.spiralSide,
-      },
-      theme.value,
-      world.scale.x,
-      createText,
-    );
+  /** По чему нарисована бумага: те же комнаты второй раз не рисуются. */
+  let paperSource: unknown;
+
+  /**
+   * Перерисовывает бумагу: скалу, пол и тени стен. Штрихов на ней тысячи, а
+   * комнаты и цвета приходят новыми объектами на любую правку, даже на дверь,
+   * поэтому сравнивается содержимое, а не ссылки.
+   */
+  function renderPaper(): void {
+    const source = {
+      rooms: props.document.rooms,
+      level: props.level,
+      levels: props.document.levels,
+      facilityColors: props.facilityColors,
+      theme: theme.value,
+    };
+
+    if (layers && !isEqual(source, paperSource)) {
+      paperSource = source;
+      drawPlanPaper(layers, getScene(), theme.value);
+    }
+  }
+
+  /** Перерисовывает подсказки: выбранное, черновик жеста, указатели. */
+  function renderHints(): void {
+    if (layers && world && createText) {
+      drawPlanHints(layers, getScene(), theme.value, world.scale.x, createText);
+    }
+  }
+
+  /** Перерисовывает план и подсказки с текущим масштабом. */
+  function render(): void {
+    if (layers && world && createText) {
+      drawPlan(layers, getScene(), theme.value, world.scale.x, createText);
+      renderHints();
+    }
   }
 
   /**
@@ -666,6 +712,33 @@
     );
   }
 
+  /**
+   * Подбирает масштаб, при котором этаж виден целиком, и ставит его в центр.
+   * Пустой этаж остаётся в обычном масштабе.
+   */
+  function fitView(): void {
+    const bounds = getLevelBounds(props.document, props.level);
+
+    if (world && application && bounds) {
+      const { margin, maxZoom } = PLAN_START_VIEW;
+      const width = bounds.right - bounds.left + margin * 2;
+      const height = bounds.bottom - bounds.top + margin * 2;
+
+      world.scale.set(
+        Math.max(
+          PLAN_ZOOM_MIN,
+          Math.min(
+            maxZoom,
+            application.screen.width / (width * PLAN_CELL_PIXELS),
+            application.screen.height / (height * PLAN_CELL_PIXELS),
+          ),
+        ),
+      );
+    }
+
+    centerView();
+  }
+
   onMounted(async () => {
     const element = container.value;
 
@@ -696,12 +769,22 @@
 
     layers = {
       grid: new pixi.Graphics(),
+      paper: new pixi.Graphics(),
       content: new pixi.Graphics(),
-      overlay: new pixi.Graphics(),
       labels: new pixi.Container(),
+      overlay: new pixi.Graphics(),
+      overlayLabels: new pixi.Container(),
     };
 
-    world.addChild(layers.grid, layers.content, layers.labels, layers.overlay);
+    world.addChild(
+      layers.grid,
+      layers.paper,
+      layers.content,
+      layers.labels,
+      layers.overlay,
+      layers.overlayLabels,
+    );
+
     application.stage.addChild(world);
 
     const fontFamily = getComputedStyle(document.body).fontFamily;
@@ -746,7 +829,8 @@
     // resizeTo подгоняет размер только к следующему кадру; без этого на
     // телефоне план центрировался бы по размеру холста по умолчанию.
     application.resize();
-    centerView();
+    fitView();
+    renderPaper();
     render();
   });
 
@@ -757,24 +841,31 @@
     layers = undefined;
   });
 
-  // Сетка зависит только от темы, всё остальное перерисовывается на каждую
-  // правку — план небольшой, и полная перерисовка дешевле учёта изменений.
   watch(theme, (current) => {
     if (layers && application) {
       application.renderer.background.color = current.background;
       drawGrid(layers.grid, current);
+      renderPaper();
       render();
     }
   });
+
+  watch(() => [props.document, props.level, props.facilityColors], renderPaper);
 
   watch(
     () => [
       props.document,
       props.level,
-      props.tool,
       props.selection,
       props.facilityColors,
       props.facilityAreas,
+    ],
+    render,
+  );
+
+  watch(
+    () => [
+      props.tool,
       props.preview,
       props.hoverPoint,
       props.cursors,
@@ -782,7 +873,7 @@
       props.furnitureRotation,
       props.spiralSide,
     ],
-    render,
+    renderHints,
   );
 
   /** Кнопка «Центрировать»: середина нарисованного — в центр холста. */
@@ -797,7 +888,7 @@
 <template>
   <div
     ref="container"
-    class="relative h-full w-full touch-none overflow-hidden rounded-lg border border-default select-none"
+    class="relative h-full w-full touch-none overflow-hidden select-none"
     :class="cursor"
     @dragover="handleDragOver"
     @dragleave="handleDragLeave"

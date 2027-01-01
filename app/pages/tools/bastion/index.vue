@@ -6,7 +6,7 @@
   } from '~bastion-game/model';
 
   import { Role } from '~/shared/types';
-  import { useMyBastions } from '~bastion-game/composables';
+  import { useClientLoading, useMyBastions } from '~bastion-game/composables';
   import {
     BASTION_GAME_LABELS,
     BASTION_SHARE_LABELS,
@@ -93,9 +93,7 @@
     },
   });
 
-  const isLoading = computed(
-    () => status.value === 'pending' || status.value === 'idle',
-  );
+  const isLoading = useClientLoading(status);
 
   const counterText = computed(() =>
     fillTemplate(MY_BASTIONS_LABELS.counter, {

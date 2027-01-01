@@ -126,7 +126,6 @@
             v-if="lastTurn.maintain"
             color="warning"
             variant="subtle"
-            size="sm"
           >
             {{ ACTIVITY_LABELS.maintain }}
           </UBadge>
@@ -137,7 +136,7 @@
             icon="tabler:x"
             color="neutral"
             variant="ghost"
-            size="xs"
+            class="-my-1"
             :aria-label="LAST_TURN_LABELS.hide"
             @click.left.exact.prevent="hide"
           />

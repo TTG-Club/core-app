@@ -3,7 +3,11 @@
 
   import { fillTemplate } from '~bastions/model';
 
-  import { DEFENSE_WALL_LABELS, getTurnsLeftText } from '../model';
+  import {
+    BASTION_CARD_UI,
+    DEFENSE_WALL_LABELS,
+    getTurnsLeftText,
+  } from '../model';
   import { DefenseWallModal } from './ui';
 
   /**
@@ -60,13 +64,16 @@
 </script>
 
 <template>
-  <section
+  <UCard
     v-if="isVisible"
-    class="flex flex-col gap-2"
+    variant="subtle"
+    :ui="BASTION_CARD_UI"
   >
-    <h2 class="text-base font-semibold text-highlighted">
-      {{ DEFENSE_WALL_LABELS.title }}
-    </h2>
+    <template #header>
+      <h2 class="text-base font-semibold text-highlighted">
+        {{ DEFENSE_WALL_LABELS.title }}
+      </h2>
+    </template>
 
     <div class="flex flex-wrap items-center gap-3 text-sm">
       <span class="flex items-center gap-1.5 text-toned">
@@ -100,7 +107,6 @@
       >
         <UButton
           icon="tabler:wall"
-          size="sm"
           variant="subtle"
           :disabled="isBuilding"
           @click.left.exact.prevent="isBuildOpen = true"
@@ -116,5 +122,5 @@
       :bastion
       @updated="emit('updated', $event)"
     />
-  </section>
+  </UCard>
 </template>

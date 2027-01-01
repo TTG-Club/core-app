@@ -12,12 +12,12 @@
     giveBastionOrder,
     performBastionTurn,
   } from '../model';
-  import { TreasuryModal } from './ui';
 
   /**
-   * Действия запущенного бастиона: «Обслуживать» — мастеру и игрокам с
-   * доступом, ход и казна — только мастеру. «Обслуживать» отменяет приказы,
-   * которые сооружения ещё выполняют, — перед этим спрашивает подтверждение.
+   * Действия запущенного бастиона: ход — только мастеру, «Обслуживать» — мастеру
+   * и игрокам с доступом. «Обслуживать» отменяет приказы, которые сооружения ещё
+   * выполняют, — перед этим спрашивает подтверждение. Кнопки встают прямо в ряд
+   * действий `BastionOverview`, своей обёртки у них нет.
    */
   const { bastion, activity } = defineProps<{
     bastion: PlayerBastion;
@@ -31,7 +31,6 @@
   const { isRunning, run } = useBastionAction();
 
   const isTurnConfirmOpen = ref(false);
-  const isTreasuryOpen = ref(false);
   const isMaintainConfirmOpen = ref(false);
 
   const isActive = computed(() => bastion.status === 'ACTIVE');
@@ -123,10 +122,15 @@
 </script>
 
 <template>
-  <div
-    v-if="isActive"
-    class="flex flex-wrap items-center gap-2"
-  >
+  <template v-if="isActive">
+    <UButton
+      v-if="bastion.canManage"
+      icon="tabler:player-track-next"
+      @click.left.exact.prevent="isTurnConfirmOpen = true"
+    >
+      {{ ACTIVITY_LABELS.turn }}
+    </UButton>
+
     <UTooltip
       v-if="canMaintain"
       :text="ACTIVITY_LABELS.maintainHint"
@@ -135,12 +139,25 @@
         icon="tabler:tool"
         color="neutral"
         variant="subtle"
+        class="justify-center"
         :loading="isRunning"
         @click.left.exact.prevent="maintain"
       >
         {{ ACTIVITY_LABELS.maintainOrder }}
       </UButton>
     </UTooltip>
+
+    <ConfirmDialog
+      v-if="bastion.canManage"
+      v-model:open="isTurnConfirmOpen"
+      :title="turnTitle"
+      :description="turnDescription"
+      :confirm-label="ACTIVITY_LABELS.turn"
+      :cancel-label="ACTIVITY_LABELS.cancelAction"
+      confirm-icon="tabler:player-track-next"
+      :loading="isRunning"
+      @confirm="performTurn"
+    />
 
     <ConfirmDialog
       v-if="canMaintain"
@@ -154,40 +171,5 @@
       :loading="isRunning"
       @confirm="giveMaintain(true)"
     />
-
-    <template v-if="bastion.canManage">
-      <UButton
-        icon="tabler:coins"
-        color="neutral"
-        variant="subtle"
-        @click.left.exact.prevent="isTreasuryOpen = true"
-      >
-        {{ ACTIVITY_LABELS.treasury }}
-      </UButton>
-
-      <UButton
-        icon="tabler:player-track-next"
-        @click.left.exact.prevent="isTurnConfirmOpen = true"
-      >
-        {{ ACTIVITY_LABELS.turn }}
-      </UButton>
-
-      <ConfirmDialog
-        v-model:open="isTurnConfirmOpen"
-        :title="turnTitle"
-        :description="turnDescription"
-        :confirm-label="ACTIVITY_LABELS.turn"
-        :cancel-label="ACTIVITY_LABELS.cancelAction"
-        confirm-icon="tabler:player-track-next"
-        :loading="isRunning"
-        @confirm="performTurn"
-      />
-
-      <TreasuryModal
-        v-model:open="isTreasuryOpen"
-        :bastion
-        @updated="emit('updated', $event)"
-      />
-    </template>
-  </div>
+  </template>
 </template>

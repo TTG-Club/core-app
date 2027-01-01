@@ -228,7 +228,7 @@ export function getGameRoute(gameId: string): string {
  *
  * @param kind Что грузится.
  * @param id Бастион или токен ссылки «поделиться».
- * @returns Ключ вида `player-bastion-<id>`.
+ * @returns Ключ вида `player-bastion-{id}`.
  */
 export function getBastionDataKey(kind: BastionDataKind, id: string): string {
   return `${BASTION_DATA_KEYS[kind]}-${id}`;
@@ -268,7 +268,7 @@ export function getBestiaryRoute(url: string): string {
  * Ключ хранилища со скрытым ходом: свой у каждого бастиона.
  *
  * @param bastionId Бастион.
- * @returns Ключ в формате `bastion-game:last-turn-hidden:<id>`.
+ * @returns Ключ в формате `bastion-game:last-turn-hidden:{id}`.
  */
 export function getLastTurnHiddenKey(bastionId: string): string {
   return `${LAST_TURN_HIDDEN_STORAGE_KEY}:${bastionId}`;
@@ -450,4 +450,23 @@ export function canGiveBastionOrders(bastion: PlayerBastion): boolean {
     && (bastion.canManage
       || bastion.members.some((member) => member.canGiveOrders))
   );
+}
+
+/**
+ * Находит запись по адресу сооружения в справочнике: у адреса там хвост
+ * источника (`bedroom-dmg`), а в ключах его нет.
+ *
+ * @param entries Записи по началу адреса.
+ * @param facilityUrl Адрес сооружения.
+ * @returns Запись или undefined, если такого сооружения нет.
+ */
+export function findByFacilityUrl<Entry>(
+  entries: Record<string, Entry>,
+  facilityUrl: string,
+): Entry | undefined {
+  const key = Object.keys(entries).find(
+    (name) => facilityUrl === name || facilityUrl.startsWith(`${name}-`),
+  );
+
+  return key ? entries[key] : undefined;
 }

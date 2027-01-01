@@ -210,7 +210,6 @@ const facilitySchema = z.object({
   unavailableReason: z.string().nullish(),
   /** Наёмники, которых забрало событие и которым ещё ищут замену; null — все на месте. */
   hirelingsMissing: z.number().nullish(),
-  /** Шаблон готовой комнаты для текущего пространства; null — мебель расставит план. */
   /** Предметы интерьера из справочника; пусто — набор по виду сооружения. */
   furniture: z.array(z.enum(FURNITURE_KINDS)).nullish(),
 });

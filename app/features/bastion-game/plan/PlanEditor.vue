@@ -26,6 +26,7 @@
     canPlaceFacilityRoom,
     canRemoveLevel,
     createPaletteFacilities,
+    FACILITY_SKELETON_COUNT,
     FULL_TURN_DEGREES,
     getCellAt,
     getFacilityRoomCells,
@@ -65,7 +66,9 @@
     PlanParticipants,
     PlanRoomList,
     PlanRoomPanel,
+    PlanSaveBar,
     PlanToolbar,
+    PlanToolCard,
     PlanToolOptions,
   } from './ui';
 
@@ -394,27 +397,6 @@
     ),
   );
 
-  /** Состояние сохранения для значка рядом с кнопкой. */
-  const saveState = computed(() => {
-    if (!editor.canEdit.value) {
-      return { label: PLAN_LABELS.readOnly, color: 'neutral' as const };
-    }
-
-    if (!editor.isConnected.value) {
-      return { label: PLAN_LABELS.offline, color: 'warning' as const };
-    }
-
-    if (editor.isSaving.value) {
-      return { label: PLAN_LABELS.saving, color: 'neutral' as const };
-    }
-
-    if (editor.isDirty.value) {
-      return { label: PLAN_LABELS.unsaved, color: 'warning' as const };
-    }
-
-    return { label: PLAN_LABELS.allSaved, color: 'success' as const };
-  });
-
   /** Палец вместо мыши: подсказки без Shift, правой кнопки и колеса. */
   const isCoarsePointer = useMediaQuery(PLAN_COARSE_POINTER_QUERY);
 
@@ -463,9 +445,31 @@
       : '';
   });
 
-  // Комнаты этажа и сооружения на отдельных вкладках: вместе список не
-  // помещался в панель.
-  const sideTabs = [...PLAN_SIDE_TABS];
+  /** Сколько сооружений ещё не стоит на плане. */
+  const unplacedCount = computed(
+    () => facilities.value.filter((facility) => facility.used === 0).length,
+  );
+
+  /**
+   * Комнаты этажа и сооружения на отдельных вкладках: вместе список не
+   * помещался в панель. На вкладке сооружений — сколько ещё не на плане.
+   */
+  const sideTabs = computed(() =>
+    PLAN_SIDE_TABS.map((tab) =>
+      tab.value === 'facilities' && unplacedCount.value
+        ? { ...tab, badge: unplacedCount.value }
+        : { ...tab },
+    ),
+  );
+
+  /**
+   * Карточка инструмента уступает место выбранной комнате, когда у самого
+   * инструмента настроек нет: «Выбрать» только подсказывает.
+   */
+  const isToolCardShown = computed(
+    () =>
+      editor.canEdit.value && !(selectedRoom.value && tool.value === 'select'),
+  );
 
   const wallsBlocksText = computed(() =>
     wallLimit.value === undefined
@@ -474,6 +478,20 @@
           placed: editor.document.value.defenseWalls.length,
           limit: wallLimit.value,
         }),
+  );
+
+  /** План ещё загружается или ждёт общий документ соавторов. */
+  const isPlanLoading = computed(
+    () => editor.status.value === 'pending' || editor.status.value === 'idle',
+  );
+
+  /** Стена в панели — когда блоки куплены, стоят на плане или её рисуют. */
+  const isWallsShown = computed(
+    () =>
+      !isPlanLoading.value
+      && (tool.value === 'wall'
+        || !!wallLimit.value
+        || editor.document.value.defenseWalls.length > 0),
   );
 
   const isWallsOverLimit = computed(
@@ -788,8 +806,12 @@
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+  <div
+    class="flex flex-col overflow-hidden rounded-lg border border-default bg-muted lg:h-[calc(100dvh-6.5rem)] lg:min-h-[32rem]"
+  >
+    <header
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-default p-2"
+    >
       <PlanToolbar
         v-model:tool="tool"
         v-model:furniture-kind="furnitureKind"
@@ -803,45 +825,24 @@
         @redo="editor.redo"
       />
 
-      <div class="flex flex-wrap items-center gap-2">
-        <PlanLevelBar
-          v-model:level="level"
-          :levels
-          :can-edit="editor.canEdit.value"
-          :can-remove="canRemoveCurrentLevel"
-          @add="handleAddLevel"
-          @remove="handleRemoveLevel"
-        />
-
+      <div
+        class="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between"
+      >
         <PlanParticipants :participants="editor.participants.value" />
 
-        <!-- Высота как у кнопок и селекта размера sm: вся панель одной высоты -->
-        <UBadge
-          :color="saveState.color"
-          variant="subtle"
-          class="h-7"
-        >
-          {{ saveState.label }}
-        </UBadge>
-
-        <UTooltip
-          v-if="editor.canEdit.value"
-          :text="PLAN_LABELS.save"
-        >
-          <UButton
-            icon="tabler:device-floppy"
-            size="sm"
-            :aria-label="PLAN_LABELS.save"
-            :loading="editor.isSaving.value"
-            :disabled="!editor.isDirty.value"
-            @click.left.exact.prevent="editor.save"
-          />
-        </UTooltip>
+        <PlanSaveBar
+          class="max-sm:w-full max-sm:justify-between"
+          :can-edit="editor.canEdit.value"
+          :is-connected="editor.isConnected.value"
+          :is-saving="editor.isSaving.value"
+          :is-dirty="editor.isDirty.value"
+          @save="editor.save"
+        />
       </div>
-    </div>
+    </header>
 
-    <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div class="relative h-[70vh] min-h-[28rem]">
+    <div class="grid min-h-0 grow lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="relative h-[60dvh] min-h-96 lg:h-full lg:min-h-0">
         <UiResult
           v-if="editor.status.value === 'error'"
           status="error"
@@ -851,7 +852,7 @@
 
         <USkeleton
           v-else-if="editor.status.value !== 'success'"
-          class="h-full w-full"
+          class="h-full w-full rounded-none"
         />
 
         <ClientOnly v-else>
@@ -886,25 +887,33 @@
             :content="contextMenuContent"
           />
 
-          <div class="absolute top-2 right-2 flex gap-1">
-            <UTooltip :text="PLAN_LABELS.centerPlan">
-              <UButton
-                icon="tabler:focus-centered"
-                :aria-label="PLAN_LABELS.centerPlan"
-                color="neutral"
-                variant="outline"
-                size="xs"
-                @click.left.exact.prevent="centerPlan"
-              />
-            </UTooltip>
+          <!-- Что показано на холсте — слева, как показано — справа -->
+          <PlanLevelBar
+            v-model:level="level"
+            class="absolute top-3 left-3"
+            :levels
+            :can-edit="editor.canEdit.value"
+            :can-remove="canRemoveCurrentLevel"
+            @add="handleAddLevel"
+            @remove="handleRemoveLevel"
+          />
 
+          <UFieldGroup class="absolute top-3 right-3">
             <UButton
               icon="tabler:minus"
               :aria-label="PLAN_LABELS.zoomOut"
               color="neutral"
               variant="outline"
-              size="xs"
               @click.left.exact.prevent="zoom('out')"
+            />
+
+            <UButton
+              icon="tabler:focus-centered"
+              :title="PLAN_LABELS.centerPlan"
+              :aria-label="PLAN_LABELS.centerPlan"
+              color="neutral"
+              variant="outline"
+              @click.left.exact.prevent="centerPlan"
             />
 
             <UButton
@@ -912,13 +921,12 @@
               :aria-label="PLAN_LABELS.zoomIn"
               color="neutral"
               variant="outline"
-              size="xs"
               @click.left.exact.prevent="zoom('in')"
             />
-          </div>
+          </UFieldGroup>
 
           <p
-            class="pointer-events-none absolute right-2 bottom-2 left-2 rounded-md bg-default/80 px-2 py-1 text-xs text-muted"
+            class="pointer-events-none absolute right-3 bottom-3 left-3 rounded-md bg-default/80 px-2 py-1 text-xs text-muted lg:hidden"
           >
             {{ toolHint }}
           </p>
@@ -926,23 +934,28 @@
       </div>
 
       <aside
-        class="flex flex-col gap-5 rounded-lg border border-default bg-muted p-3"
+        class="flex flex-col divide-y divide-default border-default *:p-4 max-lg:border-t lg:min-h-0 lg:overflow-y-auto lg:border-l"
       >
-        <PlanToolOptions
-          v-if="editor.canEdit.value"
-          v-model:door-kind="doorKind"
-          v-model:stair-kind="stairKind"
-          v-model:stair-target="stairTarget"
-          v-model:stair-direction="stairDirection"
-          v-model:spiral-side="spiralSide"
-          v-model:corridor-width="corridorWidth"
-          v-model:furniture-rotation="furnitureRotation"
+        <PlanToolCard
+          v-if="isToolCardShown"
           :tool
-          :stair-level="stairLevel"
-          :has-level-above="hasLevelAbove"
-          :has-level-below="hasLevelBelow"
-          @rotate-furniture="rotateFurniture()"
-        />
+          :hint="toolHint"
+        >
+          <PlanToolOptions
+            v-model:door-kind="doorKind"
+            v-model:stair-kind="stairKind"
+            v-model:stair-target="stairTarget"
+            v-model:stair-direction="stairDirection"
+            v-model:spiral-side="spiralSide"
+            v-model:corridor-width="corridorWidth"
+            v-model:furniture-rotation="furnitureRotation"
+            :tool
+            :stair-level="stairLevel"
+            :has-level-above="hasLevelAbove"
+            :has-level-below="hasLevelBelow"
+            @rotate-furniture="rotateFurniture()"
+          />
+        </PlanToolCard>
 
         <PlanRoomPanel
           v-if="selectedRoom"
@@ -955,17 +968,30 @@
           @remove="deleteSelection"
         />
 
+        <!-- Пока план не готов, пустой список выглядел бы как пустой этаж -->
+        <div
+          v-if="isPlanLoading"
+          class="flex flex-col gap-2"
+        >
+          <USkeleton
+            v-for="index in FACILITY_SKELETON_COUNT"
+            :key="index"
+            class="h-9"
+          />
+        </div>
+
         <UTabs
+          v-else
           :items="sideTabs"
           :default-value="PLAN_DEFAULT_SIDE_TAB"
           variant="link"
-          size="sm"
           :ui="{ list: 'w-full', trigger: 'grow' }"
         >
           <template #rooms>
             <PlanRoomList
               v-model:selected="selectedRoomId"
               :rooms="levelRooms"
+              :facility-colors="facilityColors"
             />
           </template>
 
@@ -982,37 +1008,37 @@
         </UTabs>
 
         <section
-          v-if="wallsText || wallsBlocksText"
-          class="flex flex-col gap-1"
+          v-if="isWallsShown"
+          class="flex flex-col gap-1 text-sm"
         >
-          <h3 class="text-sm font-semibold text-highlighted">
+          <h3 class="font-semibold text-highlighted">
             {{ PLAN_LABELS.walls }}
           </h3>
 
           <p
             v-if="wallsBlocksText"
-            class="text-xs text-muted tabular-nums"
+            class="text-muted tabular-nums"
           >
             {{ wallsBlocksText }}
           </p>
 
           <p
             v-if="wallsText"
-            class="text-xs text-muted tabular-nums"
+            class="text-muted tabular-nums"
           >
             {{ wallsText }}
           </p>
 
           <p
             v-if="isWallsOverLimit"
-            class="text-xs text-error"
+            class="text-error"
           >
             {{ PLAN_LABELS.wallsOverLimit }}
           </p>
 
           <p
             v-if="wallsText"
-            :class="['text-xs', wallsEnclosedClass]"
+            :class="wallsEnclosedClass"
           >
             {{ wallsEnclosedText }}
           </p>

@@ -21,7 +21,7 @@ import {
   isBastionWalled,
   isPremiumFurniture,
   moveFurniture,
-  moveRoom,
+  moveObjects,
   paintDefenseGates,
   paintDefenseWall,
   parsePlanResponse,
@@ -103,7 +103,10 @@ describe('мебель на плане', () => {
 
     expect(eraseObjectAt(plan, 0, { x: 2.5, y: 2.5 }).furniture).toEqual([]);
 
-    const moved = moveRoom(plan, 'hall', { x: 3, y: 1 });
+    const moved = moveObjects(plan, [{ kind: 'room', id: 'hall' }], {
+      x: 3,
+      y: 1,
+    });
 
     expect(moved.furniture[0]).toMatchObject({ x: 5, y: 3 });
   });

@@ -33,7 +33,7 @@
       :text="participant.name"
     >
       <span
-        class="flex size-7 items-center justify-center rounded-full text-xs font-semibold text-inverted ring-2 ring-default"
+        class="flex size-8 items-center justify-center rounded-full text-xs font-semibold text-inverted ring-2 ring-default"
         :style="participant.style"
       >
         {{ participant.initial }}

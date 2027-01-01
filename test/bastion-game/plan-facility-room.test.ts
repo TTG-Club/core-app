@@ -184,7 +184,7 @@ describe('случайная расстановка мебели', () => {
           0,
           ['BED', 'CHEST', 'CHAIR'],
           createRandom(seed),
-        ).map(({ kind, x, y, rotation }) => [kind, x, y, rotation]),
+        ).map((piece) => [piece.kind, piece.x, piece.y, piece.rotation]),
       ),
     );
 

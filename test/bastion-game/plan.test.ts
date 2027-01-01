@@ -18,7 +18,7 @@ import {
   getOccupancy,
   getRectCells,
   getStairTargetLevel,
-  moveRoom,
+  moveObjects,
   paintCorridor,
   paintDefenseWall,
   parsePlanResponse,
@@ -216,7 +216,10 @@ describe('комнаты', () => {
       { type: 'DOOR', kind: 'LOCKED' },
     );
 
-    const plan = moveRoom(withDoor, 'cell', { x: 3, y: 2 });
+    const plan = moveObjects(withDoor, [{ kind: 'room', id: 'cell' }], {
+      x: 3,
+      y: 2,
+    });
 
     expect(plan.rooms[0]?.cells).toContainEqual({ x: 3, y: 2 });
 
@@ -228,7 +231,9 @@ describe('комнаты', () => {
   it('комнату нельзя сдвинуть на чужие клетки', () => {
     const plan = createHallPlan();
 
-    expect(moveRoom(plan, 'kitchen', { x: -1, y: 0 })).toBe(plan);
+    expect(
+      moveObjects(plan, [{ kind: 'room', id: 'kitchen' }], { x: -1, y: 0 }),
+    ).toBe(plan);
   });
 
   it('площадь сооружения складывается по всем его комнатам', () => {

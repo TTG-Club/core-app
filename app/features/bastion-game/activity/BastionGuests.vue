@@ -5,6 +5,7 @@
 
   import { useBastionAction } from '../composables';
   import {
+    BASTION_CARD_UI,
     BASTION_GUEST_ICONS,
     canGiveBastionOrders,
     dismissBastionGuest,
@@ -33,16 +34,30 @@
   const canDismiss = computed(() => canGiveBastionOrders(bastion));
 
   /**
-   * Подпись гостя: кто, сколько, с какого хода и когда уедет.
+   * Имя гостя; у группы — с числом: «Беженцы: 5».
+   *
+   * @param guest Гость.
+   * @returns Имя.
+   */
+  function getGuestName(guest: BastionGuest): string {
+    return guest.count > 1
+      ? fillTemplate(EVENT_LABELS.guestCount, {
+          name: guest.name,
+          count: guest.count,
+        })
+      : guest.name;
+  }
+
+  /**
+   * Сроки гостя: с какого хода он здесь и когда уедет.
    *
    * @param guest Гость.
    * @returns Подпись.
    */
   function getGuestTerms(guest: BastionGuest): string {
-    const terms = fillTemplate(
-      guest.count > 1 ? EVENT_LABELS.guestCount : EVENT_LABELS.guestTerms,
-      { name: guest.name, count: guest.count, turn: guest.arrivedOnTurn },
-    );
+    const terms = fillTemplate(EVENT_LABELS.guestTerms, {
+      turn: guest.arrivedOnTurn,
+    });
 
     return guest.leavesOnTurn
       ? terms
@@ -70,34 +85,46 @@
 </script>
 
 <template>
-  <section
+  <UCard
     v-if="guests.length"
-    class="flex flex-col gap-2"
+    variant="subtle"
+    :ui="BASTION_CARD_UI"
   >
-    <h2 class="text-base font-semibold text-highlighted">
-      {{ EVENT_LABELS.guestsTitle }}
-    </h2>
+    <template #header>
+      <h2 class="text-base font-semibold text-highlighted">
+        {{ EVENT_LABELS.guestsTitle }}
+      </h2>
+    </template>
 
-    <ul class="flex flex-wrap gap-2">
+    <ul class="flex flex-col gap-2">
       <li
         v-for="guest in guests"
         :key="guest.id"
-        class="flex items-center gap-2 rounded-lg bg-elevated/40 px-3 py-1.5 text-sm"
+        class="flex items-center gap-3 text-sm"
       >
-        <UTooltip :text="guest.kind.name">
-          <UIcon
-            :name="BASTION_GUEST_ICONS[guest.kind.value]"
-            class="size-4 text-info"
-          />
-        </UTooltip>
+        <!-- Значок стоит в строке имени, сроки идут под именем -->
+        <div class="flex min-w-0 grow items-start gap-2">
+          <UTooltip :text="guest.kind.name">
+            <UIcon
+              :name="BASTION_GUEST_ICONS[guest.kind.value]"
+              class="mt-0.5 size-4 shrink-0 text-info"
+            />
+          </UTooltip>
 
-        <span class="text-toned">{{ getGuestTerms(guest) }}</span>
+          <div class="flex min-w-0 flex-col">
+            <span class="font-medium text-highlighted">
+              {{ getGuestName(guest) }}
+            </span>
+
+            <span class="text-muted">{{ getGuestTerms(guest) }}</span>
+          </div>
+        </div>
 
         <UButton
           v-if="canDismiss"
-          size="xs"
           color="neutral"
-          variant="ghost"
+          variant="subtle"
+          class="shrink-0"
           :loading="isRunning"
           @click.left.exact.prevent="dismiss(guest.id)"
         >
@@ -105,5 +132,5 @@
         </UButton>
       </li>
     </ul>
-  </section>
+  </UCard>
 </template>

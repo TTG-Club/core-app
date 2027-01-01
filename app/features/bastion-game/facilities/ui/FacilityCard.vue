@@ -4,9 +4,9 @@
     PlayerBastionFacility,
   } from '../../model';
 
-  import { BastionFacilityDrawer } from '~bastions/drawer';
   import { fillTemplate } from '~bastions/model';
 
+  import { useFacilityDrawer } from '../../composables';
   import {
     ACTIVITY_LABELS,
     FACILITY_SETUP_LABELS,
@@ -16,6 +16,8 @@
     formatStableSpace,
     getArtisanToolIcon,
     getBastionFacilityRoute,
+    getConstructionText,
+    getFacilityIcon,
     getOrderSubject,
     getTurnsLeftText,
     isArtisanToolChoice,
@@ -23,10 +25,10 @@
   } from '../../model';
 
   /**
-   * Карточка сооружения персонажа: название открывает описание из справочника, пространство,
-   * наёмники, сделанные выборы и состояние требования. У сооружения
-   * с приказами видно, простаивает ли оно, и есть кнопка приказа; если
-   * приказ сейчас не отдать, подсказка объясняет почему.
+   * Карточка специализированного сооружения: название открывает описание из
+   * справочника, рядом пространство, наёмники и сделанные выборы. Строка
+   * состояния говорит, простаивает ли оно, чем занято или почему приказ сейчас
+   * не отдать — без наведения, которого на телефоне нет.
    */
   const {
     facility,
@@ -35,6 +37,7 @@
     canAct = false,
     canRemove = false,
     activeOrder = undefined,
+    areOrdersKnown = false,
     orderLock = undefined,
     bastionTurn = undefined,
   } = defineProps<{
@@ -49,6 +52,11 @@
     canRemove?: boolean;
     /** Приказ, который сооружение выполняет сейчас. */
     activeOrder?: BastionActivityOrder;
+    /**
+     * Журнал с приказами загружен: без него (просмотр по ссылке, загрузка)
+     * неизвестно, простаивает сооружение или нет, и утверждать это нельзя.
+     */
+    areOrdersKnown?: boolean;
     /** Почему приказы пока не отдаются вовсе — например, бастион в закладке. */
     orderLock?: string;
     /** Текущий ход бастиона: в этот ход неработающее сооружение приказов не принимает. */
@@ -64,23 +72,20 @@
     'remove': [];
   }>();
 
-  const overlay = useOverlay();
-
   // Описание открывается дровером поверх страницы бастиона; ссылка остаётся,
   // чтобы справочник можно было открыть и в новой вкладке.
-  const drawer = overlay.create(BastionFacilityDrawer, {
-    props: {
-      url: facility.facilityUrl,
-      onClose: () => drawer.close(),
-    },
-    destroyOnClose: true,
-  });
+  const { openFacilityDrawer } = useFacilityDrawer(facility.facilityUrl);
+
+  const facilityIcon = computed(() => getFacilityIcon(facility));
 
   const hasOrders = computed(() => facility.orders.length > 0);
 
-  /** Кнопка приказа видна тому, кто отдаёт приказы, или с объяснением, когда станет можно. */
+  /**
+   * Кнопка приказа видна тому, кто отдаёт приказы, или с объяснением, когда
+   * станет можно. Пока приказ выполняется, её нет: об этом говорит состояние.
+   */
   const isOrderVisible = computed(
-    () => hasOrders.value && (canAct || !!orderLock),
+    () => hasOrders.value && !activeOrder && (canAct || !!orderLock),
   );
 
   /** Сооружение не работает после события бастиона: почему и в какой ход. */
@@ -105,8 +110,7 @@
       || (canAct && facility.enlargeable)
       || canRemove
       || !!facility.menagerie
-      || !!facility.stable
-      || isUnavailableNow.value,
+      || !!facility.stable,
   );
 
   /** Почему приказ сейчас не отдать; undefined — можно. */
@@ -120,14 +124,12 @@
     }
 
     if (!facility.prerequisiteConfirmed) {
-      return ACTIVITY_LABELS.orderPrerequisite;
+      return canConfirm
+        ? ACTIVITY_LABELS.orderPrerequisiteManage
+        : ACTIVITY_LABELS.orderPrerequisite;
     }
 
-    if (isUnavailableNow.value) {
-      return unavailableText.value;
-    }
-
-    return activeOrder ? ACTIVITY_LABELS.orderBusy : undefined;
+    return isUnavailableNow.value ? unavailableText.value : undefined;
   });
 
   /** Чем сооружение занято: простаивает или выполняет приказ, сколько ходов осталось. */
@@ -149,25 +151,71 @@
       : fillTemplate(ACTIVITY_LABELS.busyOrder, values);
   });
 
-  const occupationClass = computed(() =>
-    activeOrder ? 'text-info' : 'text-muted',
+  const constructionText = computed(() =>
+    getConstructionText(facility, bastionTurn),
   );
 
-  /** Стройка или расширение: подпись с числом оставшихся ходов. */
-  const constructionText = computed(() => {
+  /**
+   * Состояние сооружения одной строкой. Сначала то, что мешает работать:
+   * стройка и простой после события, затем приказ, затем требование.
+   */
+  const state = computed(() => {
     if (facility.status === 'BUILDING') {
-      return fillTemplate(ACTIVITY_LABELS.building, {
-        left: getTurnsLeftText(facility.readyOnTurn, bastionTurn),
-      });
+      return {
+        text: constructionText.value,
+        icon: 'tabler:crane',
+        class: 'text-info',
+      };
     }
 
-    return facility.pendingSpace
-      ? fillTemplate(ACTIVITY_LABELS.enlarging, {
-          space: facility.pendingSpace.name,
-          left: getTurnsLeftText(facility.pendingReadyOnTurn, bastionTurn),
-        })
-      : '';
+    if (!hasOrders.value) {
+      return undefined;
+    }
+
+    if (isUnavailableNow.value) {
+      return {
+        text: unavailableText.value,
+        icon: 'tabler:tools-off',
+        class: 'text-warning',
+      };
+    }
+
+    if (activeOrder) {
+      return {
+        text: occupationText.value,
+        icon: 'tabler:progress',
+        class: 'text-info',
+      };
+    }
+
+    // В режиме редактирования требование с кнопкой показаны отдельной строкой
+    if (!facility.prerequisiteConfirmed && !orderLock) {
+      if (showPrerequisite) {
+        return undefined;
+      }
+
+      return {
+        text: orderBlocker.value ?? '',
+        icon: 'tabler:lock',
+        class: 'text-warning',
+      };
+    }
+
+    if (!areOrdersKnown) {
+      return undefined;
+    }
+
+    return {
+      text: occupationText.value,
+      icon: 'tabler:zzz',
+      class: 'text-muted',
+    };
   });
+
+  /** Расширение идёт отдельной строкой: сооружение при этом работает. */
+  const isEnlarging = computed(
+    () => facility.status === 'READY' && !!constructionText.value,
+  );
 
   /** Просит родителя переключить подтверждение требования. */
   function requestToggle(): void {
@@ -331,12 +379,21 @@
     class="flex flex-col gap-2 rounded-lg border border-default bg-elevated/40 p-3"
   >
     <!-- Счётчики людей и мест — в правом верхнем углу, рядом с названием -->
-    <div class="flex items-start justify-between gap-2">
-      <header class="flex min-w-0 flex-col gap-0.5">
+    <div class="flex items-start gap-3">
+      <span
+        class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10"
+      >
+        <UIcon
+          :name="facilityIcon"
+          class="size-5 text-primary"
+        />
+      </span>
+
+      <header class="flex min-w-0 grow flex-col gap-0.5">
         <ULink
           :to="getBastionFacilityRoute(facility.facilityUrl)"
           class="font-medium text-highlighted"
-          @click.left.exact.prevent="drawer.open()"
+          @click.left.exact.prevent="openFacilityDrawer"
         >
           {{ facility.name }}
         </ULink>
@@ -448,9 +505,14 @@
     </div>
 
     <p
-      v-if="constructionText"
-      class="text-xs text-info"
+      v-if="isEnlarging"
+      class="flex items-start gap-1.5 text-sm text-info"
     >
+      <UIcon
+        name="tabler:crane"
+        class="mt-0.5 size-4 shrink-0"
+      />
+
       {{ constructionText }}
     </p>
 
@@ -468,7 +530,6 @@
       <UBadge
         :color="prerequisiteColor"
         variant="subtle"
-        size="sm"
       >
         {{ prerequisiteStatus }}
       </UBadge>
@@ -477,7 +538,6 @@
 
       <UButton
         v-if="canConfirm"
-        size="xs"
         color="neutral"
         variant="ghost"
         @click.left.exact.prevent="requestToggle"
@@ -486,56 +546,44 @@
       </UButton>
     </div>
 
-    <div
-      v-if="hasOrders"
-      class="flex flex-wrap items-center gap-2"
+    <p
+      v-if="state"
+      class="flex items-start gap-1.5 text-sm"
+      :class="state.class"
     >
-      <span
-        v-if="hasOrders"
-        class="text-xs"
-        :class="occupationClass"
-      >
-        {{ occupationText }}
-      </span>
-    </div>
+      <!-- Ключ обязателен: при смене имени до загрузки первого значка Nuxt Icon
+        рисует прежний значок под новым именем -->
+      <UIcon
+        :key="state.icon"
+        :name="state.icon"
+        class="mt-0.5 size-4 shrink-0"
+      />
+
+      {{ state.text }}
+    </p>
 
     <footer
       v-if="hasActions"
-      class="mt-auto flex flex-wrap items-center gap-1 border-t border-default pt-2"
+      class="mt-auto flex flex-wrap items-center gap-2 pt-1"
     >
       <UTooltip
-        v-if="isUnavailableNow"
-        :text="unavailableText"
-      >
-        <UBadge
-          icon="tabler:tools-off"
-          color="warning"
-          variant="subtle"
-          size="sm"
-        >
-          {{ ACTIVITY_LABELS.unavailableBadge }}
-        </UBadge>
-      </UTooltip>
-
-      <UTooltip
-        v-else-if="isOrderVisible"
+        v-if="isOrderVisible"
         :text="orderBlocker"
         :disabled="!orderBlocker"
       >
         <UButton
-          size="xs"
+          icon="tabler:send"
           variant="subtle"
           :disabled="!!orderBlocker"
           @click.left.exact.prevent="emit('order')"
         >
-          {{ ACTIVITY_LABELS.giveOrder }}
+          {{ ACTIVITY_LABELS.submitOrder }}
         </UButton>
       </UTooltip>
 
       <UButton
         v-if="facility.menagerie"
         icon="tabler:paw"
-        size="xs"
         color="neutral"
         variant="subtle"
         @click.left.exact.prevent="emit('menagerie')"
@@ -546,7 +594,6 @@
       <UButton
         v-if="facility.stable"
         icon="tabler:horse"
-        size="xs"
         color="neutral"
         variant="subtle"
         @click.left.exact.prevent="emit('stable')"
@@ -557,7 +604,6 @@
       <UButton
         v-if="canAct && facility.enlargeable"
         icon="tabler:arrows-maximize"
-        size="xs"
         color="neutral"
         variant="subtle"
         @click.left.exact.prevent="emit('enlarge')"
@@ -568,7 +614,6 @@
       <UButton
         v-if="canRemove"
         icon="tabler:bulldozer"
-        size="xs"
         color="error"
         variant="ghost"
         class="ml-auto"

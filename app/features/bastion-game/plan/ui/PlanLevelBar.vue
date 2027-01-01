@@ -56,15 +56,15 @@
 </script>
 
 <template>
-  <div class="flex items-center gap-1">
+  <UFieldGroup>
     <USelect
       id="plan-level"
       v-model="level"
       :items="levelOptions"
       value-key="value"
       :aria-label="PLAN_LABELS.level"
-      size="sm"
-      class="w-32"
+      icon="tabler:stack-2"
+      class="w-36"
     />
 
     <UDropdownMenu
@@ -75,10 +75,9 @@
         icon="tabler:plus"
         color="neutral"
         variant="outline"
-        size="sm"
-      >
-        {{ PLAN_LABELS.levelsMenu }}
-      </UButton>
+        :title="PLAN_LABELS.levelsMenu"
+        :aria-label="PLAN_LABELS.levelsMenu"
+      />
     </UDropdownMenu>
-  </div>
+  </UFieldGroup>
 </template>

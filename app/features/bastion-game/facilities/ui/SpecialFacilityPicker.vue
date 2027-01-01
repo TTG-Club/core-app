@@ -10,27 +10,73 @@
 
   import {
     canAddSpecial,
-    countSelected,
+    FACILITY_FILTER_ALL,
     FACILITY_SETUP_LABELS,
+    filterSpecialFacilities,
     getCatalogFacilityChoices,
     getCatalogFacilityDetails,
+    getFacilityOrderOptions,
+    groupFacilitiesByLevel,
+    limitChoiceOptions,
   } from '../../model';
+  import SpecialFacilitySlots from './SpecialFacilitySlots.vue';
 
   /**
-   * Список специализированных сооружений, доступных персонажу, с кнопками
-   * «Добавить» и выборами для уже добавленных (тип сада и т.п.).
+   * Каталог специализированных сооружений, доступных персонажу: места по
+   * лимиту, поиск с фильтрами и карточки по уровням. Выборы добавленного
+   * сооружения (тип сада и т.п.) — в его карточке.
    */
-  const { facilities, limit } = defineProps<{
+  const { facilities, limit, idPrefix } = defineProps<{
     facilities: ReadonlyArray<CatalogFacility>;
     limit: number;
+    /** Префикс id полей: на странице может быть несколько форм. */
+    idPrefix: string;
   }>();
 
   const draft = defineModel<FacilitySetupDraft>({ required: true });
 
-  const counterText = computed(() =>
-    fillTemplate(FACILITY_SETUP_LABELS.specialCounter, {
-      count: draft.value.special.length,
-      limit,
+  const levels = computed(() =>
+    groupFacilitiesByLevel(facilities).map((group) => String(group.level)),
+  );
+
+  const query = ref('');
+  const order = ref<string>(FACILITY_FILTER_ALL);
+  const withoutPrerequisite = ref(false);
+
+  /** Уровень, выбранный в фильтре; пока не трогали — не задан. */
+  const selectedLevel = ref<string>();
+
+  /**
+   * Открытый уровень каталога. На высоких уровнях карточек больше
+   * шестидесяти, поэтому сначала показан один уровень, а «Все» — по выбору.
+   */
+  const activeLevel = computed(() => {
+    const level = selectedLevel.value ?? levels.value[0];
+
+    return level && levels.value.includes(level) ? level : FACILITY_FILTER_ALL;
+  });
+
+  const isLevelFilterShown = computed(() => levels.value.length > 1);
+
+  const levelItems = computed(() => [
+    ...levels.value.map((level) => ({ label: level, value: level })),
+    { label: FACILITY_SETUP_LABELS.levelAll, value: FACILITY_FILTER_ALL },
+  ]);
+
+  const orderItems = computed(() => [
+    { label: FACILITY_SETUP_LABELS.orderAll, value: FACILITY_FILTER_ALL },
+    ...getFacilityOrderOptions(facilities),
+  ]);
+
+  const filteredFacilities = computed(() =>
+    filterSpecialFacilities(facilities, {
+      query: query.value,
+      level:
+        activeLevel.value === FACILITY_FILTER_ALL
+          ? undefined
+          : Number(activeLevel.value),
+      order: order.value === FACILITY_FILTER_ALL ? undefined : order.value,
+      withoutPrerequisite: withoutPrerequisite.value,
     }),
   );
 
@@ -48,22 +94,83 @@
     );
   }
 
-  /** Строки списка: всё, что шаблон спрашивает у сооружения, посчитано один раз. */
-  const rows = computed(() =>
-    facilities.map((facility) => {
-      const selectedCount = countSelected(draft.value, facility.url);
+  /**
+   * Карточка каталога: всё, что шаблон спрашивает у сооружения, посчитано
+   * один раз.
+   *
+   * @param facility Сооружение справочника.
+   * @returns Данные карточки.
+   */
+  function createCard(facility: CatalogFacility) {
+    const selections = getSelections(facility);
+    const isSelected = selections.length > 0;
+    const name = facility.name.rus;
 
-      return {
-        facility,
-        details: getCatalogFacilityDetails(facility),
-        choices: getCatalogFacilityChoices(facility),
-        selectedCount,
-        isAddShown: !!facility.repeatable || !selectedCount,
-        canAdd: canAddSpecial(draft.value, facility, limit),
-        selections: getSelections(facility),
-      };
-    }),
+    return {
+      facility,
+      selections,
+      isSelected,
+      details: getCatalogFacilityDetails(facility),
+      // Выбор без вариантов на старте (count = 0) заполнить нельзя
+      choices: getCatalogFacilityChoices(facility).filter(
+        (choice) => choice.count > 0,
+      ),
+      countLabel:
+        selections.length > 1
+          ? fillTemplate(FACILITY_SETUP_LABELS.selectedTimes, {
+              count: selections.length,
+            })
+          : '',
+      isAddShown: !!facility.repeatable || !isSelected,
+      canAdd: canAddSpecial(draft.value, facility, limit),
+      cardClass: isSelected
+        ? 'border-primary/50 bg-primary/5'
+        : 'border-default',
+      addLabel: fillTemplate(FACILITY_SETUP_LABELS.addNamed, { name }),
+      removeLabel: fillTemplate(FACILITY_SETUP_LABELS.removeNamed, { name }),
+    };
+  }
+
+  const groups = computed(() =>
+    groupFacilitiesByLevel(filteredFacilities.value).map((group) => ({
+      level: group.level,
+      title: fillTemplate(FACILITY_SETUP_LABELS.levelGroup, {
+        level: group.level,
+      }),
+      cards: group.facilities.map(createCard),
+    })),
   );
+
+  /**
+   * Меняет строку поиска. Ищут по всему каталогу, поэтому фильтр уровня
+   * снимается: иначе сооружение другого уровня «не нашлось» бы.
+   *
+   * @param value Строка поиска.
+   */
+  function search(value: string): void {
+    query.value = value;
+
+    if (value.trim()) {
+      selectedLevel.value = FACILITY_FILTER_ALL;
+    }
+  }
+
+  /**
+   * Переключает уровень каталога.
+   *
+   * @param value Уровень или «все».
+   */
+  function selectLevel(value: string | number): void {
+    selectedLevel.value = String(value);
+  }
+
+  /** Снимает все фильтры. */
+  function resetFilter(): void {
+    query.value = '';
+    order.value = FACILITY_FILTER_ALL;
+    withoutPrerequisite.value = false;
+    selectedLevel.value = FACILITY_FILTER_ALL;
+  }
 
   /**
    * Добавляет сооружение в черновик.
@@ -81,23 +188,28 @@
   }
 
   /**
-   * Удаляет последний добавленный экземпляр сооружения из черновика.
+   * Убирает сооружение из черновика.
+   *
+   * @param index Позиция в черновике.
+   */
+  function removeAt(index: number): void {
+    draft.value = {
+      ...draft.value,
+      special: draft.value.special.filter((_, position) => position !== index),
+    };
+  }
+
+  /**
+   * Убирает последний добавленный экземпляр сооружения.
    *
    * @param facility Сооружение справочника.
    */
   function remove(facility: CatalogFacility): void {
     const last = getSelections(facility).at(-1);
 
-    if (!last) {
-      return;
+    if (last) {
+      removeAt(last.index);
     }
-
-    draft.value = {
-      ...draft.value,
-      special: draft.value.special.filter(
-        (_, position) => position !== last.index,
-      ),
-    };
   }
 
   /**
@@ -135,7 +247,7 @@
               ...selection,
               choices: {
                 ...selection.choices,
-                [choice.name]: options.slice(0, choice.count),
+                [choice.name]: limitChoiceOptions(options, choice.count),
               },
             }
           : selection,
@@ -145,93 +257,170 @@
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-sm text-muted tabular-nums">{{ counterText }}</span>
-    </div>
-
+  <div class="@container">
     <div
-      v-for="{
-        facility,
-        details,
-        choices,
-        selectedCount,
-        isAddShown,
-        canAdd,
-        selections,
-      } in rows"
-      :key="facility.url"
-      class="flex flex-col gap-2 rounded-lg border border-default p-3"
+      class="flex flex-col gap-4 @3xl:grid @3xl:grid-cols-[14rem_1fr] @3xl:gap-6"
     >
-      <div class="flex flex-wrap items-start justify-between gap-2">
-        <div class="flex min-w-0 flex-col">
-          <span class="font-medium text-highlighted">
-            {{ facility.name.rus }}
-          </span>
+      <!-- На широком экране места и фильтры стоят сбоку и не уезжают вместе со
+        списком, на узком идут над ним -->
+      <div
+        class="flex flex-col gap-4 self-stretch @3xl:sticky @3xl:top-0 @3xl:self-start"
+      >
+        <SpecialFacilitySlots
+          :selections="draft.special"
+          :facilities
+          :limit
+          @remove="removeAt"
+        />
 
-          <span class="text-xs text-muted">{{ details }}</span>
+        <div class="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-1">
+          <UInput
+            :id="`${idPrefix}-search`"
+            :model-value="query"
+            icon="tabler:search"
+            :placeholder="FACILITY_SETUP_LABELS.searchPlaceholder"
+            :aria-label="FACILITY_SETUP_LABELS.searchPlaceholder"
+            @update:model-value="search"
+          />
 
-          <span
-            v-if="facility.prerequisite"
-            class="text-xs text-warning"
+          <USelect
+            :id="`${idPrefix}-order`"
+            v-model="order"
+            :items="orderItems"
+            value-key="value"
+            :aria-label="FACILITY_SETUP_LABELS.orderFilter"
+          />
+
+          <UFormField
+            v-if="isLevelFilterShown"
+            :label="FACILITY_SETUP_LABELS.levelFilter"
           >
-            {{ FACILITY_SETUP_LABELS.prerequisite }}:
-            {{ facility.prerequisite.name }}
-          </span>
-        </div>
+            <UTabs
+              :model-value="activeLevel"
+              :items="levelItems"
+              :content="false"
+              :aria-label="FACILITY_SETUP_LABELS.levelFilter"
+              @update:model-value="selectLevel"
+            />
+          </UFormField>
 
-        <div class="flex shrink-0 items-center gap-2">
-          <UButton
-            v-if="isAddShown"
-            icon="tabler:plus"
-            size="sm"
-            variant="subtle"
-            :disabled="!canAdd"
-            @click.left.exact.prevent="add(facility)"
-          >
-            {{ FACILITY_SETUP_LABELS.add }}
-            <template v-if="selectedCount > 0">
-              ({{ selectedCount }})
-            </template>
-          </UButton>
-
-          <UButton
-            v-if="selectedCount > 0"
-            icon="tabler:trash"
-            color="error"
-            variant="subtle"
-            size="sm"
-            @click.left.exact.prevent="remove(facility)"
-          >
-            {{ FACILITY_SETUP_LABELS.remove }}
-          </UButton>
+          <USwitch
+            :id="`${idPrefix}-without-prerequisite`"
+            v-model="withoutPrerequisite"
+            class="self-center @lg:self-end @lg:pb-2 @3xl:pb-0"
+            :label="FACILITY_SETUP_LABELS.withoutPrerequisite"
+          />
         </div>
       </div>
 
-      <template v-if="choices.length">
+      <div class="flex min-w-0 flex-col gap-4">
         <div
-          v-for="{ index, selection } in selections"
-          :key="index"
-          class="flex flex-wrap items-end gap-2 border-l-2 border-primary/60 pl-3"
+          v-if="!groups.length"
+          class="flex flex-col items-center gap-3 rounded-lg border border-dashed border-default p-6"
         >
-          <UFormField
-            v-for="choice in choices"
-            :key="choice.name"
-            :label="choice.name"
-            class="min-w-48 flex-1"
+          <p class="text-sm text-muted">
+            {{ FACILITY_SETUP_LABELS.nothingFound }}
+          </p>
+
+          <UButton
+            icon="tabler:filter-off"
+            color="neutral"
+            variant="subtle"
+            @click.left.exact.prevent="resetFilter"
           >
-            <USelectMenu
-              :model-value="getChoiceValue(selection, choice.name)"
-              :items="choice.items"
-              :placeholder="FACILITY_SETUP_LABELS.choicePlaceholder"
-              value-key="value"
-              multiple
-              class="w-full"
-              @update:model-value="setChoice(index, choice, $event)"
-            />
-          </UFormField>
+            {{ FACILITY_SETUP_LABELS.resetFilter }}
+          </UButton>
         </div>
-      </template>
+
+        <section
+          v-for="group in groups"
+          :key="group.level"
+          class="flex flex-col gap-2"
+        >
+          <h4 class="text-sm font-medium text-muted">
+            {{ group.title }}
+          </h4>
+
+          <ul class="grid gap-2 @lg:grid-cols-2">
+            <li
+              v-for="card in group.cards"
+              :key="card.facility.url"
+              class="flex flex-col gap-2 rounded-lg border p-3 transition-colors"
+              :class="card.cardClass"
+            >
+              <div class="flex items-start gap-2">
+                <div class="flex min-w-0 grow flex-col gap-0.5">
+                  <span class="text-sm font-medium text-highlighted">
+                    {{ card.facility.name.rus }}
+                    <span
+                      v-if="card.countLabel"
+                      class="text-primary tabular-nums"
+                    >
+                      {{ card.countLabel }}
+                    </span>
+                  </span>
+
+                  <span class="text-xs text-muted">{{ card.details }}</span>
+
+                  <span
+                    v-if="card.facility.prerequisite"
+                    class="text-xs text-muted"
+                  >
+                    <span class="text-warning"
+                      >{{ FACILITY_SETUP_LABELS.prerequisite }}:</span
+                    >
+                    {{ card.facility.prerequisite.name }}
+                  </span>
+                </div>
+
+                <div class="flex shrink-0 gap-1">
+                  <UButton
+                    v-if="card.isSelected"
+                    icon="tabler:trash"
+                    color="error"
+                    variant="subtle"
+                    :aria-label="card.removeLabel"
+                    @click.left.exact.prevent="remove(card.facility)"
+                  />
+
+                  <UButton
+                    v-if="card.isAddShown"
+                    icon="tabler:plus"
+                    variant="subtle"
+                    :disabled="!card.canAdd"
+                    :aria-label="card.addLabel"
+                    @click.left.exact.prevent="add(card.facility)"
+                  />
+                </div>
+              </div>
+
+              <template v-if="card.choices.length">
+                <div
+                  v-for="{ index, selection } in card.selections"
+                  :key="index"
+                  class="flex flex-col gap-2"
+                >
+                  <UFormField
+                    v-for="choice in card.choices"
+                    :key="choice.name"
+                    :label="choice.name"
+                  >
+                    <USelectMenu
+                      :model-value="getChoiceValue(selection, choice.name)"
+                      :items="choice.items"
+                      :placeholder="FACILITY_SETUP_LABELS.choicePlaceholder"
+                      value-key="value"
+                      multiple
+                      class="w-full"
+                      @update:model-value="setChoice(index, choice, $event)"
+                    />
+                  </UFormField>
+                </div>
+              </template>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   </div>
 </template>

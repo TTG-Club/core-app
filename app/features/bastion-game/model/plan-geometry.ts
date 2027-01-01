@@ -778,7 +778,7 @@ export function getRoomLabelPoint(room: PlanRoom): PlanCell | undefined {
 }
 
 /** Прямоугольник в клетках: левый верхний и правый нижний края. */
-interface PlanBounds {
+export interface PlanBounds {
   left: number;
   top: number;
   right: number;
@@ -796,18 +796,17 @@ function getCellBounds(cell: PlanCell): PlanBounds {
 }
 
 /**
- * Середина всего, что нарисовано на этаже: комнат, защитной стены, лестниц,
- * колонн и предметов интерьера. Сюда смотрят на старте и по кнопке
- * «Центрировать».
+ * Края всего, что нарисовано на этаже: комнат, защитной стены, лестниц,
+ * колонн и предметов интерьера.
  *
  * @param document План.
  * @param level Этаж.
- * @returns Точка в клетках или undefined на пустом этаже.
+ * @returns Прямоугольник в клетках или undefined на пустом этаже.
  */
-export function getLevelCenter(
+export function getLevelBounds(
   document: PlanDocument,
   level: number,
-): PlanCell | undefined {
+): PlanBounds | undefined {
   /**
    * Лежит ли объект на нужном этаже.
    *
@@ -850,10 +849,67 @@ export function getLevelCenter(
     return undefined;
   }
 
-  const left = Math.min(...bounds.map((box) => box.left));
-  const top = Math.min(...bounds.map((box) => box.top));
-  const right = Math.max(...bounds.map((box) => box.right));
-  const bottom = Math.max(...bounds.map((box) => box.bottom));
+  return {
+    left: Math.min(...bounds.map((box) => box.left)),
+    top: Math.min(...bounds.map((box) => box.top)),
+    right: Math.max(...bounds.map((box) => box.right)),
+    bottom: Math.max(...bounds.map((box) => box.bottom)),
+  };
+}
 
-  return { x: (left + right) / 2, y: (top + bottom) / 2 };
+/**
+ * Середина этажа: сюда смотрят на старте и по кнопке «Центрировать».
+ *
+ * @param document План.
+ * @param level Этаж.
+ * @returns Точка в клетках или undefined на пустом этаже.
+ */
+export function getLevelCenter(
+  document: PlanDocument,
+  level: number,
+): PlanCell | undefined {
+  const bounds = getLevelBounds(document, level);
+
+  return bounds
+    ? {
+        x: (bounds.left + bounds.right) / 2,
+        y: (bounds.top + bounds.bottom) / 2,
+      }
+    : undefined;
+}
+
+/**
+ * Сколько клеток комнаты подряд лежит в строке под подписью: шире подписи
+ * быть нельзя, иначе она наползёт на стены.
+ *
+ * @param room Комната.
+ * @param point Середина подписи.
+ * @returns Ширина в клетках.
+ */
+export function getRoomLabelWidth(room: PlanRoom, point: PlanCell): number {
+  if (room.shape) {
+    const offset = point.y - room.shape.cy;
+
+    return 2 * Math.sqrt(Math.max(0, room.shape.r ** 2 - offset ** 2));
+  }
+
+  const row = Math.floor(point.y);
+
+  const columns = new Set(
+    room.cells.filter((cell) => cell.y === row).map((cell) => cell.x),
+  );
+
+  let left = Math.floor(point.x);
+  let right = left;
+
+  while (columns.has(left - 1)) {
+    left--;
+  }
+
+  while (columns.has(right)) {
+    right++;
+  }
+
+  // Подпись стоит посередине: считается ближний к ней край.
+  return 2 * Math.min(point.x - left, right - point.x);
 }

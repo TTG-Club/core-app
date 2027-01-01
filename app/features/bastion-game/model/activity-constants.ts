@@ -3,6 +3,7 @@ import type { TabsItem } from '@nuxt/ui';
 import type {
   BastionEventType,
   BastionGuestKind,
+  BastionOrderCode,
   FacilitySpaceCode,
   LedgerReason,
 } from './schema';
@@ -58,6 +59,20 @@ export const ORDER_STATUS_COLORS = {
   COMPLETED: 'success',
   CANCELLED: 'neutral',
 } as const;
+
+/** Значок сооружения — по приказу, который оно выполняет. */
+export const BASTION_ORDER_ICONS: Record<BastionOrderCode, string> = {
+  CRAFT: 'tabler:hammer',
+  EMPOWER: 'tabler:sparkles',
+  HARVEST: 'tabler:plant-2',
+  MAINTAIN: 'tabler:tool',
+  RECRUIT: 'tabler:user-plus',
+  RESEARCH: 'tabler:book-2',
+  TRADE: 'tabler:scale',
+};
+
+/** Значок сооружения без приказов. */
+export const FACILITY_DEFAULT_ICON = 'tabler:building-castle';
 
 export const LEDGER_REASON_LABELS: Record<LedgerReason, string> = {
   DEPOSIT: 'Пополнение',
@@ -134,8 +149,8 @@ export const EVENT_LABELS = {
   recordItem: 'Получено:',
   decided: 'Решение принято',
   guestsTitle: 'Гости бастиона',
-  guestTerms: '{name} · с хода {turn}',
-  guestCount: '{name}: {count} · с хода {turn}',
+  guestTerms: 'С хода {turn}',
+  guestCount: '{name}: {count}',
   guestLeaves: ', уедет через {left}',
   dismiss: 'Отослать',
   dismissRefugees: 'Нашли новый дом',
@@ -170,7 +185,6 @@ export const ACTIVITY_LABELS = {
     COMPLETED: 'Выполнен',
     CANCELLED: 'Отменён',
   },
-  giveOrder: 'Приказ',
   giveOrderTitle: 'Приказ сооружению',
   order: 'Приказ',
   option: 'Вариант',
@@ -228,7 +242,6 @@ export const ACTIVITY_LABELS = {
   resultSave: 'Сохранить',
   resultSaved: 'Итог записан',
   turnDone: 'Ход сделан',
-  treasury: 'Казна',
   treasuryTitle: 'Казна бастиона',
   treasuryAmount: 'Сумма, зм',
   treasuryAmountHint: 'Плюс — пополнение, минус — списание',
@@ -252,12 +265,12 @@ export const ACTIVITY_LABELS = {
   idle: 'Простаивает',
   busyOrder: '{order}, {left}',
   busyOrderOption: '{order}: {option}, {left}',
-  orderBusy: 'Сооружение уже выполняет приказ',
   orderBuilding: 'Сооружение ещё строится',
   orderPrerequisite: 'Мастер ещё не подтвердил требование',
+  orderPrerequisiteManage:
+    'Подтвердите требование: кнопка появится в режиме редактирования',
   orderAfterStart: 'Приказы отдаются, когда бастион запущен',
   unavailable: 'Не работает в ход {turn}: {reason}',
-  unavailableBadge: 'Не работает',
   removeTitle: 'Разрушить сооружение?',
   removeDescription:
     'Незавершённые приказы сооружения отменятся без возврата денег, клетки исчезнут с плана.',
@@ -271,9 +284,26 @@ export const ACTIVITY_LABELS = {
   cancelAction: 'Отмена',
 } as const;
 
+/** Сводка бастиона над сооружениями. */
+export const BASTION_OVERVIEW_LABELS = {
+  turn: 'Ход',
+  treasury: 'Казна',
+  treasuryEdit: 'Изменить',
+  workload: 'Заняты приказами',
+  defenders: 'Защитники',
+  ratio: '{count} из {total}',
+} as const;
+
+/** Вкладка журнала, открытая сразу. */
+export const BASTION_JOURNAL_DEFAULT_TAB = 'orders';
+
 /** Вкладки журнала бастиона. */
 export const BASTION_JOURNAL_TABS: Array<TabsItem> = [
-  { label: ACTIVITY_LABELS.ordersTab, slot: 'orders', value: 'orders' },
+  {
+    label: ACTIVITY_LABELS.ordersTab,
+    slot: 'orders',
+    value: BASTION_JOURNAL_DEFAULT_TAB,
+  },
   { label: EVENT_LABELS.tab, slot: 'events', value: 'events' },
   { label: ACTIVITY_LABELS.turnsTab, slot: 'turns', value: 'turns' },
   { label: ACTIVITY_LABELS.ledgerTab, slot: 'ledger', value: 'ledger' },

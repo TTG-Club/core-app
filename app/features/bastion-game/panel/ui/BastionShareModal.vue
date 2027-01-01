@@ -200,7 +200,6 @@
               icon="tabler:link-off"
               color="error"
               variant="ghost"
-              size="sm"
               :loading="isBusy"
               @click.left.exact.prevent="disable"
             >
@@ -251,14 +250,12 @@
             <UBadge
               color="warning"
               variant="subtle"
-              size="sm"
             >
               {{ BASTION_SHARE_LABELS.pending }}
             </UBadge>
 
             <UButton
               icon="tabler:check"
-              size="xs"
               :disabled="isBusy"
               @click.left.exact.prevent="approve(editor)"
             >
@@ -267,7 +264,6 @@
 
             <UButton
               icon="tabler:x"
-              size="xs"
               color="neutral"
               variant="ghost"
               :disabled="isBusy"
@@ -289,14 +285,12 @@
             <UBadge
               color="success"
               variant="subtle"
-              size="sm"
             >
               {{ BASTION_SHARE_LABELS.approved }}
             </UBadge>
 
             <UButton
               icon="tabler:user-minus"
-              size="xs"
               color="error"
               variant="ghost"
               :disabled="isBusy"

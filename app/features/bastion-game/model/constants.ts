@@ -34,13 +34,40 @@ export const STARTING_BASIC_SPACE_LABELS: Record<
   ROOMY: 'Вместительное',
 };
 
+/**
+ * Значки базовых сооружений по началу адреса в справочнике: адрес там с
+ * хвостом источника (`bedroom-dmg`).
+ */
+export const BASIC_FACILITY_ICONS: Record<string, string> = {
+  'bedroom': 'tabler:bed',
+  'courtyard': 'tabler:trees',
+  'dining-room': 'tabler:soup',
+  'kitchen': 'tabler:tools-kitchen-2',
+  'parlor': 'tabler:sofa',
+  'storage': 'tabler:package',
+};
+
+/** Значок базового сооружения, которого нет в `BASIC_FACILITY_ICONS`. */
+export const BASIC_FACILITY_DEFAULT_ICON = 'tabler:door';
+
+/** Части выбора сооружений: форма показывает обе или одну из них. */
+export const FACILITY_SETUP_SECTIONS = ['BASIC', 'SPECIAL'] as const;
+
+/**
+ * Значение «без ограничения» в фильтрах каталога сооружений: пустую строку
+ * селект не принимает.
+ */
+export const FACILITY_FILTER_ALL = 'ALL';
+
+/** Язык сравнения и поиска по названиям сооружений. */
+export const FACILITY_SEARCH_LOCALE = 'ru';
+
 export const FACILITY_SETUP_LABELS = {
   title: 'Сооружения персонажа',
   choose: 'Выбрать сооружения',
   basicTitle: 'Базовые сооружения',
   basicHint:
     'Бесплатно: одно тесное и одно вместительное. Игровых эффектов не дают, но оживляют бастион.',
-  basicPlaceholder: 'Выберите сооружение',
   specialTitle: 'Специализированные сооружения',
   specialCounter: 'Выбрано {count} из {limit}',
   specialNone:
@@ -60,8 +87,19 @@ export const FACILITY_SETUP_LABELS = {
   catalogError: 'Не удалось загрузить справочник сооружений',
   empty: 'Сооружения ещё не выбраны',
   basicMissing: 'Не выбраны стартовые базовые сооружения',
-  add: 'Добавить',
-  remove: 'Удалить',
+  addNamed: 'Добавить: {name}',
+  removeNamed: 'Убрать: {name}',
+  emptySlot: 'Свободно',
+  searchPlaceholder: 'Поиск сооружения',
+  orderFilter: 'Приказ',
+  orderAll: 'Все приказы',
+  withoutPrerequisite: 'Без требований',
+  levelFilter: 'Уровень сооружения',
+  levelAll: 'Все',
+  nothingFound: 'Ничего не найдено',
+  /** Сколько раз взято сооружение, которое можно взять несколько раз. */
+  selectedTimes: '×{count}',
+  resetFilter: 'Сбросить фильтры',
   hirelings: 'Наёмники: {count}',
   hirelingsMissing:
     'Наёмники: {count}. Ещё {missing} забрало событие, замену найдут бесплатно',
@@ -127,7 +165,6 @@ export const BASTION_SHARE_LABELS = {
   disableHint:
     'Ссылка перестанет работать, а все выданные права на правку снимутся.',
   copy: 'Скопировать ссылку',
-  copied: 'Ссылка скопирована',
   editors: 'Право на правку',
   noEditors: 'Запросов пока нет',
   pending: 'Просит право на правку',
@@ -141,7 +178,6 @@ export const BASTION_SHARE_LABELS = {
   readOnly: 'Только просмотр',
   notFound: 'Бастион недоступен',
   notFoundHint: 'Ссылка неверна или владелец отключил доступ по ней',
-  toHome: 'На главную',
   signIn: 'Войдите, чтобы попросить право на правку',
   requestEdit: 'Попросить право на правку',
   requested: 'Запрос отправлен владельцу',
@@ -255,9 +291,31 @@ export const BASTION_FORM_LABELS = {
   create: 'Создать',
   cancel: 'Отмена',
   nameRequired: 'Введите название бастиона',
-  facilitiesHint:
-    'Бастион начинает действовать сразу после создания, поэтому сооружения персонажа выбираются здесь.',
+  next: 'Далее',
+  back: 'Назад',
+  specialLimit: 'Специализированных сооружений на этом уровне: {limit}',
 } as const;
+
+/** Шаги создания бастиона по порядку. */
+export const BASTION_CREATE_STEPS = ['CHARACTER', 'BASIC', 'SPECIAL'] as const;
+
+export const BASTION_CREATE_STEP_LABELS: Record<
+  (typeof BASTION_CREATE_STEPS)[number],
+  string
+> = {
+  CHARACTER: 'Бастион и персонаж',
+  BASIC: 'Базовые сооружения',
+  SPECIAL: 'Специализированные сооружения',
+};
+
+export const BASTION_CREATE_STEP_ICONS: Record<
+  (typeof BASTION_CREATE_STEPS)[number],
+  string
+> = {
+  CHARACTER: 'tabler:building-castle',
+  BASIC: 'tabler:door',
+  SPECIAL: 'tabler:layout-grid',
+};
 
 export const BASTION_DETAIL_LABELS = {
   back: 'К игре',
@@ -303,7 +361,6 @@ export const BASTION_JOIN_LABELS = {
   createLink: 'Мои бастионы',
   submit: 'Добавить',
   cancel: 'Отмена',
-  loadError: 'Не удалось загрузить ваши бастионы',
 } as const;
 
 /**

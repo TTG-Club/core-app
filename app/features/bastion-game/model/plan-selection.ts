@@ -548,41 +548,6 @@ export function moveObjects(
 }
 
 /**
- * Можно ли сдвинуть комнату: на новом месте нет чужих клеток и она не уходит
- * за участок.
- *
- * @param document План.
- * @param room Комната.
- * @param offset Сдвиг в клетках.
- * @returns true, если можно.
- */
-export function canMoveRoom(
-  document: PlanDocument,
-  room: PlanRoom,
-  offset: PlanCell,
-): boolean {
-  return canMoveObjects(document, [{ kind: 'room', id: room.id }], offset);
-}
-
-/**
- * Сдвигает комнату вместе с её дверями, окнами, лестницами и колоннами.
- *
- * @param document План.
- * @param roomId Комната.
- * @param offset Сдвиг в клетках.
- * @returns Новый план или тот же, если сдвиг невозможен.
- */
-export function moveRoom(
-  document: PlanDocument,
-  roomId: string,
-  offset: PlanCell,
-): PlanDocument {
-  return document.rooms.some((room) => room.id === roomId)
-    ? moveObjects(document, [{ kind: 'room', id: roomId }], offset)
-    : document;
-}
-
-/**
  * Удаляет выбранные объекты одним шагом.
  *
  * @param document План.

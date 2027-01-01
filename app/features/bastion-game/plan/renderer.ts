@@ -19,6 +19,7 @@ import type {
   PlanTheme,
   PlanTool,
 } from '../model';
+import type { PlanInk } from './paper';
 
 import { fillTemplate } from '~bastions/model';
 
@@ -30,40 +31,56 @@ import {
   getCellAt,
   getCellKey,
   getEdgeCells,
+  getEllipsePolygon,
   getFurnitureSize,
   getNearestEdge,
   getOccupancy,
+  getRectPolygon,
   getRoomLabelPoint,
+  getRoomLabelWidth,
   getSelectedIds,
+  getShadeHatch,
   getTowerApothem,
+  getTowerFloorPolygon,
   getTowerPolygon,
   getTowerRingPoint,
   getTowerStairFrame,
   isDefenseWallCell,
+  isFloorFurniture,
   isWallEdge,
   PLAN_ALPHA,
   PLAN_CELL_PIXELS,
   PLAN_CURSOR,
   PLAN_FEET_PER_CELL,
   PLAN_FURNITURE_SIZES,
+  PLAN_GATE_LEAF,
   PLAN_GRID_MAJOR_STEP,
   PLAN_GROUND_LEVEL,
   PLAN_HIT_TOLERANCE,
   PLAN_HOVER,
+  PLAN_INK,
+  PLAN_INK_ALPHA,
+  PLAN_INK_WIDTH,
   PLAN_LABEL_LINE_HEIGHT,
+  PLAN_LABEL_MIN_SIZE,
   PLAN_LABELS,
   PLAN_LIMITS,
+  PLAN_OPENING_WIDTHS,
+  PLAN_PORTCULLIS_BAR,
   PLAN_PORTCULLIS_BARS,
   PLAN_PORTCULLIS_INSET,
   PLAN_SHAPES,
+  PLAN_SPIRAL,
   PLAN_STAIR_ARROW,
   PLAN_STAIR_INSET,
   PLAN_STAIR_LABEL_OFFSET,
   PLAN_STROKE,
   PLAN_WALL_MIN_PIXELS,
+  shiftPolygon,
   snapToHalf,
   sortFurnitureByLayer,
 } from '../model';
+import { drawPaper, drawTowerBrush, getPlanInk, traceSegments } from './paper';
 
 const CELL = PLAN_CELL_PIXELS;
 
@@ -113,12 +130,18 @@ export interface PlanCursor {
   color: number;
 }
 
-/** Слои холста: миллиметровка перерисовывается только при смене темы. */
+/**
+ * Слои холста снизу вверх. Миллиметровка перерисовывается при смене темы,
+ * бумага — при правке комнат, содержимое — ещё и при смене масштаба, подсказки
+ * — на каждое движение указателя.
+ */
 export interface PlanLayers {
   grid: Graphics;
+  paper: Graphics;
   content: Graphics;
-  overlay: Graphics;
   labels: Container;
+  overlay: Graphics;
+  overlayLabels: Container;
 }
 
 /** Оформление подписи. */
@@ -126,6 +149,8 @@ export interface PlanTextStyle {
   color: number;
   size: number;
   isBold: boolean;
+  /** Шире этого подпись уменьшается, пикселей мира. */
+  maxWidth?: number;
 }
 
 /** Конструктор подписи: PixiJS загружается динамически, класс приходит снаружи. */
@@ -135,12 +160,14 @@ export type TextFactory = (text: string, style: PlanTextStyle) => Text;
 interface DrawContext {
   graphics: Graphics;
   theme: PlanTheme;
+  ink: PlanInk;
   scale: number;
   /** Толщина стены в пикселях мира: не тоньше 3 пикселей экрана. */
   wallWidth: number;
   /** Линия в один пиксель экрана. */
   hairline: number;
-  addLabel: (text: string, point: PlanCell, style: PlanTextStyle) => void;
+  /** Ставит подпись и возвращает, во сколько раз её пришлось уменьшить. */
+  addLabel: (text: string, point: PlanCell, style: PlanTextStyle) => number;
 }
 
 /**
@@ -276,6 +303,32 @@ function getRotatedRect(
 }
 
 /**
+ * Тень предмета или стены косыми штрихами: внутри фигуры там, где её не
+ * закрывает другая.
+ *
+ * @param context Кадр.
+ * @param area Фигура с тенью, вершины в клетках.
+ * @param hole Что тень не закрывает.
+ */
+function drawShade(
+  context: DrawContext,
+  area: ReadonlyArray<PlanCell>,
+  hole: ReadonlyArray<PlanCell>,
+): void {
+  const segments = getShadeHatch(area, hole);
+
+  if (segments.length) {
+    traceSegments(context.graphics, segments);
+
+    context.graphics.stroke({
+      color: context.theme.text,
+      width: PLAN_INK_WIDTH.shade * CELL,
+      alpha: PLAN_INK_ALPHA.shade,
+    });
+  }
+}
+
+/**
  * Рисует дверь поперёк стены.
  *
  * @param context Кадр.
@@ -289,15 +342,23 @@ function drawDoor(
   angle: number,
   kind: DoorKind,
 ): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const wall = context.wallWidth / CELL;
   const length = PLAN_SHAPES.doorLength;
-  const thickness = Math.max(PLAN_SHAPES.doorThickness, wall * 1.4);
+
+  const thickness = Math.max(
+    PLAN_SHAPES.doorThickness,
+    wall + PLAN_SHAPES.doorJamb,
+  );
 
   if (kind === 'SECRET') {
     graphics
-      .circle(center.x * CELL, center.y * CELL, thickness * 0.8 * CELL)
-      .fill({ color: theme.background });
+      .circle(
+        center.x * CELL,
+        center.y * CELL,
+        thickness * PLAN_SHAPES.secretDoorShare * CELL,
+      )
+      .fill({ color: ink.floor });
 
     context.addLabel(PLAN_LABELS.secretDoorMark, center, {
       color: theme.text,
@@ -310,8 +371,10 @@ function drawDoor(
 
   if (kind === 'ARCH' || kind === 'PORTCULLIS') {
     graphics
-      .poly(getRotatedRect(center, angle, length, wall * 1.3))
-      .fill({ color: theme.background });
+      .poly(
+        getRotatedRect(center, angle, length, wall * PLAN_OPENING_WIDTHS.arch),
+      )
+      .fill({ color: ink.floor });
 
     if (kind === 'ARCH') {
       for (const end of [-1, 1]) {
@@ -321,7 +384,12 @@ function drawDoor(
         };
 
         graphics.poly(
-          getRotatedRect(tip, angle + Math.PI / 2, wall * 1.6, wall),
+          getRotatedRect(
+            tip,
+            angle + Math.PI / 2,
+            wall * PLAN_OPENING_WIDTHS.archPost,
+            wall,
+          ),
         );
       }
 
@@ -340,7 +408,7 @@ function drawDoor(
       graphics.circle(
         (center.x + Math.cos(angle) * offset) * CELL,
         (center.y + Math.sin(angle) * offset) * CELL,
-        Math.max(0.05 * CELL, hairline * PLAN_STROKE.medium),
+        Math.max(PLAN_PORTCULLIS_BAR * CELL, hairline * PLAN_STROKE.medium),
       );
     }
 
@@ -349,14 +417,50 @@ function drawDoor(
     return;
   }
 
+  // Проём, косяки по его краям и тонкая створка между ними.
+  const jamb = PLAN_SHAPES.doorJamb;
+  const outline = { color: theme.text, width: hairline * PLAN_STROKE.medium };
+
   graphics
-    .poly(getRotatedRect(center, angle, length, thickness))
-    .fill({ color: theme.background })
-    .stroke({ color: theme.text, width: hairline * PLAN_STROKE.medium });
+    .poly(
+      getRotatedRect(center, angle, length, wall * PLAN_OPENING_WIDTHS.door),
+    )
+    .fill({ color: ink.floor });
+
+  graphics
+    .poly(getRotatedRect(center, angle, length - jamb, PLAN_SHAPES.doorLeaf))
+    .fill({ color: ink.door })
+    .stroke(outline);
+
+  for (const end of [-1, 1]) {
+    const shift = (end * (length - jamb)) / 2;
+
+    graphics
+      .poly(
+        getRotatedRect(
+          {
+            x: center.x + Math.cos(angle) * shift,
+            y: center.y + Math.sin(angle) * shift,
+          },
+          angle,
+          jamb,
+          thickness,
+        ),
+      )
+      .fill({ color: ink.object })
+      .stroke(outline);
+  }
 
   if (kind === 'LOCKED') {
     graphics
-      .poly(getRotatedRect(center, angle, 0.14, 0.14))
+      .poly(
+        getRotatedRect(
+          center,
+          angle,
+          PLAN_SHAPES.doorLock,
+          PLAN_SHAPES.doorLock,
+        ),
+      )
       .fill({ color: theme.text });
   }
 }
@@ -373,13 +477,15 @@ function drawWindow(
   center: PlanCell,
   angle: number,
 ): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const wall = context.wallWidth / CELL;
   const length = PLAN_SHAPES.windowLength;
 
   graphics
-    .poly(getRotatedRect(center, angle, length, wall * 1.2))
-    .fill({ color: theme.background });
+    .poly(
+      getRotatedRect(center, angle, length, wall * PLAN_OPENING_WIDTHS.window),
+    )
+    .fill({ color: ink.floor });
 
   graphics
     .poly(
@@ -419,6 +525,19 @@ function getEdgePlacement(edge: PlanEdge): { center: PlanCell; angle: number } {
 }
 
 /**
+ * Фактура пола башни и тень кольца стены на нём — полумесяцем сверху слева.
+ *
+ * @param context Кадр.
+ * @param circle Окружность башни.
+ */
+function drawTowerFloor(context: DrawContext, circle: PlanCircle): void {
+  const floor = getTowerFloorPolygon(circle);
+
+  drawTowerBrush(context.graphics, context.theme, circle);
+  drawShade(context, floor, shiftPolygon(floor, PLAN_INK.shadeDepth));
+}
+
+/**
  * Рисует круглую башню: штрихованное кольцо стены, пол с сеткой внутри.
  *
  * @param context Кадр.
@@ -436,15 +555,13 @@ function drawTower(
     return;
   }
 
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const centerX = circle.cx * CELL;
   const centerY = circle.cy * CELL;
   const inner = circle.r;
   const outer = circle.r + PLAN_SHAPES.towerWallWidth;
 
-  graphics
-    .circle(centerX, centerY, outer * CELL)
-    .fill({ color: theme.background });
+  graphics.circle(centerX, centerY, outer * CELL).fill({ color: ink.sheet });
 
   // Штриховка кольца: короткие косые штрихи от внутренней окружности к
   // внешней со сдвигом по углу — как каменная кладка на картах.
@@ -471,10 +588,13 @@ function drawTower(
     alpha: PLAN_ALPHA.hatch,
   });
 
-  graphics.circle(centerX, centerY, inner * CELL).fill({
-    color: isSelected ? theme.accent : theme.background,
-    alpha: isSelected ? PLAN_ALPHA.selectedTowerCore : 1,
-  });
+  graphics.circle(centerX, centerY, inner * CELL).fill({ color: ink.floor });
+
+  if (isSelected) {
+    graphics
+      .circle(centerX, centerY, inner * CELL)
+      .fill({ color: theme.accent, alpha: PLAN_ALPHA.selected });
+  }
 
   // Сетка пола внутри окружности: концы хорд считаются, маска не нужна.
   for (
@@ -505,11 +625,18 @@ function drawTower(
       .lineTo((circle.cx + half) * CELL, line * CELL);
   }
 
-  graphics.stroke({ color: theme.grid, width: 1, pixelLine: true });
+  graphics.stroke({
+    color: theme.grid,
+    width: 1,
+    pixelLine: true,
+    alpha: PLAN_ALPHA.grid,
+  });
+
+  drawTowerFloor(context, circle);
 
   graphics
     .circle(centerX, centerY, inner * CELL)
-    .stroke({ color: theme.text, width: hairline * PLAN_STROKE.wall })
+    .stroke({ color: theme.text, width: context.wallWidth })
     .circle(centerX, centerY, outer * CELL)
     .stroke({ color: theme.text, width: hairline * PLAN_STROKE.wall });
 }
@@ -579,7 +706,7 @@ function drawPolygonTower(
   circle: PlanCircle,
   isSelected: boolean,
 ): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const apothem = getTowerApothem(circle);
   const wall = PLAN_SHAPES.towerWallWidth;
   const inner = getTowerPolygon(circle, apothem);
@@ -594,7 +721,7 @@ function drawPolygonTower(
   const toPixels = (points: ReadonlyArray<PlanCell>): Array<number> =>
     points.flatMap((point) => [point.x * CELL, point.y * CELL]);
 
-  graphics.poly(toPixels(outer)).fill({ color: theme.background });
+  graphics.poly(toPixels(outer)).fill({ color: ink.sheet });
 
   // Штриховка полосы: косые штрихи от внутренней стороны к внешней.
   for (const segment of getPolygonSegments(inner)) {
@@ -628,10 +755,13 @@ function drawPolygonTower(
     alpha: PLAN_ALPHA.hatch,
   });
 
-  graphics.poly(toPixels(inner)).fill({
-    color: isSelected ? theme.accent : theme.background,
-    alpha: isSelected ? PLAN_ALPHA.selectedTowerCore : 1,
-  });
+  graphics.poly(toPixels(inner)).fill({ color: ink.floor });
+
+  if (isSelected) {
+    graphics
+      .poly(toPixels(inner))
+      .fill({ color: theme.accent, alpha: PLAN_ALPHA.selected });
+  }
 
   for (const axis of ['x', 'y'] as const) {
     const center = axis === 'x' ? circle.cx : circle.cy;
@@ -659,11 +789,18 @@ function drawPolygonTower(
     }
   }
 
-  graphics.stroke({ color: theme.grid, width: 1, pixelLine: true });
+  graphics.stroke({
+    color: theme.grid,
+    width: 1,
+    pixelLine: true,
+    alpha: PLAN_ALPHA.grid,
+  });
+
+  drawTowerFloor(context, circle);
 
   graphics
     .poly(toPixels(inner))
-    .stroke({ color: theme.text, width: hairline * PLAN_STROKE.wall })
+    .stroke({ color: theme.text, width: context.wallWidth })
     .poly(toPixels(outer))
     .stroke({ color: theme.text, width: hairline * PLAN_STROKE.wall });
 }
@@ -682,7 +819,7 @@ function drawSquareTowerWall(
   room: PlanRoom,
   level: number,
 ): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const band = PLAN_SHAPES.towerWallWidth;
   const outline = hairline * PLAN_STROKE.wall;
 
@@ -692,18 +829,9 @@ function drawSquareTowerWall(
     'wall',
   );
 
-  /** Обводит стены квадратной башни по их отрезкам. */
-  const traceSegments = (): void => {
-    for (const segment of segments) {
-      graphics
-        .moveTo(segment.fromX * CELL, segment.fromY * CELL)
-        .lineTo(segment.toX * CELL, segment.toY * CELL);
-    }
-  };
-
   // Квадратные концы закрывают углы: обводка — широкой линией цвета стен,
   // полоса — линией цвета бумаги поверх неё.
-  traceSegments();
+  traceSegments(graphics, segments);
 
   graphics.stroke({
     color: theme.text,
@@ -711,10 +839,10 @@ function drawSquareTowerWall(
     cap: 'square',
   });
 
-  traceSegments();
+  traceSegments(graphics, segments);
 
   graphics.stroke({
-    color: theme.background,
+    color: ink.sheet,
     width: band * CELL,
     cap: 'square',
   });
@@ -766,20 +894,24 @@ const SPIRAL_SWEEP = (Math.PI * 5) / 3;
  * @param stair Лестница.
  */
 function drawSpiralStair(context: DrawContext, stair: PlanStair): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const centerX = (stair.x + stair.width / 2) * CELL;
   const centerY = (stair.y + stair.height / 2) * CELL;
 
   const radius =
     (Math.min(stair.width, stair.height) / 2 - PLAN_STAIR_INSET) * CELL;
 
-  const newel = Math.min(0.14 * CELL, radius * 0.25);
+  const newel = Math.min(
+    PLAN_SPIRAL.newel * CELL,
+    radius * PLAN_SPIRAL.newelShare,
+  );
+
   const [unitX, unitY] = DIRECTION_VECTORS[stair.direction];
   const start = Math.atan2(unitY, unitX);
 
   graphics
     .circle(centerX, centerY, radius)
-    .fill({ color: theme.background })
+    .fill({ color: ink.floor })
     .stroke({ color: theme.text, width: hairline * PLAN_STROKE.detail });
 
   for (let index = 0; index <= SPIRAL_STEPS; index++) {
@@ -798,26 +930,30 @@ function drawSpiralStair(context: DrawContext, stair: PlanStair): void {
 
   graphics.stroke({ color: theme.text, width: hairline });
 
-  const path = radius * 0.62;
+  const path = radius * PLAN_SPIRAL.path;
   const end = start + SPIRAL_SWEEP;
   const tipX = centerX + Math.cos(end) * path;
   const tipY = centerY + Math.sin(end) * path;
   // Касательная по часовой стрелке и нормаль к ней — для наконечника.
   const alongX = -Math.sin(end);
   const alongY = Math.cos(end);
-  const wing = Math.min(0.2 * CELL, radius * 0.3);
+
+  const wing = Math.min(
+    PLAN_SPIRAL.wing * CELL,
+    radius * PLAN_SPIRAL.wingShare,
+  );
 
   graphics
     .moveTo(centerX + Math.cos(start) * path, centerY + Math.sin(start) * path)
     .arc(centerX, centerY, path, start, end)
     .moveTo(
-      tipX - alongX * wing + Math.cos(end) * wing * 0.6,
-      tipY - alongY * wing + Math.sin(end) * wing * 0.6,
+      tipX - alongX * wing + Math.cos(end) * wing * PLAN_SPIRAL.wingSpread,
+      tipY - alongY * wing + Math.sin(end) * wing * PLAN_SPIRAL.wingSpread,
     )
     .lineTo(tipX, tipY)
     .lineTo(
-      tipX - alongX * wing - Math.cos(end) * wing * 0.6,
-      tipY - alongY * wing - Math.sin(end) * wing * 0.6,
+      tipX - alongX * wing - Math.cos(end) * wing * PLAN_SPIRAL.wingSpread,
+      tipY - alongY * wing - Math.sin(end) * wing * PLAN_SPIRAL.wingSpread,
     )
     .stroke({ color: theme.text, width: hairline * PLAN_STROKE.spiralArrow });
 
@@ -832,7 +968,7 @@ function drawSpiralStair(context: DrawContext, stair: PlanStair): void {
  * @param stair Лестница.
  */
 function drawStair(context: DrawContext, stair: PlanStair): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const left = stair.x * CELL;
   const top = stair.y * CELL;
   const width = stair.width * CELL;
@@ -863,7 +999,7 @@ function drawStair(context: DrawContext, stair: PlanStair): void {
 
   graphics
     .rect(left, top, width, height)
-    .fill({ color: theme.background })
+    .fill({ color: ink.floor })
     .stroke({ color: theme.text, width: hairline * PLAN_STROKE.detail });
 
   const along = isVertical ? stair.height : stair.width;
@@ -1058,7 +1194,7 @@ function drawDefenseGate(
   walls: ReadonlySet<string>,
   gates: ReadonlySet<string>,
 ): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
 
   const isAlongX =
     walls.has(getCellKey(gate.x - 1, gate.y))
@@ -1071,12 +1207,12 @@ function drawDefenseGate(
   const left = gate.x * CELL;
   const top = gate.y * CELL;
   const middle = 0.5 * CELL;
-  const leaf = 0.12 * CELL;
+  const leaf = PLAN_GATE_LEAF * CELL;
   const outline = { color: theme.text, width: hairline * PLAN_STROKE.outline };
 
   graphics
     .rect(left, top, CELL, CELL)
-    .fill({ color: theme.background, alpha: PLAN_ALPHA.gateBackground });
+    .fill({ color: ink.floor, alpha: PLAN_ALPHA.gateBackground });
 
   if (isAlongX) {
     graphics
@@ -1119,12 +1255,14 @@ function drawDefenseGate(
 /**
  * Тень ближайшего нижнего этажа пунктиром — чтобы совмещать стены и лестницы.
  *
- * @param context Кадр.
+ * @param graphics Слой бумаги.
+ * @param theme Цвета темы.
  * @param document План.
  * @param level Текущий этаж.
  */
 function drawLevelBelow(
-  context: DrawContext,
+  graphics: Graphics,
+  theme: PlanTheme,
   document: PlanDocument,
   level: number,
 ): void {
@@ -1136,7 +1274,6 @@ function drawLevelBelow(
     return;
   }
 
-  const { graphics, theme, hairline } = context;
   const occupancy = getOccupancy(document, below);
 
   for (const segment of getBoundarySegments(occupancy, below, 'wall')) {
@@ -1166,93 +1303,37 @@ function drawLevelBelow(
 
   graphics.stroke({
     color: theme.muted,
-    width: hairline * PLAN_STROKE.medium,
+    width: PLAN_STROKE.medium,
     alpha: PLAN_ALPHA.shade,
   });
 }
 
 /**
- * Заливка пола комнаты поверх фона: выбранная подсвечена акцентом,
- * комната сооружения — его цветом.
- *
- * @param theme Цвета темы.
- * @param isSelected Выбрана ли комната.
- * @param tint Цвет сооружения комнаты.
- * @returns Цвет и прозрачность или undefined, если заливать нечем.
- */
-function getRoomHighlight(
-  theme: PlanTheme,
-  isSelected: boolean,
-  tint: number | undefined,
-): { color: number; alpha: number } | undefined {
-  if (isSelected) {
-    return { color: theme.accent, alpha: PLAN_ALPHA.selected };
-  }
-
-  if (tint !== undefined) {
-    return { color: tint, alpha: PLAN_ALPHA.facilityTint };
-  }
-
-  return undefined;
-}
-
-/**
- * Пол комнат на сетке: бумага, у двора — серая заливка, у комнат с
- * сооружением — лёгкий оттенок его цвета, у выбранной — акцент.
+ * Подсветка выбранных комнат поверх пола: сам пол лежит на слое бумаги.
  *
  * @param context Кадр.
  * @param rooms Комнаты этажа.
- * @param scene Сцена.
+ * @param selectedRooms Выбранные комнаты.
  */
-function drawFloors(
+function drawSelectedFloors(
   context: DrawContext,
   rooms: ReadonlyArray<PlanRoom>,
-  scene: PlanScene,
+  selectedRooms: ReadonlySet<string>,
 ): void {
-  const { graphics, theme } = context;
-  const selectedRooms = getSelectedIds(scene.selection, 'room');
-
   for (const room of rooms) {
-    if (room.kind === 'TOWER') {
+    if (room.kind === 'TOWER' || !selectedRooms.has(room.id)) {
       continue;
     }
 
     for (const cell of room.cells) {
-      graphics.rect(cell.x * CELL, cell.y * CELL, CELL, CELL);
+      context.graphics.rect(cell.x * CELL, cell.y * CELL, CELL, CELL);
     }
 
-    graphics.fill({
-      color: room.kind === 'COURTYARD' ? theme.shade : theme.background,
+    context.graphics.fill({
+      color: context.theme.accent,
+      alpha: PLAN_ALPHA.selected,
     });
-
-    const tint = room.facilityId
-      ? scene.facilityColors.get(room.facilityId)
-      : undefined;
-
-    const highlight = getRoomHighlight(theme, selectedRooms.has(room.id), tint);
-
-    if (!highlight) {
-      continue;
-    }
-
-    for (const cell of room.cells) {
-      graphics.rect(cell.x * CELL, cell.y * CELL, CELL, CELL);
-    }
-
-    graphics.fill(highlight);
   }
-
-  for (const room of rooms) {
-    if (room.kind === 'TOWER' || room.kind === 'COURTYARD') {
-      continue;
-    }
-
-    for (const cell of room.cells) {
-      graphics.rect(cell.x * CELL, cell.y * CELL, CELL, CELL);
-    }
-  }
-
-  graphics.stroke({ color: theme.grid, width: 1, pixelLine: true });
 }
 
 /**
@@ -1322,15 +1403,26 @@ function drawRoomLabels(
       continue;
     }
 
-    context.addLabel(room.name, point, {
-      color: theme.text,
-      size: LABEL_SIZES.room,
-      isBold: true,
-    });
-
     const area = room.facilityId
       ? scene.facilityAreas.get(room.facilityId)
       : undefined;
+
+    // Высота строки в клетках: подпись держит размер на экране.
+    const line = (LABEL_SIZES.room * PLAN_LABEL_LINE_HEIGHT) / (CELL * scale);
+
+    // С площадью подпись в две строки: название поднимается на половину
+    // строки, чтобы обе остались посередине комнаты.
+    const shrink = context.addLabel(
+      room.name,
+      { x: point.x, y: area ? point.y - line / 2 : point.y },
+      {
+        color: theme.text,
+        size: LABEL_SIZES.room,
+        isBold: true,
+        maxWidth:
+          (getRoomLabelWidth(room, point) - PLAN_SHAPES.wallWidth * 2) * CELL,
+      },
+    );
 
     if (area) {
       context.addLabel(
@@ -1338,15 +1430,10 @@ function drawRoomLabels(
           used: area.used,
           max: area.squares,
         }),
-        {
-          x: point.x,
-          y:
-            point.y
-            + (LABEL_SIZES.room * PLAN_LABEL_LINE_HEIGHT) / (CELL * scale),
-        },
+        { x: point.x, y: point.y + line * (shrink - 0.5) },
         {
           color: area.used > area.squares ? theme.error : theme.muted,
-          size: LABEL_SIZES.note,
+          size: Math.max(PLAN_LABEL_MIN_SIZE, LABEL_SIZES.note * shrink),
           isBold: false,
         },
       );
@@ -1355,7 +1442,99 @@ function drawRoomLabels(
 }
 
 /**
- * Рисует план на текущем этаже.
+ * Кадр для функций рисования.
+ *
+ * @param graphics Слой линий.
+ * @param labels Слой подписей.
+ * @param theme Цвета темы.
+ * @param scale Текущий масштаб холста.
+ * @param createText Конструктор подписей.
+ * @returns Кадр.
+ */
+function createContext(
+  graphics: Graphics,
+  labels: Container,
+  theme: PlanTheme,
+  scale: number,
+  createText: TextFactory,
+): DrawContext {
+  graphics.clear();
+
+  for (const label of labels.removeChildren()) {
+    label.destroy();
+  }
+
+  return {
+    graphics,
+    theme,
+    ink: getPlanInk(theme),
+    scale,
+    wallWidth: Math.max(
+      PLAN_SHAPES.wallWidth * CELL,
+      PLAN_WALL_MIN_PIXELS / scale,
+    ),
+    hairline: 1 / scale,
+    /**
+     * Подпись на холсте, которая держит размер на экране.
+     *
+     * @param text Текст.
+     * @param point Середина подписи в клетках.
+     * @param style Цвет, размер и начертание.
+     * @returns Во сколько раз подпись уменьшена, чтобы влезть.
+     */
+    addLabel: (text, point, style) => {
+      const label = createText(text, style);
+
+      // Подпись держит размер на экране при любом масштабе: масштаб слоя
+      // компенсируется обратным масштабом самой подписи.
+      const fit =
+        style.maxWidth === undefined
+          ? 1
+          : (style.maxWidth * scale) / Math.max(1, label.width);
+
+      const shrink = Math.min(
+        1,
+        Math.max(fit, PLAN_LABEL_MIN_SIZE / style.size),
+      );
+
+      label.anchor.set(0.5);
+      label.scale.set(shrink / scale);
+      label.position.set(point.x * CELL, point.y * CELL);
+      labels.addChild(label);
+
+      return shrink;
+    },
+  };
+}
+
+/**
+ * Рисует бумагу этажа: скалу, пол и тени стен. Штрихов много, поэтому слой
+ * перерисовывается, только когда меняются комнаты, этаж или тема.
+ *
+ * @param layers Слои холста.
+ * @param scene Что рисовать.
+ * @param theme Цвета темы.
+ */
+export function drawPlanPaper(
+  layers: PlanLayers,
+  scene: PlanScene,
+  theme: PlanTheme,
+): void {
+  const { document, level } = scene;
+
+  drawPaper(layers.paper, {
+    rooms: document.rooms.filter((room) => room.level === level),
+    occupancy: getOccupancy(document, level),
+    level,
+    facilityColors: scene.facilityColors,
+    theme,
+    drawBelow: () => drawLevelBelow(layers.paper, theme, document, level),
+  });
+}
+
+/**
+ * Рисует содержимое этажа поверх бумаги: стены, башни, лестницы, мебель,
+ * двери и подписи.
  *
  * @param layers Слои холста.
  * @param scene Что рисовать.
@@ -1370,56 +1549,18 @@ export function drawPlan(
   scale: number,
   createText: TextFactory,
 ): void {
-  const { content, overlay, labels } = layers;
+  const { content, labels } = layers;
   const { document, level } = scene;
-
-  content.clear();
-  overlay.clear();
-
-  for (const label of labels.removeChildren()) {
-    label.destroy();
-  }
-
-  const context: DrawContext = {
-    graphics: content,
-    theme,
-    scale,
-    wallWidth: Math.max(
-      PLAN_SHAPES.wallWidth * CELL,
-      PLAN_WALL_MIN_PIXELS / scale,
-    ),
-    hairline: 1 / scale,
-    /**
-     * Подпись на холсте, которая держит размер на экране.
-     *
-     * @param text Текст.
-     * @param point Середина подписи в клетках.
-     * @param style Цвет, размер и начертание.
-     */
-    addLabel: (text, point, style) => {
-      const label = createText(text, style);
-
-      // Подпись держит размер на экране при любом масштабе: масштаб слоя
-      // компенсируется обратным масштабом самой подписи.
-      label.anchor.set(0.5);
-      label.scale.set(1 / scale);
-      label.position.set(point.x * CELL, point.y * CELL);
-      labels.addChild(label);
-    },
-  };
-
+  const context = createContext(content, labels, theme, scale, createText);
   const rooms = document.rooms.filter((room) => room.level === level);
   const occupancy = getOccupancy(document, level);
-
-  drawLevelBelow(context, document, level);
+  const selectedRooms = getSelectedIds(scene.selection, 'room');
 
   if (level === PLAN_GROUND_LEVEL) {
     drawDefenseWalls(context, document);
   }
 
-  const selectedRooms = getSelectedIds(scene.selection, 'room');
-
-  drawFloors(context, rooms, scene);
+  drawSelectedFloors(context, rooms, selectedRooms);
   drawWalls(context, occupancy, level);
 
   for (const room of rooms) {
@@ -1444,17 +1585,7 @@ export function drawPlan(
 
   for (const column of document.columns) {
     if (column.level === level) {
-      content
-        .circle(
-          column.x * CELL,
-          column.y * CELL,
-          PLAN_SHAPES.columnRadius * CELL,
-        )
-        .fill({ color: theme.background })
-        .stroke({
-          color: theme.text,
-          width: context.hairline * PLAN_STROKE.outline,
-        });
+      drawColumn(context, column);
     }
   }
 
@@ -1518,10 +1649,64 @@ export function drawPlan(
   }
 
   drawRoomLabels(context, rooms, scene);
-  drawSelection({ ...context, graphics: overlay }, scene);
-  drawOverlay({ ...context, graphics: overlay }, scene, occupancy);
+}
 
-  drawCursors({ ...context, graphics: overlay }, scene.cursors);
+/**
+ * Рисует подсказки поверх плана: выбранное, черновик жеста, место под
+ * указателем и указатели соавторов. Меняется на каждое движение мыши, поэтому
+ * живёт отдельно от самого плана.
+ *
+ * @param layers Слои холста.
+ * @param scene Что рисовать.
+ * @param theme Цвета темы.
+ * @param scale Текущий масштаб холста.
+ * @param createText Конструктор подписей.
+ */
+export function drawPlanHints(
+  layers: PlanLayers,
+  scene: PlanScene,
+  theme: PlanTheme,
+  scale: number,
+  createText: TextFactory,
+): void {
+  const context = createContext(
+    layers.overlay,
+    layers.overlayLabels,
+    theme,
+    scale,
+    createText,
+  );
+
+  drawSelection(context, scene);
+  drawOverlay(context, scene, getOccupancy(scene.document, scene.level));
+  drawCursors(context, scene.cursors);
+}
+
+/**
+ * Рисует колонну с тенью.
+ *
+ * @param context Кадр.
+ * @param column Середина колонны в клетках.
+ */
+function drawColumn(context: DrawContext, column: PlanCell): void {
+  const radius = PLAN_SHAPES.columnRadius;
+
+  const shape = getEllipsePolygon(
+    column.x - radius,
+    column.y - radius,
+    radius * 2,
+    radius * 2,
+  );
+
+  drawShade(context, shiftPolygon(shape, PLAN_INK.objectShade), shape);
+
+  context.graphics
+    .circle(column.x * CELL, column.y * CELL, radius * CELL)
+    .fill({ color: context.ink.object })
+    .stroke({
+      color: context.theme.text,
+      width: context.hairline * PLAN_STROKE.outline,
+    });
 }
 
 /**
@@ -1927,36 +2112,38 @@ interface FurniturePart {
   height: number;
   /** Круг или овал, вписанный в прямоугольник части. */
   isRound?: boolean;
+  /** Углубление: очаг, вода в колодце — темнее корпуса, с тенью внутри. */
+  isHollow?: boolean;
 }
 
 /**
  * Круглая часть предмета.
  *
- * @param x Левый край.
- * @param y Верхний край.
+ * @param left Левый край.
+ * @param top Верхний край.
  * @param size Поперечник.
  * @returns Часть.
  */
-function roundPart(x: number, y: number, size: number): FurniturePart {
-  return { x, y, width: size, height: size, isRound: true };
+function roundPart(left: number, top: number, size: number): FurniturePart {
+  return { x: left, y: top, width: size, height: size, isRound: true };
 }
 
 /**
  * Тонкая черта поперёк или вдоль предмета.
  *
- * @param x Левый край.
- * @param y Верхний край.
+ * @param left Левый край.
+ * @param top Верхний край.
  * @param width Ширина.
  * @param height Высота.
  * @returns Часть.
  */
 function linePart(
-  x: number,
-  y: number,
+  left: number,
+  top: number,
   width: number,
   height: number,
 ): FurniturePart {
-  return { x, y, width, height };
+  return { x: left, y: top, width, height };
 }
 
 /**
@@ -1976,16 +2163,16 @@ function placeFurniturePart(
   const corners = [
     { x: part.x, y: part.y },
     { x: part.x + part.width, y: part.y + part.height },
-  ].map(({ x, y }) => {
+  ].map((corner) => {
     switch (furniture.rotation) {
       case 90:
-        return { x: size.depth - y, y: x };
+        return { x: size.depth - corner.y, y: corner.x };
       case 180:
-        return { x: size.width - x, y: size.depth - y };
+        return { x: size.width - corner.x, y: size.depth - corner.y };
       case 270:
-        return { x: y, y: size.width - x };
+        return { x: corner.y, y: size.width - corner.x };
       default:
-        return { x, y };
+        return corner;
     }
   });
 
@@ -1997,6 +2184,7 @@ function placeFurniturePart(
     width: Math.abs(second.x - first.x) * CELL,
     height: Math.abs(second.y - first.y) * CELL,
     isRound: part.isRound,
+    isHollow: part.isHollow,
   };
 }
 
@@ -2088,7 +2276,10 @@ function getPremiumFurnitureParts(
     case 'FOUNTAIN':
       return {
         body: roundPart(0.1, 0.1, 1.8),
-        details: [roundPart(0.45, 0.45, 1.1), roundPart(0.85, 0.85, 0.3)],
+        details: [
+          { ...roundPart(0.45, 0.45, 1.1), isHollow: true },
+          roundPart(0.85, 0.85, 0.3),
+        ],
       };
     case 'ALTAR':
       return {
@@ -2115,7 +2306,7 @@ function getPremiumFurnitureParts(
     case 'FIREPLACE':
       return {
         body: { x: 0.12, y: 0.12, width: 1.76, height: 0.6 },
-        details: [linePart(0.5, 0.12, 1, 0.4)],
+        details: [{ ...linePart(0.5, 0.12, 1, 0.4), isHollow: true }],
       };
     case 'DINING_TABLE':
       return {
@@ -2192,7 +2383,7 @@ function getPremiumFurnitureParts(
     case 'WELL':
       return {
         body: roundPart(0.1, 0.1, 0.8),
-        details: [roundPart(0.25, 0.25, 0.5)],
+        details: [{ ...roundPart(0.25, 0.25, 0.5), isHollow: true }],
       };
     case 'TREE':
       return {
@@ -2242,22 +2433,49 @@ function tracePart(graphics: Graphics, part: FurniturePart): Graphics {
 }
 
 /**
+ * Контур части предмета вершинами — по нему строится тень.
+ *
+ * @param part Часть в пикселях.
+ * @returns Вершины в клетках по часовой.
+ */
+function getPartPolygon(part: FurniturePart): Array<PlanCell> {
+  return (part.isRound ? getEllipsePolygon : getRectPolygon)(
+    part.x / CELL,
+    part.y / CELL,
+    part.width / CELL,
+    part.height / CELL,
+  );
+}
+
+/**
  * Рисует предмет мебели: корпус цветом листа с тонкой обводкой и детали.
  *
  * @param context Кадр.
  * @param furniture Предмет.
  */
 function drawFurniture(context: DrawContext, furniture: PlanFurniture): void {
-  const { graphics, theme, hairline } = context;
+  const { graphics, theme, ink, hairline } = context;
   const { body, details } = getFurnitureParts(furniture.kind);
   const outline = { color: theme.text, width: hairline * PLAN_STROKE.detail };
   const placedBody = placeFurniturePart(furniture, body);
 
-  tracePart(graphics, placedBody)
-    .fill({ color: theme.background })
-    .stroke(outline);
+  // Ковёр лежит на полу и тени не бросает.
+  if (!isFloorFurniture(furniture.kind)) {
+    const shape = getPartPolygon(placedBody);
+
+    drawShade(context, shiftPolygon(shape, PLAN_INK.objectShade), shape);
+  }
+
+  tracePart(graphics, placedBody).fill({ color: ink.object }).stroke(outline);
 
   for (const detail of details) {
-    tracePart(graphics, placeFurniturePart(furniture, detail)).stroke(outline);
+    const part = placeFurniturePart(furniture, detail);
+
+    if (part.isHollow) {
+      tracePart(graphics, part).fill({ color: ink.sheet });
+      drawShade(context, getPartPolygon(part), []);
+    }
+
+    tracePart(graphics, part).stroke(outline);
   }
 }

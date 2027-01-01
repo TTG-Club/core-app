@@ -1,20 +1,49 @@
 import type {
+  BASTION_CREATE_STEPS,
+  FACILITY_SETUP_SECTIONS,
+} from './constants';
+import type {
   CatalogFacility,
   FacilitySetupRequest,
   PlayerBastionMember,
   SelectedChoice,
 } from './schema';
 
-import { fillTemplate } from '~bastions/model';
-
 import {
+  BASIC_FACILITY_DEFAULT_ICON,
+  BASIC_FACILITY_ICONS,
   FACILITY_DETAILS_SEPARATOR,
+  FACILITY_SEARCH_LOCALE,
   FACILITY_SETUP_LABELS,
   SPECIAL_FACILITY_PROGRESSION,
   STARTING_BASIC_SPACES,
 } from './constants';
+import { findByFacilityUrl } from './utils';
 
 export type StartingBasicSpace = (typeof STARTING_BASIC_SPACES)[number];
+
+export type FacilitySetupSection = (typeof FACILITY_SETUP_SECTIONS)[number];
+
+/** Шаг создания бастиона. */
+export type BastionCreateStep = (typeof BASTION_CREATE_STEPS)[number];
+
+/** Отбор в каталоге специализированных сооружений. */
+export interface SpecialFacilityFilter {
+  /** Часть названия или требования. */
+  query: string;
+  /** Уровень сооружения; без него — любой. */
+  level?: number;
+  /** Код приказа; без него — любой. */
+  order?: string;
+  /** Только сооружения без требований. */
+  withoutPrerequisite: boolean;
+}
+
+/** Сооружения одного уровня. */
+export interface FacilityLevelGroup {
+  level: number;
+  facilities: Array<CatalogFacility>;
+}
 
 const STARTING_BASIC_SPACE_SET: ReadonlySet<string> = new Set(
   STARTING_BASIC_SPACES,
@@ -240,25 +269,125 @@ export function fitSpecialToLevel(
 }
 
 /**
- * Подпись сооружения справочника: уровень, пространство, приказы,
- * «можно несколько».
+ * Подпись сооружения справочника: пространство, приказы, «можно несколько».
+ * Уровня в ней нет: список сгруппирован по уровням.
  *
  * @param facility Сооружение справочника.
  * @returns Строка подробностей.
  */
 export function getCatalogFacilityDetails(facility: CatalogFacility): string {
   return [
-    facility.level
-      ? fillTemplate(FACILITY_SETUP_LABELS.levelGroup, {
-          level: facility.level,
-        })
-      : '',
     facility.space?.name ?? '',
     (facility.orders ?? []).map((order) => order.name).join(', '),
     facility.repeatable ? FACILITY_SETUP_LABELS.repeatable : '',
   ]
     .filter(Boolean)
     .join(FACILITY_DETAILS_SEPARATOR);
+}
+
+/**
+ * Значок базового сооружения.
+ *
+ * @param facilityUrl Адрес сооружения в справочнике.
+ * @returns Название значка.
+ */
+export function getBasicFacilityIcon(facilityUrl: string): string {
+  return (
+    findByFacilityUrl(BASIC_FACILITY_ICONS, facilityUrl)
+    ?? BASIC_FACILITY_DEFAULT_ICON
+  );
+}
+
+/**
+ * Приказы, которые встречаются у сооружений, по алфавиту и без повторов.
+ *
+ * @param facilities Сооружения справочника.
+ * @returns Пункты для селекта.
+ */
+export function getFacilityOrderOptions(
+  facilities: ReadonlyArray<CatalogFacility>,
+): Array<{ label: string; value: string }> {
+  const names = new Map(
+    facilities.flatMap((facility) =>
+      (facility.orders ?? []).map((order) => [order.value, order.name]),
+    ),
+  );
+
+  return [...names]
+    .map(([value, label]) => ({ label, value }))
+    .sort((first, second) => first.label.localeCompare(second.label));
+}
+
+/**
+ * Отбирает сооружения каталога: по строке поиска (русское и английское
+ * название, требование), уровню, приказу и отсутствию требований.
+ *
+ * @param facilities Сооружения справочника.
+ * @param filter Отбор.
+ * @returns Подходящие сооружения в том же порядке.
+ */
+export function filterSpecialFacilities(
+  facilities: ReadonlyArray<CatalogFacility>,
+  filter: SpecialFacilityFilter,
+): Array<CatalogFacility> {
+  const needle = filter.query.trim().toLocaleLowerCase(FACILITY_SEARCH_LOCALE);
+
+  return facilities.filter((facility) => {
+    const isFound = [
+      facility.name.rus,
+      facility.name.eng,
+      facility.prerequisite?.name ?? '',
+    ].some((text) =>
+      text.toLocaleLowerCase(FACILITY_SEARCH_LOCALE).includes(needle),
+    );
+
+    return (
+      isFound
+      && (filter.level === undefined || facility.level === filter.level)
+      && (!filter.order
+        || (facility.orders ?? []).some(
+          (order) => order.value === filter.order,
+        ))
+      && !(filter.withoutPrerequisite && facility.prerequisite)
+    );
+  });
+}
+
+/**
+ * Раскладывает сооружения по уровням, сохраняя порядок внутри уровня.
+ *
+ * @param facilities Сооружения справочника.
+ * @returns Группы по возрастанию уровня.
+ */
+export function groupFacilitiesByLevel(
+  facilities: ReadonlyArray<CatalogFacility>,
+): Array<FacilityLevelGroup> {
+  const groups = new Map<number, Array<CatalogFacility>>();
+
+  for (const facility of facilities) {
+    const level = facility.level ?? 0;
+
+    groups.set(level, [...(groups.get(level) ?? []), facility]);
+  }
+
+  return [...groups]
+    .map(([level, levelFacilities]) => ({ level, facilities: levelFacilities }))
+    .sort((first, second) => first.level - second.level);
+}
+
+/**
+ * Оставляет не больше положенного числа вариантов. Когда вариант один, новый
+ * заменяет прежний: иначе прежний пришлось бы сначала снимать.
+ *
+ * @param options Отмеченные варианты в порядке выбора.
+ * @param count Сколько вариантов можно взять.
+ * @returns Варианты, которые останутся в черновике.
+ */
+export function limitChoiceOptions(
+  options: ReadonlyArray<string>,
+  count: number,
+): Array<string> {
+  return count === 1 ? options.slice(-1) : options.slice(0, count);
 }
 
 /**
