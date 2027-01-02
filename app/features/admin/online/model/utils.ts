@@ -1,20 +1,18 @@
 import type {
-  AdminOnlinePreferenceColumnGroup,
   AdminOnlinePreferenceCounts,
   AdminOnlinePreferenceRow,
   AdminOnlinePreferenceSection,
   AdminOnlinePreferenceSummary,
+  AdminOnlinePreferenceUsage,
   AdminOnlineSiteStats,
   AdminOnlineSiteTile,
   AdminOnlineUsagePeriod,
 } from './types';
 
 import {
-  ADMIN_ONLINE_PREFERENCE_COLUMNS,
   ADMIN_ONLINE_PREFERENCES_PERCENT_SIGN,
   ADMIN_ONLINE_PREFERENCES_PERIOD_LABELS,
   ADMIN_ONLINE_PREFERENCES_SHARE_MAX,
-  ADMIN_ONLINE_PREFERENCES_SHARE_SEPARATOR,
   ADMIN_ONLINE_STATS_EMPTY_VALUE,
   ADMIN_ONLINE_STATS_VTTG_SITE_ID,
   ADMIN_ONLINE_STATS_VTTG_TABLE_SITE_ID,
@@ -218,6 +216,21 @@ export function formatPreferencePeriod(days: number): string {
 }
 
 /**
+ * Определяет, насколько вариант в ходу. Ноль — всегда «никем не выбран», даже если
+ * у остальных вариантов тоже нули.
+ */
+function getPreferenceUsage(
+  count: number,
+  leadingCount: number,
+): AdminOnlinePreferenceUsage {
+  if (!count) {
+    return 'unused';
+  }
+
+  return count === leadingCount ? 'leading' : 'used';
+}
+
+/**
  * Собирает сводку настройки: сначала известные варианты в порядке панели настроек
  * (даже с нулём — так видно, что вариантом не пользуются), затем незнакомые значения
  * из ответа; итог — сумма всех вариантов. Без данных вместо чисел прочерки.
@@ -242,6 +255,12 @@ export function createPreferenceSummary(
     0,
   );
 
+  const leadingCount = Math.max(
+    ...preferenceOptions.map(
+      (preferenceOption) => counts?.[preferenceOption.value] ?? 0,
+    ),
+  );
+
   const optionRows = preferenceOptions.map(
     (preferenceOption): AdminOnlinePreferenceRow => {
       const count = counts?.[preferenceOption.value] ?? 0;
@@ -251,36 +270,22 @@ export function createPreferenceSummary(
         : 0;
 
       return {
+        count: counts ? String(count) : null,
         label: preferenceOption.label,
-        share,
-        value: counts
-          ? `${count}${ADMIN_ONLINE_PREFERENCES_SHARE_SEPARATOR}${share}${ADMIN_ONLINE_PREFERENCES_PERCENT_SIGN}`
+        share: counts
+          ? `${share}${ADMIN_ONLINE_PREFERENCES_PERCENT_SIGN}`
           : ADMIN_ONLINE_STATS_EMPTY_VALUE,
+        usage: getPreferenceUsage(count, leadingCount),
       };
     },
   );
 
   return {
-    column: section.column,
     hint: section.hint,
+    isWide: section.isWide,
     name: section.name,
     rows: optionRows,
     title: section.title,
     total: counts ? String(total) : ADMIN_ONLINE_STATS_EMPTY_VALUE,
   };
-}
-
-/**
- * Раскладывает сводки настроек по колонкам панели. Порядок колонок и настроек
- * внутри них — тот же, что в константах.
- */
-export function groupPreferenceSummaries(
-  preferenceSummaries: ReadonlyArray<AdminOnlinePreferenceSummary>,
-): Array<AdminOnlinePreferenceColumnGroup> {
-  return ADMIN_ONLINE_PREFERENCE_COLUMNS.map((column) => ({
-    column,
-    summaries: preferenceSummaries.filter(
-      (preferenceSummary) => preferenceSummary.column === column,
-    ),
-  }));
 }

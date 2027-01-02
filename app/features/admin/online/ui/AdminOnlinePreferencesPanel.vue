@@ -15,7 +15,6 @@
     collectPreferencePeriods,
     createPreferenceSummary,
     formatPreferencePeriod,
-    groupPreferenceSummaries,
     sumPreferencePeriod,
   } from '../model';
   import AdminOnlinePreferenceBreakdown from './AdminOnlinePreferenceBreakdown.vue';
@@ -72,10 +71,6 @@
     );
   });
 
-  const summaryColumns = computed(() =>
-    groupPreferenceSummaries(preferenceSummaries.value),
-  );
-
   /**
    * Переключает период, за который показаны настройки отображения.
    */
@@ -106,16 +101,15 @@
       />
     </template>
 
-    <div
-      class="grid h-full divide-y divide-default lg:grid-cols-2 lg:divide-x lg:divide-y-0"
-    >
+    <!-- Число колонок зависит от ширины панели, а не экрана: рядом с ней бывает
+         колонка разделов. Линии — верхние и левые рамки блоков, крайние уходят за
+         край панели -->
+    <div class="@container">
       <div
-        v-for="summaryColumn in summaryColumns"
-        :key="summaryColumn.column"
-        class="flex min-w-0 flex-col divide-y divide-default"
+        class="-mt-px -ml-px grid @3xl:grid-cols-3 @7xl:grid-cols-[1fr_1.1fr_0.9fr_2.9fr] [&>*]:border-t [&>*]:border-l [&>*]:border-default"
       >
         <AdminOnlinePreferenceBreakdown
-          v-for="preferenceSummary in summaryColumn.summaries"
+          v-for="preferenceSummary in preferenceSummaries"
           :key="preferenceSummary.name"
           :preference-summary="preferenceSummary"
           :is-pending="isPending"

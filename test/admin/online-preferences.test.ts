@@ -6,10 +6,8 @@ import type {
 import { describe, expect, it } from 'vitest';
 
 import {
-  ADMIN_ONLINE_PREFERENCE_SECTIONS,
   collectPreferencePeriods,
   createPreferenceSummary,
-  groupPreferenceSummaries,
   sumPreferencePeriod,
 } from '~admin/online/model';
 
@@ -51,7 +49,6 @@ describe('sumPreferencePeriod', () => {
 
 describe('createPreferenceSummary', () => {
   const section: AdminOnlinePreferenceSection = {
-    column: 'appearance',
     name: 'theme',
     options: [
       { label: 'Светлая', value: 'light' },
@@ -64,11 +61,16 @@ describe('createPreferenceSummary', () => {
     const summary = createPreferenceSummary(section, { dark: 3, old: 1 });
 
     expect(
-      summary.rows.map(({ label, share, value }) => [label, value, share]),
+      summary.rows.map(({ count, label, share, usage }) => [
+        label,
+        share,
+        count,
+        usage,
+      ]),
     ).toEqual([
-      ['Светлая', '0 · 0%', 0],
-      ['Темная', '3 · 75%', 75],
-      ['old', '1 · 25%', 25],
+      ['Светлая', '0%', '0', 'unused'],
+      ['Темная', '75%', '3', 'leading'],
+      ['old', '25%', '1', 'used'],
     ]);
 
     expect(summary.total).toBe('4');
@@ -84,31 +86,8 @@ describe('createPreferenceSummary', () => {
   it('без данных ставит прочерки', () => {
     const summary = createPreferenceSummary(section, null);
 
-    expect(summary.rows.map(({ value }) => value)).toEqual(['—', '—']);
+    expect(summary.rows.map(({ share }) => share)).toEqual(['—', '—']);
+    expect(summary.rows.map(({ count }) => count)).toEqual([null, null]);
     expect(summary.total).toBe('—');
-  });
-});
-
-describe('groupPreferenceSummaries', () => {
-  const preferenceColumns = groupPreferenceSummaries(
-    ADMIN_ONLINE_PREFERENCE_SECTIONS.map((section) =>
-      createPreferenceSummary(section, null),
-    ),
-  );
-
-  it('показывает каждую настройку ровно в одной колонке', () => {
-    const shownNames = preferenceColumns.flatMap(({ summaries }) =>
-      summaries.map(({ name }) => name),
-    );
-
-    expect(shownNames.toSorted()).toEqual(
-      ADMIN_ONLINE_PREFERENCE_SECTIONS.map(({ name }) => name).toSorted(),
-    );
-  });
-
-  it('не оставляет пустых колонок', () => {
-    expect(preferenceColumns.every(({ summaries }) => summaries.length)).toBe(
-      true,
-    );
   });
 });

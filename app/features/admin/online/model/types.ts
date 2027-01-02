@@ -88,35 +88,29 @@ export interface AdminOnlineSiteTile {
   value: string;
 }
 
-/**
- * Строка варианта настройки: подпись, число с долей и сама доля в процентах — для
- * полосы. Без данных вместо числа прочерк, а доля нулевая.
- */
-export interface AdminOnlinePreferenceRow {
-  label: string;
-  /** Доля варианта от итога настройки, 0–100 */
-  share: number;
-  value: string;
-}
+/** Насколько вариант в ходу: самый частый, обычный или никем не выбранный. */
+export type AdminOnlinePreferenceUsage = 'leading' | 'unused' | 'used';
 
-/** Колонка панели настроек: внешний вид или устройство страницы. */
-export type AdminOnlinePreferenceColumn = 'appearance' | 'layout';
+/** Вариант настройки: подпись, доля и число посетителей. */
+export interface AdminOnlinePreferenceRow {
+  /** Сколько посетителей пользовались вариантом; без данных — `null` */
+  count: string | null;
+  label: string;
+  /** Доля варианта от итога настройки; без данных — прочерк */
+  share: string;
+  usage: AdminOnlinePreferenceUsage;
+}
 
 /** Сводка одной настройки за период: варианты и итог. */
 export interface AdminOnlinePreferenceSummary {
-  column: AdminOnlinePreferenceColumn;
   /** Пояснение к настройке: прячется за значком у заголовка */
   hint?: string;
+  /** Вариантов много: список идёт в два столбца */
+  isWide?: boolean;
   name: string;
   rows: Array<AdminOnlinePreferenceRow>;
   title: string;
   total: string;
-}
-
-/** Колонка панели настроек вместе со своими сводками. */
-export interface AdminOnlinePreferenceColumnGroup {
-  column: AdminOnlinePreferenceColumn;
-  summaries: Array<AdminOnlinePreferenceSummary>;
 }
 
 /** Вариант настройки отображения, который панель знает в лицо. */
@@ -127,9 +121,10 @@ export interface AdminOnlinePreferenceOption {
 
 /** Настройка отображения и её известные варианты. */
 export interface AdminOnlinePreferenceSection {
-  column: AdminOnlinePreferenceColumn;
   /** Пояснение к настройке: прячется за значком у заголовка */
   hint?: string;
+  /** Вариантов много: список идёт в два столбца */
+  isWide?: boolean;
   name: string;
   options: ReadonlyArray<AdminOnlinePreferenceOption>;
   title: string;

@@ -1,8 +1,8 @@
 import type {
   AdminOnlineHistoryMetric,
   AdminOnlineHistoryMetricSection,
-  AdminOnlinePreferenceColumn,
   AdminOnlinePreferenceSection,
+  AdminOnlinePreferenceUsage,
   AdminOnlineUsageSection,
 } from './types';
 
@@ -139,8 +139,23 @@ export const ADMIN_ONLINE_PREFERENCES_PERCENT_SIGN = '%';
 /** Доля варианта считается в процентах: столько составляет итог настройки. */
 export const ADMIN_ONLINE_PREFERENCES_SHARE_MAX = 100;
 
-/** Разделитель числа и доли в строке настройки */
-export const ADMIN_ONLINE_PREFERENCES_SHARE_SEPARATOR = ' · ';
+/** Самый частый вариант виден сразу, никем не выбранный — приглушён. */
+export const ADMIN_ONLINE_PREFERENCE_USAGE_CLASSES: Readonly<
+  Record<AdminOnlinePreferenceUsage, string>
+> = {
+  leading: 'font-semibold text-highlighted',
+  unused: 'text-dimmed',
+  used: 'text-muted',
+};
+
+/**
+ * Блок длинной настройки: до четырёх колонок панели занимает весь ряд, а список
+ * делит на два столбца — так он не выше соседних настроек.
+ */
+export const ADMIN_ONLINE_PREFERENCE_WIDE_BLOCK_CLASS =
+  '@3xl:col-span-3 @7xl:col-span-1';
+
+export const ADMIN_ONLINE_PREFERENCE_WIDE_LIST_CLASS = 'gap-x-8 @3xl:columns-2';
 
 /**
  * Ширина сайта отдельно не выбирается: её ставит раскладка. Поэтому «Ширина» —
@@ -192,41 +207,31 @@ export const ADMIN_ONLINE_USAGE_HOURS_UNIT = 'ч';
 export const ADMIN_ONLINE_USAGE_MINUTES_IN_HOUR = 60;
 
 /**
- * Колонки панели настроек. Настройки разложены так, чтобы колонки выходили
- * примерно одной высоты и под короткой не оставалось пустоты.
- */
-export const ADMIN_ONLINE_PREFERENCE_COLUMNS: ReadonlyArray<AdminOnlinePreferenceColumn> =
-  ['appearance', 'layout'];
-
-/**
  * Какие настройки показываем. Имена совпадают с теми, под которыми браузер
  * передаёт их в heartbeat, а варианты — те же, что в панели настроек отображения.
  */
 export const ADMIN_ONLINE_PREFERENCE_SECTIONS: ReadonlyArray<AdminOnlinePreferenceSection> =
   [
     {
-      column: 'appearance',
       name: 'theme',
       options: THEME_OPTIONS,
       title: THEME_SECTION_TITLE,
     },
     {
-      column: 'appearance',
       hint: ADMIN_ONLINE_PREFERENCES_LIST_HINT,
       name: 'list',
       options: LIST_VIEW_OPTIONS,
       title: LIST_VIEW_SETTING_TITLE,
     },
     {
-      column: 'layout',
       hint: ADMIN_ONLINE_PREFERENCES_WIDTH_HINT,
       name: 'width',
       options: LAYOUT_WIDTH_OPTIONS,
       title: LAYOUT_WIDTH_SECTION_TITLE,
     },
     {
-      column: 'layout',
       hint: ADMIN_ONLINE_PREFERENCES_LAYOUT_HINT,
+      isWide: true,
       name: 'layout',
       options: SECTION_LAYOUT_OPTIONS,
       title: SECTION_LAYOUT_SETTING_TITLE,

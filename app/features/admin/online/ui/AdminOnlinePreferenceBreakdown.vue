@@ -7,20 +7,46 @@
   } from '~admin/dashboard/model';
 
   import {
-    ADMIN_ONLINE_PREFERENCES_SHARE_MAX,
+    ADMIN_ONLINE_PREFERENCE_USAGE_CLASSES,
+    ADMIN_ONLINE_PREFERENCE_WIDE_BLOCK_CLASS,
+    ADMIN_ONLINE_PREFERENCE_WIDE_LIST_CLASS,
     ADMIN_ONLINE_STATS_TOTAL_LABEL,
   } from '../model';
 
-  defineProps<{
+  const props = defineProps<{
     isPending: boolean;
     preferenceSummary: AdminOnlinePreferenceSummary;
   }>();
+
+  const optionRows = computed(() =>
+    props.preferenceSummary.rows.map((optionRow) => ({
+      ...optionRow,
+      // Пока ждём ответ, скелетон стоит только на месте доли.
+      count: props.isPending ? null : optionRow.count,
+      className: ADMIN_ONLINE_PREFERENCE_USAGE_CLASSES[optionRow.usage],
+    })),
+  );
+
+  const blockClass = computed(() =>
+    props.preferenceSummary.isWide
+      ? ADMIN_ONLINE_PREFERENCE_WIDE_BLOCK_CLASS
+      : undefined,
+  );
+
+  const listClass = computed(() =>
+    props.preferenceSummary.isWide
+      ? ADMIN_ONLINE_PREFERENCE_WIDE_LIST_CLASS
+      : undefined,
+  );
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-2 px-4 py-3">
-    <div class="flex items-baseline justify-between gap-3 text-xs">
-      <span class="flex items-center gap-1 font-medium text-default">
+  <div
+    class="min-w-0 px-4 py-3 text-xs"
+    :class="blockClass"
+  >
+    <div class="mb-2 flex items-center justify-between gap-3">
+      <span class="flex items-center gap-1 font-semibold text-highlighted">
         {{ preferenceSummary.title }}
 
         <UTooltip
@@ -30,52 +56,45 @@
         >
           <UIcon
             :name="ADMIN_DASHBOARD_HINT_ICON"
-            class="size-3.5 self-center text-dimmed"
+            class="size-3.5 text-dimmed"
           />
         </UTooltip>
       </span>
 
-      <span class="text-muted">
+      <span class="text-muted tabular-nums">
         {{ ADMIN_ONLINE_STATS_TOTAL_LABEL }}
         <USkeleton
           v-if="isPending"
           class="inline-block h-3 w-6 align-middle"
         />
 
-        <span
-          v-else
-          class="font-semibold text-highlighted tabular-nums"
-        >
-          {{ preferenceSummary.total }}
-        </span>
+        <template v-else>{{ preferenceSummary.total }}</template>
       </span>
     </div>
 
-    <dl
-      class="grid grid-cols-[minmax(4rem,auto)_1fr_auto] items-center gap-x-3 gap-y-1.5 text-xs"
-    >
-      <template
-        v-for="optionRow in preferenceSummary.rows"
+    <dl :class="listClass">
+      <!-- Ширина процентов постоянная: числа стоят ровно друг под другом -->
+      <div
+        v-for="optionRow in optionRows"
         :key="optionRow.label"
+        class="grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto_2.25rem] gap-x-2 py-0.5"
+        :class="optionRow.className"
       >
-        <dt class="truncate text-muted">{{ optionRow.label }}</dt>
+        <dt class="truncate">{{ optionRow.label }}</dt>
 
-        <UProgress
-          :model-value="optionRow.share"
-          :max="ADMIN_ONLINE_PREFERENCES_SHARE_MAX"
-          size="xs"
-          :ui="{ base: 'bg-accented' }"
-        />
+        <dd class="text-right font-normal tabular-nums">
+          {{ optionRow.count }}
+        </dd>
 
-        <dd class="text-right font-medium text-default tabular-nums">
+        <dd class="text-right tabular-nums">
           <USkeleton
             v-if="isPending"
-            class="ml-auto h-3 w-10"
+            class="ml-auto h-3 w-7"
           />
 
-          <template v-else>{{ optionRow.value }}</template>
+          <template v-else>{{ optionRow.share }}</template>
         </dd>
-      </template>
+      </div>
     </dl>
   </div>
 </template>
