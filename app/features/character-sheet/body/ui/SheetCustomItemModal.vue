@@ -668,6 +668,7 @@
                   :step="CUSTOM_ITEM_WEIGHT_STEP"
                   :step-snapping="false"
                   :format-options="CUSTOM_ITEM_WEIGHT_FORMAT_OPTIONS"
+                  @beforeinput="acceptDecimalPoint"
                 />
               </div>
             </div>
