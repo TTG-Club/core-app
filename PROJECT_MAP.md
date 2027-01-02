@@ -871,9 +871,11 @@ modals), so its capabilities are listed here rather than squeezed into the table
   «Появляется пустым» (`startsEmpty`, a checkbox of the workshop resource row)
   shows up at zero instead of its maximum — it is filled by an action, not
   handed over with the feature — and the charges gained since survive the
-  rebuild the same way. They are spendable
-  but not editable: the reference owns their name, maximum and rest, so an edit
-  would come back at the next feat change.
+  rebuild the same way. A maximum one source cannot express
+  (`2 * @classLevel + @mod.int` of «Магическая защита») stays a formula in the
+  rule (`ResourceMaxRule.formula`) and is evaluated on every read. They are
+  spendable but not editable: the reference owns their name, maximum and rest,
+  so an edit would come back at the next feat change.
 - A feat's listed granted spells may be marked «Открывается, когда есть ячейка
   круга заклинания» (`limitedBySlots`, a switch of the granted-spell group in
   the feat editor only — `FeatGrantedSpells` with `can-limit-by-slots`; the

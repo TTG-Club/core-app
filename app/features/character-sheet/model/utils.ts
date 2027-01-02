@@ -143,7 +143,6 @@ import type {
   ProficiencyCatalogGroup,
   ProficiencyGrant,
   ResourceMaxRule,
-  ResourceMaxSource,
   ResourceRecovery,
   ResourceRecoveryMode,
   ResourceRecoveryRule,
@@ -7287,12 +7286,37 @@ function splitResourceMaxMultiplier(base: string): {
 }
 
 /**
+ * Правило максимума для формулы, которую одним источником не записать:
+ * «Магическая защита» — `2 * @classLevel + @mod.int`, «Очки мутации» —
+ * `9 + max(1, @mod.wis)`. Формула проверяется пробным расчётом на пустом листе:
+ * с незнакомой переменной или ошибкой записи правила не будет.
+ *
+ * @param formula формула в нижнем регистре без пробелов по краям.
+ * @returns правило с формулой; null — формула листу непонятна.
+ */
+function parseCompositeResourceMaxFormula(
+  formula: string,
+): ResourceMaxRule | null {
+  if (evaluateEffectFormula(DEFAULT_CHARACTER, formula) === null) {
+    return null;
+  }
+
+  return {
+    source: 'formula',
+    ability: RESOURCE_MAX_DEFAULT_ABILITY,
+    offset: 0,
+    formula,
+  };
+}
+
+/**
  * Разбор формулы максимума из механики справочника в правило листа.
  *
  * Грамматика та же, что у механики черт: число, `@prof`, `@level`,
  * `@classLevel` или `@mod.<аббревиатура>`, любое из них с множителем
- * (`@classLevel * 5`) и смещением (`@prof - 1`). Разбирается один раз при
- * взятии записи — дальше на листе живёт уже правило.
+ * (`@classLevel * 5`) и смещением (`@prof - 1`). Всё сложнее — несколько
+ * переменных, скобки, функции — остаётся в правиле формулой. Разбирается один
+ * раз при взятии записи — дальше на листе живёт уже правило.
  *
  * @param formula формула максимума; пустая строка — правила нет.
  * @returns правило максимума; null — формула пуста или непонятна.
@@ -7370,10 +7394,12 @@ export function parseResourceMaxFormula(
         base.slice(RESOURCE_FORMULA_ABILITY_PREFIX.length)
       ];
 
-    return ability ? { source: 'ability', ability, offset, multiplier } : null;
+    if (ability) {
+      return { source: 'ability', ability, offset, multiplier };
+    }
   }
 
-  return null;
+  return parseCompositeResourceMaxFormula(trimmed);
 }
 
 /**
@@ -7427,8 +7453,7 @@ export function getResourceMax(
     return resource.max;
   }
 
-  const { source, ability, offset, multiplier, scaling, min } =
-    resource.maxRule;
+  const { offset, multiplier, scaling, min } = resource.maxRule;
 
   // Класс-владелец опознаётся по идентификатору ресурса: очки чародейства
   // считаются от уровня В ЧАРОДЕЕ, а не от суммы уровней мультикласса. Ступени
@@ -7444,7 +7469,7 @@ export function getResourceMax(
     return withResourceMinimum(scaled, min);
   }
 
-  const base = getResourceMaxBase(character, source, ability, classLevel);
+  const base = getResourceMaxBase(character, resource.maxRule, classLevel);
 
   return withResourceMinimum(
     clamp(
@@ -7480,17 +7505,17 @@ function withResourceMinimum(max: number, min: number | undefined): number {
  * весь его максимум лежит в прибавке.
  *
  * @param character персонаж.
- * @param source источник максимума.
- * @param ability характеристика источника `ability`.
+ * @param rule правило максимума.
  * @param classLevel уровень в классе-владельце ресурса.
  * @returns значение источника.
  */
 function getResourceMaxBase(
   character: Character,
-  source: ResourceMaxSource,
-  ability: AbilityKey,
+  rule: ResourceMaxRule,
   classLevel: number,
 ): number {
+  const { source, ability, formula } = rule;
+
   if (source === 'proficiency') {
     return getProficiencyBonus(character.level);
   }
@@ -7505,6 +7530,13 @@ function getResourceMaxBase(
 
   if (source === 'ability') {
     return getAbilityModifier(character, ability);
+  }
+
+  if (source === 'formula' && formula) {
+    // Дробный итог округляется вниз — общее правило D&D
+    return Math.floor(
+      evaluateEffectFormula(character, formula, classLevel) ?? 0,
+    );
   }
 
   return 0;

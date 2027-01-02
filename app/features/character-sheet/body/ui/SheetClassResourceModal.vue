@@ -108,8 +108,8 @@
   /**
    * Переключение отметки «максимум как в справочнике». Отметка не просто
    * флаг: книжная возвращает в черновик книжный максимум целиком, а снятая
-   * переводит ресурс со ступеней на своё число — ступени форма не правит, и
-   * без перевода игрок менял бы число, которого расчёт не видит.
+   * переводит ресурс со ступеней или формулы на своё число — их форма не
+   * правит, и без перевода игрок менял бы число, которого расчёт не видит.
    *
    * @param value значение отметки. Промежуточное состояние (`indeterminate`)
    *   форма не задаёт, поэтому читается как снятая.
@@ -135,7 +135,11 @@
       return;
     }
 
-    if (draftResource.value.maxRule?.scaling?.length) {
+    const isReadonlyRule =
+      maxSource.value === 'formula'
+      || Boolean(draftResource.value.maxRule?.scaling?.length);
+
+    if (isReadonlyRule) {
       draftResource.value.max = computedMax.value;
       draftResource.value.maxRule = null;
     }

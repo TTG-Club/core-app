@@ -887,13 +887,22 @@ const extraHitDieSchema = hitDieSchema.extend({
  */
 const resourceMaxRuleSchema = z.object({
   source: z
-    .enum(['fixed', 'proficiency', 'ability', 'level', 'class-level'])
+    .enum([
+      'fixed',
+      'proficiency',
+      'ability',
+      'level',
+      'class-level',
+      'formula',
+    ])
     .catch('fixed'),
   ability: abilityKeySchema.catch(RESOURCE_MAX_DEFAULT_ABILITY),
   offset: z.coerce.number().catch(0),
   // Множителя и ступеней у правил, сохранённых до них, нет: такой ресурс
   // считался источником с прибавкой, ею и останется
   multiplier: z.coerce.number().optional().catch(undefined),
+  // Есть только у источника `formula` — остальные разобраны на поля выше
+  formula: z.string().optional().catch(undefined),
   scaling: z
     .array(z.object({ level: z.number(), max: z.number() }))
     .optional()
