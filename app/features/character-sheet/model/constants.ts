@@ -3545,9 +3545,15 @@ export const CLASS_OWN_GRANTS_KEY = 'own-grants';
  */
 export const MULTICLASS_ABILITY_REQUIREMENT = 13;
 
+/** Соединитель ключевых характеристик, когда классу хватает любой из них. */
+export const MULTICLASS_ANY_ABILITY_DELIMITER = ' или ';
+
+/** Соединитель ключевых характеристик, когда классу нужны все. */
+export const MULTICLASS_ALL_ABILITIES_DELIMITER = ' и ';
+
 /** Начало подсказки о невыполненных требованиях мультиклассирования. */
 export const MULTICLASS_REQUIREMENT_WARNING_PREFIX =
-  'По правилам мультиклассирования для этого класса нужно:';
+  'По правилам мультиклассирования нужно:';
 
 /** Подписи окна классов персонажа. */
 export const CLASSES_MODAL_LABELS = {

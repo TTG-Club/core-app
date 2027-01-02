@@ -60,6 +60,7 @@
     collectLinkedFeatAbilityIncreases,
     collectPickedFeatGrants,
     CUSTOM_CLASS_LABELS,
+    CUSTOM_CLASS_URL_PREFIX,
     DEFAULT_ABILITY_IMPROVEMENT,
     deriveCantripsScaling,
     deriveClassResources,
@@ -99,7 +100,6 @@
     getSubclassAvailableHint,
     getTakenOptionValues,
     getToolNames,
-    getUnmetMulticlassRequirements,
     getVisibleFeatChoices,
     getWeaponNamesForProficiencies,
     isAbilityImprovementComplete,
@@ -288,6 +288,9 @@
   const classDetail = ref<ClassSummary | null>(null);
 
   const subclassDetail = ref<ClassSummary | null>(null);
+
+  /** Ключевые характеристики уже взятых классов — для требований мультикласса. */
+  const takenClassCharacteristics = ref<string[]>([]);
 
   const isStepLoading = ref(false);
 
@@ -1162,20 +1165,19 @@
   }
 
   /**
-   * Требование мультиклассирования: 13 в ключевых характеристиках класса
-   * (D&D 2024). Предупреждение не блокирует — лист инструмент, а не судья.
+   * Требование мультиклассирования: 13 в ключевых характеристиках и взятых
+   * классов, и добавляемого (D&D 2024). Предупреждение не блокирует — лист
+   * инструмент, а не судья.
    */
   const requirementWarning = computed(() => {
     if (!isAddMode.value || !classDetail.value) {
       return '';
     }
 
-    return getMulticlassRequirementWarning(
-      getUnmetMulticlassRequirements(
-        character.value,
-        classDetail.value.primaryCharacteristics,
-      ),
-    );
+    return getMulticlassRequirementWarning(character.value, [
+      ...takenClassCharacteristics.value,
+      classDetail.value.primaryCharacteristics,
+    ]);
   });
 
   /**
@@ -1826,6 +1828,32 @@
     return parseClassDetail(response);
   }
 
+  /**
+   * Ключевые характеристики взятых классов. Своих классов в справочнике нет, а
+   * сбой загрузки не мешает добавить класс: предупреждение лишь справочное.
+   */
+  async function fetchTakenClassCharacteristics(): Promise<string[]> {
+    const catalogUrls = [...takenClassUrls.value].filter(
+      (url) => !url.startsWith(CUSTOM_CLASS_URL_PREFIX),
+    );
+
+    const classResults = await Promise.allSettled(
+      catalogUrls.map(fetchClassDetail),
+    );
+
+    return classResults.flatMap((classResult) => {
+      if (classResult.status === 'rejected') {
+        consola.error('Ошибка загрузки взятого класса:', classResult.reason);
+
+        return [];
+      }
+
+      return classResult.value
+        ? [classResult.value.primaryCharacteristics]
+        : [];
+    });
+  }
+
   async function fetchSubclasses(url: string): Promise<ClassOption[]> {
     const response = await $fetch<unknown>(
       `${CLASSES_DETAIL_BASE_PATH}/${url}/subclasses`,
@@ -1910,7 +1938,13 @@
     isStepLoading.value = true;
 
     try {
-      classDetail.value = await fetchClassDetail(option.url);
+      const [loadedClassDetail, loadedCharacteristics] = await Promise.all([
+        fetchClassDetail(option.url),
+        isAddMode.value ? fetchTakenClassCharacteristics() : [],
+      ]);
+
+      classDetail.value = loadedClassDetail;
+      takenClassCharacteristics.value = loadedCharacteristics;
 
       if (!classDetail.value) {
         showLoadError();

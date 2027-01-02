@@ -430,6 +430,8 @@ import {
   MAGIC_ITEMS_DETAIL_BASE_PATH,
   MAX_HIT_POINTS_LABELS,
   MULTICLASS_ABILITY_REQUIREMENT,
+  MULTICLASS_ALL_ABILITIES_DELIMITER,
+  MULTICLASS_ANY_ABILITY_DELIMITER,
   MULTICLASS_REQUIREMENT_WARNING_PREFIX,
   NEW_CUSTOM_BONUS,
   NEW_CUSTOM_INVENTORY_ITEM,
@@ -13315,48 +13317,72 @@ export function parseAbilityKeys(text: string): AbilityKey[] {
 }
 
 /**
- * Требования к характеристикам для взятия уровня в классе (правило D&D 2024):
- * значение 13 в каждой из ключевых характеристик класса. Список берётся из
- * прозы `primaryCharacteristics` справочника — так же его выводит бэкенд для
- * инструмента мультикласса.
+ * Невыполненное требование мультиклассирования одного класса: значение 13 в его
+ * ключевых характеристиках. Соединитель берётся из прозы справочника: при «или»
+ * («Ловкость или Сила») хватает одной характеристики, иначе нужны все.
  *
  * @param character персонаж.
  * @param primaryCharacteristics проза ключевых характеристик класса.
- * @returns характеристики, которых персонажу не хватает; пусто — требования
- *   выполнены либо класс их не называет.
+ * @returns недостающее («Сила 13 и Харизма 13»); пустая строка — требование
+ *   выполнено либо класс его не называет.
  */
-export function getUnmetMulticlassRequirements(
+function getUnmetClassRequirement(
   character: Character,
   primaryCharacteristics: string,
-): AbilityKey[] {
-  return parseAbilityKeys(primaryCharacteristics).filter(
+): string {
+  const abilities = parseAbilityKeys(primaryCharacteristics);
+
+  const unmetAbilities = abilities.filter(
     (ability) =>
       getEffectiveAbilityScore(character, ability)
       < MULTICLASS_ABILITY_REQUIREMENT,
   );
-}
 
-/**
- * Подсказка о невыполненных требованиях мультиклассирования.
- *
- * @param abilities характеристики, которых не хватает.
- * @returns текст предупреждения; пустая строка — требования выполнены.
- */
-export function getMulticlassRequirementWarning(
-  abilities: AbilityKey[],
-): string {
-  if (!abilities.length) {
+  const isAnyEnough = primaryCharacteristics
+    .toLowerCase()
+    .includes(MULTICLASS_ANY_ABILITY_DELIMITER);
+
+  if (isAnyEnough && unmetAbilities.length < abilities.length) {
     return '';
   }
 
-  const list = abilities
+  return unmetAbilities
     .map(
       (ability) =>
         `${ABILITY_LABELS[ability]} ${MULTICLASS_ABILITY_REQUIREMENT}`,
     )
-    .join(', ');
+    .join(
+      isAnyEnough
+        ? MULTICLASS_ANY_ABILITY_DELIMITER
+        : MULTICLASS_ALL_ABILITIES_DELIMITER,
+    );
+}
 
-  return `${MULTICLASS_REQUIREMENT_WARNING_PREFIX} ${list}.`;
+/**
+ * Подсказка о невыполненных требованиях мультиклассирования (D&D 2024):
+ * проверяются и уже взятые классы, и добавляемый.
+ *
+ * @param character персонаж.
+ * @param primaryCharacteristics проза ключевых характеристик каждого класса.
+ * @returns текст предупреждения; пустая строка — требования выполнены.
+ */
+export function getMulticlassRequirementWarning(
+  character: Character,
+  primaryCharacteristics: string[],
+): string {
+  const requirements = new Set(
+    primaryCharacteristics
+      .map((classCharacteristics) =>
+        getUnmetClassRequirement(character, classCharacteristics),
+      )
+      .filter(Boolean),
+  );
+
+  if (!requirements.size) {
+    return '';
+  }
+
+  return `${MULTICLASS_REQUIREMENT_WARNING_PREFIX} ${[...requirements].join(', ')}.`;
 }
 
 /**
