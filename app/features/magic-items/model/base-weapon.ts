@@ -19,9 +19,11 @@ import {
   MAGIC_ITEM_BASE_WEAPON_DATA_KEY,
   MAGIC_ITEM_BONUS_NONE,
   MAGIC_ITEM_RAW_PATH_SUFFIX,
+  MAGIC_ITEM_WEAPON_RANGE_JOINER,
+  MAGIC_ITEM_WEAPON_SUBTITLE_PREFIX,
 } from './constants';
 
-/** Урон немагической основы магического оружия. */
+/** Урон, свойства и приём немагической основы магического оружия. */
 export interface MagicItemBaseWeapon {
   /** Название основы: «Булава». */
   name: string;
@@ -29,6 +31,12 @@ export interface MagicItemBaseWeapon {
   damageFormula: string;
   /** Формула урона двуручного хвата; пустая строка — свойства нет. */
   versatileFormula: string;
+  /** Ключи свойств оружия справочника: `FINESSE`, `LIGHT`. */
+  properties: Array<string>;
+  /** Ключ оружейного приёма справочника; пустая строка — приёма нет. */
+  mastery: string;
+  /** Дистанция в футах, «20/60»; пустая строка — оружие её не имеет. */
+  range: string;
 }
 
 /**
@@ -37,7 +45,7 @@ export interface MagicItemBaseWeapon {
  * основы у предмета может и не быть.
  */
 export interface MagicItemBaseWeaponLookup {
-  /** Урон основы; ключа нет — показывать нечего. */
+  /** Данные основы; ключа нет — показывать нечего. */
   baseWeapon?: MagicItemBaseWeapon;
 }
 
@@ -46,12 +54,23 @@ const magicItemBaseItemUrlsSchema = z
   .object({ items: z.array(z.string()).catch([]) })
   .catch({ items: [] });
 
-/** «Сырой» ответ предмета-основы: название и части урона оружия. */
+/** «Сырой» ответ предмета-основы: название и параметры оружия. */
 const magicItemBaseWeaponSchema = z
   .object({
     name: z.object({ rus: z.string().catch('') }).catch({ rus: '' }),
     weapon: z
-      .object({ damageParts: z.unknown().optional() })
+      .object({
+        damageParts: z.unknown().optional(),
+        properties: z.array(z.string()).catch([]),
+        mastery: z.string().catch(''),
+        range: z
+          .object({
+            normal: z.number().nullable().catch(null),
+            max: z.number().nullable().catch(null),
+          })
+          .nullable()
+          .catch(null),
+      })
       .nullish()
       .catch(null),
   })
@@ -72,11 +91,11 @@ export function parseMagicItemBaseItemUrls(
 }
 
 /**
- * Урон основы из «сырого» ответа предмета. Основной урон оружия — первая часть
+ * Параметры основы из «сырого» ответа предмета. Основной урон оружия — первая часть
  * урона; без неё показывать нечего.
  *
  * @param baseItemRawResponse «сырой» ответ `GET /api/v2/items/{url}/raw`.
- * @returns урон основы; `undefined` — предмет не оружие или урон не задан.
+ * @returns параметры основы; `undefined` — предмет не оружие или урон не задан.
  */
 export function parseMagicItemBaseWeapon(
   baseItemRawResponse: unknown,
@@ -89,28 +108,36 @@ export function parseMagicItemBaseWeapon(
 
   const damageFormula = mainDamagePart?.formula.trim();
 
-  if (!baseItem || !damageFormula) {
+  if (!baseItem?.weapon || !damageFormula) {
     return undefined;
   }
+
+  const { properties, mastery, range } = baseItem.weapon;
 
   return {
     name: baseItem.name.rus.trim(),
     damageFormula,
     versatileFormula: mainDamagePart?.versatileFormula?.trim() ?? '',
+    properties,
+    mastery,
+    // У рукопашного оружия без метания дистанция приходит нулём
+    range: [range?.normal, range?.max]
+      .filter(Boolean)
+      .join(MAGIC_ITEM_WEAPON_RANGE_JOINER),
   };
 }
 
 /**
- * Есть ли у предмета оружейные свойства: бонус к атаке или урону либо свой
- * дополнительный урон. Только таким предметам блок догружает основу — категории
- * в публичной детали нет, а запрос на каждый плащ и кольцо был бы лишним.
+ * Оружие ли это: так назван подзаголовок либо есть бонус к атаке или урону или
+ * свой дополнительный урон. Только таким предметам блок догружает основу —
+ * категории отдельным полем в публичной детали нет, а запрос на каждый плащ и
+ * кольцо был бы лишним. Одних бонусов мало: у «Метательного копья молнии» их
+ * нет, а свойства и приём основы ему нужны.
  *
  * @param magicItem деталь магического предмета.
- * @returns `true`, если блоку свойств нужен урон основы.
+ * @returns `true`, если блоку свойств нужна основа.
  */
-export function hasMagicItemWeaponProperties(
-  magicItem: MagicItemDetailResponse,
-): boolean {
+export function isMagicItemWeapon(magicItem: MagicItemDetailResponse): boolean {
   const hasWeaponBonus = [
     magicItem.bonuses?.attack,
     magicItem.bonuses?.damage,
@@ -123,7 +150,11 @@ export function hasMagicItemWeaponProperties(
     (damagePart) => damagePart.formula.trim().length > 0,
   );
 
-  return hasWeaponBonus || hasExtraDamage;
+  return (
+    magicItem.subtitle.startsWith(MAGIC_ITEM_WEAPON_SUBTITLE_PREFIX)
+    || hasWeaponBonus
+    || hasExtraDamage
+  );
 }
 
 /**
@@ -146,24 +177,23 @@ export function getMagicItemBaseWeaponDataKey(
 }
 
 /**
- * Загружает урон немагической основы магического предмета.
+ * Загружает урон, свойства и приём немагической основы магического предмета.
  *
- * Запросы уходят только за оружием: остальным предметам основной урон не
- * нужен. Основу берём, лишь когда связь ровно одна: за «Оружием +1» стоят три
+ * Запросы уходят только за оружием: остальным предметам они не нужны. Основу берём, лишь когда связь ровно одна: за «Оружием +1» стоят три
  * десятка предметов, и назвать один урон нельзя. Отказ запроса блок не ломает —
- * строка основного урона просто не появится.
+ * строки основы просто не появятся.
  *
  * @param magicItem деталь магического предмета.
  * @param knownBaseItemUrls слаги основы, если они уже известны (предпросмотр
- *   мастерской); без них слаги берутся из «сырого» ответа раздела.
- * @returns итог загрузки; без урона основы — предмет не оружие, основы нет, их
+ *   мастерской, выбранная основа в листе персонажа); без них слаги берутся из «сырого» ответа раздела.
+ * @returns итог загрузки; без данных основы — предмет не оружие, основы нет, их
  *   несколько или запрос не удался.
  */
 export async function fetchMagicItemBaseWeapon(
   magicItem: MagicItemDetailResponse,
   knownBaseItemUrls?: Array<string>,
 ): Promise<MagicItemBaseWeaponLookup> {
-  if (!hasMagicItemWeaponProperties(magicItem)) {
+  if (!isMagicItemWeapon(magicItem)) {
     return {};
   }
 

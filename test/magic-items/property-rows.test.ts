@@ -6,7 +6,7 @@ import {
   createEmptyMagicItemMechanics,
   getMagicItemBaseWeaponDataKey,
   getMagicItemPropertyRows,
-  hasMagicItemWeaponProperties,
+  isMagicItemWeapon,
   MAGIC_ITEM_PROPERTY_LABELS,
   parseMagicItemBaseItemUrls,
   parseMagicItemBaseWeapon,
@@ -57,6 +57,28 @@ const LONGSWORD_RAW_RESPONSE = {
         versatileFormula: '1к10@dmg.slashing',
       },
     ],
+  },
+};
+
+/** «Сырой» ответ короткого меча: лёгкое оружие с приёмом «Подавление». */
+const SHORTSWORD_RAW_RESPONSE = {
+  name: { rus: 'Короткий меч', eng: 'Shortsword' },
+  weapon: {
+    damageParts: [{ formula: '1к6@dmg.piercing', target: 'selected' }],
+    properties: ['FINESSE', 'LIGHT'],
+    mastery: 'VEX',
+    range: { normal: 0, max: null },
+  },
+};
+
+/** «Сырой» ответ трезубца: метательное оружие с дистанцией. */
+const TRIDENT_RAW_RESPONSE = {
+  name: { rus: 'Трезубец', eng: 'Trident' },
+  weapon: {
+    damageParts: [{ formula: '1к8@dmg.piercing', target: 'selected' }],
+    properties: ['THROWN', 'VERSATILE'],
+    mastery: 'TOPPLE',
+    range: { normal: 20, max: 60 },
   },
 };
 
@@ -239,6 +261,49 @@ describe('строки блока свойств магического пред
     ).toEqual(['1 колющий (духовая трубка)']);
   });
 
+  it('показывает свойства и приём основы ссылками на глоссарий', () => {
+    const magicItem = createMagicItemDetail([]);
+
+    expect(
+      findPropertyLines(
+        magicItem,
+        MAGIC_ITEM_PROPERTY_LABELS.weaponProperties,
+        SHORTSWORD_RAW_RESPONSE,
+      ),
+    ).toEqual([
+      '{@glossary Фехтовальное|url:finesse-phb}, {@glossary лёгкое|url:light-phb}',
+    ]);
+
+    expect(
+      findPropertyLines(
+        magicItem,
+        MAGIC_ITEM_PROPERTY_LABELS.weaponMastery,
+        SHORTSWORD_RAW_RESPONSE,
+      ),
+    ).toEqual(['{@glossary Подавление|url:vex-phb}']);
+  });
+
+  it('дистанцию указывает только у метательного свойства', () => {
+    expect(
+      findPropertyLines(
+        createMagicItemDetail([]),
+        MAGIC_ITEM_PROPERTY_LABELS.weaponProperties,
+        TRIDENT_RAW_RESPONSE,
+      ),
+    ).toEqual([
+      '{@glossary Метательное|url:thrown-phb} (дистанция 20/60), {@glossary универсальное|url:versatile-phb}',
+    ]);
+  });
+
+  it('основа без свойств и приёма лишних строк не даёт', () => {
+    expect(
+      getMagicItemPropertyRows(
+        createMagicItemDetail([]),
+        parseMagicItemBaseWeapon(MACE_RAW_RESPONSE),
+      ).map((propertyRow) => propertyRow.key),
+    ).toEqual(['baseDamage']);
+  });
+
   it('в пассивных свойствах длинное тире заменяет коротким', () => {
     const magicItem = {
       ...createMagicItemDetail([]),
@@ -280,23 +345,33 @@ describe('немагическая основа магического пред�
     expect(parseMagicItemBaseWeapon(undefined)).toBeUndefined();
   });
 
-  it('основу догружает только предмет с оружейными свойствами', () => {
+  it('основу догружает только оружие', () => {
+    const cloak = {
+      ...createMagicItemDetail([]),
+      subtitle: 'Чудесный предмет, необычное',
+    };
+
+    // Оружие без бонусов и своего урона узнаём по подзаголовку
+    expect(isMagicItemWeapon(createMagicItemDetail([]))).toBe(true);
+    expect(isMagicItemWeapon(cloak)).toBe(false);
+
     expect(
-      hasMagicItemWeaponProperties(createMagicItemDetail([FIRE_FORMULA])),
+      isMagicItemWeapon({
+        ...cloak,
+        damageParts: createMagicItemDetail([FIRE_FORMULA]).damageParts,
+      }),
     ).toBe(true);
 
-    expect(hasMagicItemWeaponProperties(createMagicItemDetail([]))).toBe(false);
-
     expect(
-      hasMagicItemWeaponProperties({
-        ...createMagicItemDetail([]),
+      isMagicItemWeapon({
+        ...cloak,
         bonuses: { attack: 1, damage: 1, armorClass: 0 },
       }),
     ).toBe(true);
 
     expect(
-      hasMagicItemWeaponProperties({
-        ...createMagicItemDetail([]),
+      isMagicItemWeapon({
+        ...cloak,
         bonuses: { attack: 0, damage: 0, armorClass: 1 },
       }),
     ).toBe(false);

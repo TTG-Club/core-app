@@ -6,8 +6,11 @@
   import { MagicItemBody } from '../body';
   import { getMagicItemMarkdown } from '../model';
 
-  const { url } = defineProps<{
+  const { url, baseItemUrls = undefined } = defineProps<{
     url: string;
+
+    /** Выбранная немагическая основа: лист персонажа знает её сам. */
+    baseItemUrls?: Array<string>;
   }>();
 
   defineEmits<{
@@ -42,6 +45,7 @@
     <MagicItemBody
       v-if="detail"
       :magic-item="detail"
+      :base-item-urls
     />
   </UiDrawer>
 </template>

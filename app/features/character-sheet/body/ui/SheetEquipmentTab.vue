@@ -20,6 +20,7 @@
     getEquipmentAddMenuItems,
     getInventoryGroups,
     getInventoryRemoveDescription,
+    getMagicItemVariantBaseUrl,
     INVENTORY_REMOVE_CONFIRM_LABEL,
     INVENTORY_REMOVE_CONFIRM_TITLE,
     SHEET_HEADER_STAT_CLASS,
@@ -98,7 +99,12 @@
   /** Открывает дровер раздела-источника предмета. */
   function handlePreview(inventoryItem: CharacterInventoryItem) {
     if (inventoryItem.category === 'MAGIC_ITEM') {
-      magicItemPreviewDrawer.open({ url: inventoryItem.url });
+      const baseItemUrl = getMagicItemVariantBaseUrl(inventoryItem);
+
+      magicItemPreviewDrawer.open({
+        url: inventoryItem.url,
+        baseItemUrls: baseItemUrl ? [baseItemUrl] : undefined,
+      });
 
       return;
     }

@@ -11,6 +11,7 @@ import {
   buildMagicItemInventoryItem,
   getInventoryItemId,
   getMagicItemBaseOptions,
+  getMagicItemVariantBaseUrl,
 } from '~character-sheet/model';
 
 const SWORD_OF_VENGEANCE: MagicItemCatalogItem = {
@@ -75,6 +76,9 @@ describe('магический предмет на выбранной основ
 
     // Ссылка остаётся на сам магический предмет: по ней открывается карточка.
     expect(inventoryItem.url).toBe('sword-of-vengeance-dmg');
+
+    // Карточке нужна выбранная основа: по ней видны свойства и приём.
+    expect(getMagicItemVariantBaseUrl(inventoryItem)).toBe('rapier-phb');
     expect(inventoryItem.weight).toBe(2);
   });
 
@@ -89,6 +93,8 @@ describe('магический предмет на выбранной основ
     expect(inventoryItem.id).toBe(
       getInventoryItemId('magic-item', SWORD_OF_VENGEANCE.url),
     );
+
+    expect(getMagicItemVariantBaseUrl(inventoryItem)).toBeUndefined();
 
     expect(inventoryItem.weight).toBe(2);
   });

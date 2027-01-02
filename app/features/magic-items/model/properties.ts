@@ -33,8 +33,11 @@ import {
   MAGIC_ITEM_PROPERTY_LABELS,
   MAGIC_ITEM_PROPERTY_PHRASES,
   MAGIC_ITEM_PROPERTY_REPLACED_DASH,
+  MAGIC_ITEM_RANGED_WEAPON_PROPERTIES,
   MAGIC_ITEM_RECHARGE_EVENT_OPTIONS,
   MAGIC_ITEM_TEMP_HEALING_FORMS,
+  MAGIC_ITEM_WEAPON_MASTERIES,
+  MAGIC_ITEM_WEAPON_PROPERTIES,
 } from './constants';
 
 /** Строка блока свойств: название и готовое к показу значение. */
@@ -49,6 +52,9 @@ export interface MagicItemPropertyRow {
    * урона их столько, сколько разных бросков.
    */
   lines: Array<string>;
+
+  /** Значение записано разметкой сайта: в нём ссылки на глоссарий. */
+  hasMarkup?: boolean;
 }
 
 /** Бросок дополнительного урона и те, кому он достаётся. */
@@ -284,6 +290,91 @@ function formatBaseWeaponDamage(baseWeapon: MagicItemBaseWeapon): string {
 }
 
 /**
+ * Ссылка на статью глоссария в разметке сайта.
+ *
+ * @param label текст ссылки.
+ * @param glossaryUrl слаг статьи.
+ * @returns разметка ссылки.
+ */
+function toGlossaryMarkup(label: string, glossaryUrl: string): string {
+  return `{@glossary ${label}|url:${glossaryUrl}}`;
+}
+
+/**
+ * Свойства основы одной строкой: «Лёгкое, метательное (дистанция 20/60)».
+ * С прописной пишется только первое. Незнакомый ключ пропускаем: названия у
+ * него нет, а сам ключ читателю ничего не скажет.
+ *
+ * @param baseWeapon параметры основы.
+ * @returns разметка строки; пустая строка — свойств нет.
+ */
+function formatBaseWeaponProperties(baseWeapon: MagicItemBaseWeapon): string {
+  return baseWeapon.properties
+    .flatMap((propertyKey) => {
+      const property = MAGIC_ITEM_WEAPON_PROPERTIES[propertyKey];
+
+      return property ? [{ ...property, propertyKey }] : [];
+    })
+    .map(({ label, glossaryUrl, propertyKey }, propertyIndex) => {
+      const propertyLink = toGlossaryMarkup(
+        propertyIndex === 0 ? label : label.toLowerCase(),
+        glossaryUrl,
+      );
+
+      const hasRange =
+        baseWeapon.range !== ''
+        && MAGIC_ITEM_RANGED_WEAPON_PROPERTIES.includes(propertyKey);
+
+      return hasRange
+        ? `${propertyLink}${MAGIC_ITEM_PROPERTY_PHRASES.rangePrefix}${baseWeapon.range}${MAGIC_ITEM_PROPERTY_PHRASES.rangeSuffix}`
+        : propertyLink;
+    })
+    .join(MAGIC_ITEM_PROPERTY_PHRASES.listJoiner);
+}
+
+/**
+ * Строки немагической основы: урон, свойства и оружейный приём. Магическое
+ * оружие сохраняет их все, а в описании раздела их обычно нет.
+ *
+ * @param baseWeapon параметры основы.
+ * @returns строки блока свойств.
+ */
+function getBaseWeaponRows(
+  baseWeapon: MagicItemBaseWeapon,
+): Array<MagicItemPropertyRow> {
+  const properties = formatBaseWeaponProperties(baseWeapon);
+  const mastery = MAGIC_ITEM_WEAPON_MASTERIES[baseWeapon.mastery];
+
+  return [
+    {
+      key: 'baseDamage',
+      label: MAGIC_ITEM_PROPERTY_LABELS.baseDamage,
+      lines: [formatBaseWeaponDamage(baseWeapon)],
+    },
+    ...(properties
+      ? [
+          {
+            key: 'weaponProperties',
+            label: MAGIC_ITEM_PROPERTY_LABELS.weaponProperties,
+            lines: [properties],
+            hasMarkup: true,
+          },
+        ]
+      : []),
+    ...(mastery
+      ? [
+          {
+            key: 'weaponMastery',
+            label: MAGIC_ITEM_PROPERTY_LABELS.weaponMastery,
+            lines: [toGlossaryMarkup(mastery.label, mastery.glossaryUrl)],
+            hasMarkup: true,
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
  * Пассивные свойства для показа: длинное тире текста заменяется на тире блока.
  * Текст пишут руками, и тире в нём длинное, а строки, которые блок собирает
  * сам, идут с коротким.
@@ -310,7 +401,7 @@ function getRechargeEventLabel(event: string | undefined): string {
  * Строки блока свойств магического предмета.
  *
  * @param magicItem деталь магического предмета.
- * @param baseWeapon урон немагической основы; без него основы нет или она ещё
+ * @param baseWeapon параметры немагической основы; без них основы нет или она ещё
  *   не загружена.
  * @returns строки блока; пустой список — структуры у записи нет.
  */
@@ -322,11 +413,7 @@ export function getMagicItemPropertyRows(
 
   // Основа идёт первой: бонусы и дополнительный урон ложатся поверх неё.
   if (baseWeapon) {
-    rows.push({
-      key: 'baseDamage',
-      label: MAGIC_ITEM_PROPERTY_LABELS.baseDamage,
-      lines: [formatBaseWeaponDamage(baseWeapon)],
-    });
+    rows.push(...getBaseWeaponRows(baseWeapon));
   }
 
   const bonuses = magicItem.bonuses;

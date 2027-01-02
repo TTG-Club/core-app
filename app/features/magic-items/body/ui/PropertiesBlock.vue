@@ -1,6 +1,8 @@
 <script setup lang="ts">
   import type { MagicItemDetailResponse } from '../../model';
 
+  import { MarkupRender } from '~ui/markup';
+
   import {
     fetchMagicItemBaseWeapon,
     getMagicItemBaseWeaponDataKey,
@@ -12,7 +14,8 @@
 
     /**
      * Слаги немагической основы, если они уже известны: предпросмотр мастерской
-     * показывает ещё не сохранённый предмет, и спросить их у раздела нельзя.
+     * показывает ещё не сохранённый предмет, и спросить их у раздела нельзя, а
+     * в листе персонажа игрок сам выбрал одну основу из нескольких.
      */
     baseItemUrls?: Array<string>;
   }>();
@@ -22,8 +25,8 @@
   );
 
   /**
-   * Урон немагической основы. Без `await`: блок рисуется сразу, а строка
-   * основного урона появляется, когда основа загрузится; при серверном рендере
+   * Немагическая основа. Без `await`: блок рисуется сразу, а строки урона,
+   * свойств и приёма появляются, когда основа загрузится; при серверном рендере
    * Nuxt дожидается запроса сам.
    */
   const { data: baseWeaponLookup } = useAsyncData(baseWeaponDataKey, () =>
@@ -51,7 +54,12 @@
         v-for="(valueLine, lineIndex) in row.lines"
         :key="lineIndex"
       >
-        {{ valueLine }}
+        <MarkupRender
+          v-if="row.hasMarkup"
+          :render-node="valueLine"
+        />
+
+        <template v-else>{{ valueLine }}</template>
       </span>
     </div>
   </div>

@@ -3083,6 +3083,23 @@ export function getMagicItemVariantId(
 }
 
 /**
+ * Слаг немагической основы, выбранной для магического предмета инвентаря.
+ * Отдельного поля у записи нет — основа читается из идентификатора.
+ *
+ * @param inventoryItem запись инвентаря магического предмета.
+ * @returns слаг основы; `undefined` — основу не выбирали.
+ */
+export function getMagicItemVariantBaseUrl(
+  inventoryItem: Pick<CharacterInventoryItem, 'id' | 'url'>,
+): string | undefined {
+  const variantPrefix = getMagicItemVariantId(inventoryItem.url, '');
+
+  return inventoryItem.id.startsWith(variantPrefix)
+    ? inventoryItem.id.slice(variantPrefix.length) || undefined
+    : undefined;
+}
+
+/**
  * Название магического предмета на выбранной основе: «Меч мести (Рапира)».
  *
  * @param magicItemName название магического предмета.

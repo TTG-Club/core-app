@@ -237,6 +237,8 @@ export const MAGIC_ITEM_TEMP_HEALING_FORMS: [string, string, string] = [
 /** Названия строк блока свойств на странице раздела. */
 export const MAGIC_ITEM_PROPERTY_LABELS = {
   baseDamage: 'Основной урон',
+  weaponProperties: 'Свойства оружия',
+  weaponMastery: 'Оружейный приём',
   attack: 'Бонус к атаке',
   damage: 'Бонус к урону',
   armorClass: 'Бонус к КД',
@@ -260,6 +262,62 @@ export const MAGIC_ITEM_PROPERTY_DASH = '–';
 /** Длинное тире, которое блок свойств заменяет на своё. */
 export const MAGIC_ITEM_PROPERTY_REPLACED_DASH = '—';
 
+/** Свойство или приём оружия: название и слаг статьи глоссария. */
+interface MagicItemWeaponTrait {
+  label: string;
+  glossaryUrl: string;
+}
+
+/**
+ * Свойства немагической основы по ключам справочника.
+ *
+ * Своим списком, а не запросом справочника: слага статьи глоссария там нет, а
+ * без ссылки название свойства читателю ничего не объясняет.
+ */
+export const MAGIC_ITEM_WEAPON_PROPERTIES: Record<
+  string,
+  MagicItemWeaponTrait
+> = {
+  AMMUNITION: { label: 'Боеприпасы', glossaryUrl: 'ammunition-phb' },
+  BURST_FIRE: { label: 'Очередь', glossaryUrl: 'burst-fire-dmg' },
+  FINESSE: { label: 'Фехтовальное', glossaryUrl: 'finesse-phb' },
+  HEAVY: { label: 'Тяжёлое', glossaryUrl: 'heavy-phb' },
+  LIGHT: { label: 'Лёгкое', glossaryUrl: 'light-phb' },
+  LOADING: { label: 'Перезарядка', glossaryUrl: 'loading-phb' },
+  MAGAZINE: { label: 'Боекомплект', glossaryUrl: 'reload-dmg' },
+  RANGE: { label: 'Дистанция', glossaryUrl: 'range-phb' },
+  REACH: { label: 'Досягаемость', glossaryUrl: 'reach-phb' },
+  THROWN: { label: 'Метательное', glossaryUrl: 'thrown-phb' },
+  TWO_HANDED: { label: 'Двуручное', glossaryUrl: 'two-handed-phb' },
+  VERSATILE: { label: 'Универсальное', glossaryUrl: 'versatile-phb' },
+};
+
+/** Оружейные приёмы немагической основы по ключам справочника. */
+export const MAGIC_ITEM_WEAPON_MASTERIES: Record<string, MagicItemWeaponTrait> =
+  {
+    CLEAVE: { label: 'Прорубание', glossaryUrl: 'cleave-phb' },
+    GRAZE: { label: 'Задевание', glossaryUrl: 'graze-phb' },
+    NICK: { label: 'Выпад', glossaryUrl: 'nick-phb' },
+    PUSH: { label: 'Толкание', glossaryUrl: 'push-phb' },
+    SAP: { label: 'Изнурение', glossaryUrl: 'sap-phb' },
+    SLOW: { label: 'Замедление', glossaryUrl: 'slow-phb' },
+    TOPPLE: { label: 'Опрокидывание', glossaryUrl: 'topple-phb' },
+    VEX: { label: 'Подавление', glossaryUrl: 'vex-phb' },
+  };
+
+/** Свойства, рядом с которыми книга указывает дистанцию оружия. */
+export const MAGIC_ITEM_RANGED_WEAPON_PROPERTIES: Array<string> = [
+  'AMMUNITION',
+  'RANGE',
+  'THROWN',
+];
+
+/** Между обычной и предельной дистанцией оружия: «20/60». */
+export const MAGIC_ITEM_WEAPON_RANGE_JOINER = '/';
+
+/** Начало подзаголовка магического оружия: «Оружие (булава), редкое». */
+export const MAGIC_ITEM_WEAPON_SUBTITLE_PREFIX = 'Оружие';
+
 /** Слова, из которых собираются значения строк блока свойств. */
 export const MAGIC_ITEM_PROPERTY_PHRASES = {
   /** Перед уроном двуручного хвата: «1к8 рубящий, двумя руками 1к10 рубящий». */
@@ -268,6 +326,10 @@ export const MAGIC_ITEM_PROPERTY_PHRASES = {
   listJoiner: ', ',
   /** Между уроном и теми, кому он достаётся: «2к6 излучение – по нежити». */
   recipientJoiner: ` ${MAGIC_ITEM_PROPERTY_DASH} `,
+  /** Перед дистанцией оружия: «метательное (дистанция 20/60)». */
+  rangePrefix: ' (дистанция ',
+  /** После дистанции оружия. */
+  rangeSuffix: ')',
   /** Перед названием основы: «1к6 дробящий (булава)». */
   baseNamePrefix: ' (',
   /** После названия основы. */

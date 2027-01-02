@@ -9,7 +9,7 @@
   defineProps<{
     magicItem: MagicItemDetailResponse;
 
-    /** Слаги немагической основы для предпросмотра несохранённого предмета. */
+    /** Слаги немагической основы, если они известны без запроса к разделу. */
     baseItemUrls?: Array<string>;
   }>();
 </script>
