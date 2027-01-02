@@ -93,12 +93,12 @@ const EFFECT_BONUS_TARGETS: Record<string, InventoryBonusTarget> = {
 };
 
 /**
- * Режим изменения VTTG → режим бонуса листа. Умножения и пользовательского
- * режима в карте нет: первому в правилах предметов места нет, второй без движка
- * виртуального стола ничего не значит.
+ * Режим изменения VTTG → режим бонуса листа. Пользовательского режима в карте
+ * нет: без движка виртуального стола он ничего не значит.
  */
 const EFFECT_BONUS_MODES: Record<string, InventoryBonusMode> = {
   add: 'add',
+  multiply: 'multiply',
   override: 'override',
   upgrade: 'upgrade',
   downgrade: 'downgrade',
@@ -169,6 +169,28 @@ export function parseEffectValue(value: string): number | null {
 }
 
 /**
+ * Величина изменения числом с учётом режима: множитель бывает дробным («×0.5» у
+ * замедления), остальные величины — только целые. Пустой множитель — ещё не
+ * заполненная строка, а не ноль: иначе он обнулял бы значение листа.
+ *
+ * @param change изменение эффекта.
+ * @returns число; null — значение не число.
+ */
+export function parseEffectChangeValue(
+  change: Pick<EffectChange, 'mode' | 'value'>,
+): number | null {
+  if (change.mode !== 'multiply') {
+    return parseEffectValue(change.value);
+  }
+
+  // Дробь по-русски пишут через запятую
+  const factor = change.value.trim().replace(',', '.');
+  const parsed = Number(factor);
+
+  return factor !== '' && Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
  * Действует ли эффект на владельца записи прямо сейчас.
  *
  * Выключенный пропускается целиком, как и нацеленный на кого-то другого: лист
@@ -225,7 +247,7 @@ function toInventoryBonus(
 
   const target = getEffectBonusTarget(change.key);
   const mode = getEffectBonusMode(change.mode);
-  const value = parseEffectValue(change.value);
+  const value = parseEffectChangeValue(change);
 
   if (!target || !mode || value === null) {
     return null;

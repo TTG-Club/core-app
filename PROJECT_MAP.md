@@ -630,9 +630,9 @@ modals), so its capabilities are listed here rather than squeezed into the table
   `proficiencyBonus` and `hitPoints.max` reach their targets. What a snapshot
   cannot carry is computed on every read instead of being dropped
   (`getLiveEffectBonusEntries`): changes with a carrier condition («while wearing
-  armour») and formula values (`@mod.*`, `@prof`, `@level`), both in `add` mode
-  only — the value-setting modes with a formula belong to the AC body
-  (`getArmorClassEffectBody`). A formula is computed by `evaluateFormula` from
+  armour») and formula values (`@mod.*`, `@prof`, `@level`), both in `add`
+  and `multiply` modes only — the value-setting modes with a formula belong to
+  the AC body (`getArmorClassEffectBody`). A formula is computed by `evaluateFormula` from
   `~active-effects/model` — the parser the effect editor validates with, so
   brackets and `max` / `min` / `floor` / `ceil` / `steps` read the way VTTG reads
   them («Аура защиты» adds `max(1, @mod.cha)`). A formula that names the very value being computed
@@ -641,15 +641,17 @@ modals), so its capabilities are listed here rather than squeezed into the table
   `getVisionGrants`, and an effect's `conditionImmunities` reach the defences
   panel. An aura counts when it also applies to its carrier (`applyToSelf`), the
   VTTG rule; its «while capable» gate is not checked. Still dropped: the
-  `multiply` / `custom` modes, auras for others only, damage parts,
+  `custom` mode, auras for others only, damage parts,
   conditions the sheet cannot evaluate (`roll.*`, `target.*`), the `@mod.spell` /
   `@speed.*` tokens and keys the sheet has no target for, as are disabled effects
   and effects aimed at someone else. The `transfer` flag is not read — the
   sheet's own gate (the item's activation condition, and attunement where the
   item asks for it) plays that role: one predicate, `isActiveBonusItem` in
   `model/effect-engine.ts`, gates the item's passive bonuses, its effect
-  changes and its effect flags (resistances, roll modes) alike. A bonus therefore carries a `mode` (`add` / `override` / `upgrade` /
-  `downgrade`) and a `priority`, and every total is folded rather than summed
+  changes and its effect flags (resistances, roll modes) alike. A bonus
+  therefore carries a `mode` (`add` / `multiply` / `override` / `upgrade` /
+  `downgrade`; at equal priority `multiply` goes last and rounds down) and a
+  `priority`, and every total is folded rather than summed
   (`getInventoryBonusTotal(character, targets, base)`): the sheet computes the
   base itself (`getBaseAbilityScore`, `getBaseSavingThrowValue`,
   `getBaseSkillValue`) and equipment takes it from there, so a headband of

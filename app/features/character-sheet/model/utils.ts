@@ -203,6 +203,7 @@ import {
   maxBy,
   omit,
   round,
+  sortBy,
   sumBy,
   union,
   uniq,
@@ -581,6 +582,7 @@ import {
   getEffectBonusTarget,
   getWeaponDamageChangeKeys,
   isSelfAppliedEffect,
+  parseEffectChangeValue,
   parseEffectValue,
   toInventoryBonusesFromEffects,
 } from './effects';
@@ -698,6 +700,17 @@ export function getInventoryBonusMode(
 }
 
 /**
+ * Умножает ли бонус значение: множитель бывает дробным и применяется после
+ * прибавок того же приоритета.
+ *
+ * @param bonus бонус предмета.
+ * @returns true — бонус работает множителем.
+ */
+function isMultiplyBonus(bonus: InventoryItemBonus): boolean {
+  return getInventoryBonusMode(bonus) === 'multiply';
+}
+
+/**
  * Применение одного бонуса к значению.
  *
  * @param value значение до бонуса.
@@ -706,6 +719,9 @@ export function getInventoryBonusMode(
  */
 function applyInventoryBonus(value: number, bonus: InventoryItemBonus): number {
   switch (getInventoryBonusMode(bonus)) {
+    case 'multiply':
+      // Половины в правилах округляются вниз
+      return Math.floor(value * bonus.value);
     case 'override':
       return bonus.value;
     case 'upgrade':
@@ -744,8 +760,8 @@ interface PassiveBonusEntry {
 
 /**
  * Пассивные бонусы для цели в порядке применения: сперва по приоритету, а при
- * равном — в порядке источников. Порядок важен только режимам, доводящим
- * значение до заданного: прибавкам он безразличен.
+ * равном — в порядке источников, но умножение после остальных: «Ускорение»
+ * удваивает скорость вместе с прибавками, где бы на листе они ни стояли.
  *
  * Источников три: работающее снаряжение, умения листа и свои эффекты игрока.
  * Все трое мастерская (или сам игрок) описывает активными эффектами, а лист
@@ -802,16 +818,18 @@ function getActiveInventoryBonusEntries(
         })),
   );
 
-  return [
+  const entries = [
     ...itemEntries,
     ...featureEntries,
     ...effectEntries,
     ...getLiveEffectBonusEntries(character, targets),
-  ].sort(
-    (first, second) =>
-      getInventoryBonusPriority(first.bonus)
-      - getInventoryBonusPriority(second.bonus),
-  );
+  ];
+
+  return sortBy(entries, [
+    ({ bonus }) => getInventoryBonusPriority(bonus),
+    // false идёт раньше true: умножение встаёт после остальных режимов
+    ({ bonus }) => isMultiplyBonus(bonus),
+  ]);
 }
 
 /** Запись листа вместе с её активными эффектами. */
@@ -903,7 +921,7 @@ interface LiveBonusContext extends EffectComputeContext {
  * Живой бонус из одного изменения эффекта — сосед `toInventoryBonus` из
  * `effects.ts`: тот делает снимок, этот считает то, что снимку не по силам.
  *
- * Берутся только изменения режима «добавить»: замену значения формулой у класса
+ * Берутся только прибавки и умножение: замену значения формулой у класса
  * доспеха считает {@link getArmorClassEffectBody} — она заменяет КД ТЕЛА, а не
  * доводит итог, и второй раз тем же числом её считать нельзя.
  *
@@ -920,26 +938,31 @@ function toLiveEffectBonus(
   classLevel: number,
 ): InventoryItemBonus | null {
   const target = getEffectBonusTarget(change.key);
+  const { mode } = change;
 
   if (
     !target
-    || change.mode !== 'add'
+    || (mode !== 'add' && mode !== 'multiply')
     || !context.wantedTargetIds.has(getBonusTargetId(target))
   ) {
     return null;
   }
 
+  const numericValue = parseEffectChangeValue(change);
+
   // Числовое изменение без условия лист уже унёс в снимок бонусов записи —
   // здесь остаётся то, что снимок выразить не может.
   const applies = change.condition
     ? matchesArmorCondition(change.condition, context.armor)
-    : parseEffectValue(change.value) === null;
+    : numericValue === null;
 
   const value = applies
-    ? evaluateEffectFormula(context.character, change.value, classLevel)
+    ? (numericValue
+      ?? evaluateEffectFormula(context.character, change.value, classLevel))
     : null;
 
-  if (value === null || value === 0) {
+  // Нулевая прибавка ничего не даёт, а умножение на ноль — это итог
+  if (value === null || (mode === 'add' && value === 0)) {
     return null;
   }
 
@@ -948,7 +971,7 @@ function toLiveEffectBonus(
     kind: target.kind,
     key: target.key ?? '',
     value,
-    mode: 'add',
+    mode,
     priority: change.priority,
   };
 }
@@ -4067,14 +4090,7 @@ function getCustomInventoryBonuses(
 
   return (
     draft.bonuses
-      .map((bonus) => ({
-        ...bonus,
-        value: getClampedInteger(
-          bonus.value,
-          getInventoryBonusMin(bonus),
-          getInventoryBonusMax(bonus),
-        ),
-      }))
+      .map((bonus) => ({ ...bonus, value: getClampedBonusValue(bonus) }))
       // Нулевая строка — незаполненная: она ничего не даёт, но занимала бы место
       // и в сводке предмета, и в разборе значений листа. У режимов, доводящих
       // значение до заданного, ноль — это итог, и строка остаётся.
@@ -4082,6 +4098,22 @@ function getCustomInventoryBonuses(
         (bonus) => bonus.value !== 0 || getInventoryBonusMode(bonus) !== 'add',
       )
   );
+}
+
+/**
+ * Величина бонуса в допустимых границах. Множитель остаётся дробным: «×0.5»
+ * целым числом стал бы нулём.
+ *
+ * @param bonus бонус предмета из формы.
+ * @returns величина бонуса для записи в лист.
+ */
+function getClampedBonusValue(bonus: InventoryItemBonus): number {
+  const min = getInventoryBonusMin(bonus);
+  const max = getInventoryBonusMax(bonus);
+
+  return isMultiplyBonus(bonus)
+    ? getClampedNumber(bonus.value, min, max)
+    : getClampedInteger(bonus.value, min, max);
 }
 
 /**

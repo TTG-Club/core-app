@@ -452,7 +452,7 @@ const inventoryBonusSchema = z
     // Режим и порядок появились вместе с эффектами магических предметов: у
     // прежних записей и у своей формы листа их нет — это обычные прибавки.
     mode: z
-      .enum(['add', 'override', 'upgrade', 'downgrade'])
+      .enum(['add', 'multiply', 'override', 'upgrade', 'downgrade'])
       .optional()
       .catch(undefined),
     priority: z.coerce.number().optional().catch(undefined),

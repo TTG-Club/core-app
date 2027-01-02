@@ -5077,6 +5077,7 @@ export const INVENTORY_BONUS_MODE_LABELS: Record<
   Exclude<InventoryBonusMode, 'add'>,
   string
 > = {
+  multiply: '×',
   override: '=',
   upgrade: 'не ниже',
   downgrade: 'не выше',
