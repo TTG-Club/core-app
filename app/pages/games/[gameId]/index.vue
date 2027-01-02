@@ -97,7 +97,6 @@
 
   const route = useRoute();
   const { showError, showSubscriptionLimit, showSuccess } = useFindGameToast();
-  const { isAdmin } = useUserRoles();
   const isSubscriber = useIsSubscriber();
 
   const { watchParticipantNames } = useParticipantNames();
@@ -363,11 +362,9 @@
       abilities.value.canReviewRegistrations && game.value?.costType === 'PAID';
 
     // Бастионы игры видят её участники: мастер и игроки с одобренной заявкой —
-    // остальным core-api всё равно ответит 403. Пока бастионы открыты только
-    // админам.
+    // остальным core-api всё равно ответит 403.
     const showBastions =
-      isAdmin.value
-      && (abilities.value.isMaster || abilities.value.isApprovedPlayer);
+      abilities.value.isMaster || abilities.value.isApprovedPlayer;
 
     return GAME_DETAIL_TABS.filter(
       (tab) =>

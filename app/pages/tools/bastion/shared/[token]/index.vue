@@ -3,7 +3,6 @@
 
   import { StatusCodes } from 'http-status-codes';
 
-  import { Role } from '~/shared/types';
   import { BastionOverview } from '~bastion-game/activity';
   import { useClientLoading } from '~bastion-game/composables';
   import { MemberFacilitiesCard } from '~bastion-game/facilities';
@@ -21,11 +20,6 @@
   } from '~bastion-game/model';
   import { UiResult } from '~ui/result';
   import { AuthModal } from '~user/auth-modal';
-
-  // Бастионы пока открыты только админам
-  definePageMeta({
-    auth: { roles: [Role.ADMIN] },
-  });
 
   /**
    * Бастион по ссылке «поделиться», как лист персонажа: открывается кем

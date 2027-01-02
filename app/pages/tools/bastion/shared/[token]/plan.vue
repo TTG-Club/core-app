@@ -1,7 +1,6 @@
 <script setup lang="ts">
   import { StatusCodes } from 'http-status-codes';
 
-  import { Role } from '~/shared/types';
   import { useClientLoading } from '~bastion-game/composables';
   import {
     BASTION_DETAIL_LABELS,
@@ -16,12 +15,10 @@
   import { fillTemplate } from '~bastions/model';
   import { UiResult } from '~ui/result';
 
-  // Бастионы пока открыты только админам
-  definePageMeta({
-    auth: { roles: [Role.ADMIN] },
-  });
-
-  /** План бастиона по ссылке «поделиться»: только просмотр. */
+  /**
+   * План бастиона по ссылке «поделиться»: открывается кем угодно, только
+   * просмотр.
+   */
   const route = useRoute();
 
   const token = computed(() =>

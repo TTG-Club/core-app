@@ -345,7 +345,6 @@ export const MENU_TOOLS: MenuSection = {
       href: '/tools/bastion',
       label: 'Мои бастионы',
       icon: 'tabler:building-castle',
-      roles: [Role.ADMIN],
     },
   ],
 };

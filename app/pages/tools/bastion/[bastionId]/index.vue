@@ -31,9 +31,8 @@
   } from '~bastion-game/model';
   import { UiResult } from '~ui/result';
 
-  // Бастионы пока открыты только админам
   definePageMeta({
-    auth: { roles: [Role.ADMIN] },
+    auth: { roles: [Role.USER] },
   });
 
   const route = useRoute();

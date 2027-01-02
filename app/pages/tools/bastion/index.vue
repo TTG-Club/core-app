@@ -5,10 +5,11 @@
     PlayerBastionMemberRequest,
   } from '~bastion-game/model';
 
-  import { Role } from '~/shared/types';
+  import { USER_TOKEN_COOKIE } from '#shared/consts';
   import { useClientLoading, useMyBastions } from '~bastion-game/composables';
   import {
     BASTION_GAME_LABELS,
+    BASTION_LOGIN_PROMPT,
     BASTION_SHARE_LABELS,
     BASTION_SKELETON_COUNT,
     MY_BASTIONS_LABELS,
@@ -23,23 +24,28 @@
   import { UiModalActions } from '~ui/modal-actions';
   import { UiResult } from '~ui/result';
   import { ToolCloseButton } from '~ui/tool-close';
+  import { AuthModal } from '~user/auth-modal';
 
   /**
    * «Мои бастионы»: свои бастионы, как листы персонажа. Здесь бастион
    * создают, переименовывают, удаляют и убирают из игры; в игру он
    * добавляется со страницы игры.
    */
-  // Бастионы пока открыты только админам
-  definePageMeta({
-    auth: { roles: [Role.ADMIN] },
-  });
-
+  // Без definePageMeta с `auth`: пункт в меню виден всем, поэтому и страница
+  // открывается анониму — вместо бастионов он видит приглашение войти.
   useSeoMeta({
     title: MY_BASTIONS_LABELS.title,
     robots: 'noindex',
   });
 
-  const { user } = useUser();
+  const { user, isLoggedIn } = useUser();
+
+  // Сессию решает кука токена, а не профиль: профиль догружается уже после
+  // монтирования, и вошедший успевал бы увидеть приглашение войти.
+  const token = useCookie<string | null>(USER_TOKEN_COOKIE);
+
+  const hasSession = computed(() => isLoggedIn.value || Boolean(token.value));
+  const isAuthOpen = ref(false);
 
   const {
     bastions,
@@ -55,7 +61,18 @@
     update,
     remove,
     leaveGame,
-  } = useMyBastions();
+  } = useMyBastions({ immediate: toValue(hasSession) });
+
+  // Вход и выход меняют куку, а кэш `useCookie` помнит её прежней.
+  watch([isLoggedIn, isAuthOpen], () => {
+    refreshCookie(USER_TOKEN_COOKIE);
+  });
+
+  // Гость вошёл прямо на странице: его бастионы ещё не запрашивались.
+  whenever(hasSession, () => {
+    isAuthOpen.value = false;
+    refresh();
+  });
 
   const currentUserId = computed(() => user.value?.id ?? undefined);
 
@@ -123,6 +140,11 @@
       ? undefined
       : errorMessage.value,
   );
+
+  /** Открывает окно входа из приглашения. */
+  function openAuth(): void {
+    isAuthOpen.value = true;
+  }
 
   /** Открывает создание бастиона. */
   function openCreate(): void {
@@ -209,6 +231,7 @@
   >
     <template #actions>
       <UButton
+        v-if="hasSession"
         icon="tabler:plus"
         :disabled="!canCreate"
         @click.left.exact.prevent="openCreate"
@@ -219,7 +242,26 @@
       <ToolCloseButton />
     </template>
 
-    <div class="flex flex-col gap-4">
+    <UiResult
+      v-if="!hasSession"
+      status="info"
+      :title="BASTION_LOGIN_PROMPT.title"
+      :sub-title="BASTION_LOGIN_PROMPT.subtitle"
+    >
+      <template #extra>
+        <UButton
+          icon="tabler:user"
+          @click.left.exact.prevent="openAuth"
+        >
+          {{ BASTION_LOGIN_PROMPT.action }}
+        </UButton>
+      </template>
+    </UiResult>
+
+    <div
+      v-else
+      class="flex flex-col gap-4"
+    >
       <div class="flex flex-col gap-1">
         <p class="max-w-3xl text-sm text-muted">
           {{ MY_BASTIONS_LABELS.description }}
@@ -331,6 +373,8 @@
         </div>
       </section>
     </div>
+
+    <AuthModal v-model="isAuthOpen" />
 
     <BastionCreateModal
       v-model:open="isCreateOpen"
