@@ -630,7 +630,8 @@ modals), so its capabilities are listed here rather than squeezed into the table
   `proficiencyBonus` and `hitPoints.max` reach their targets. What a snapshot
   cannot carry is computed on every read instead of being dropped
   (`getLiveEffectBonusEntries`): changes with a carrier condition («while wearing
-  armour») and formula values (`@mod.*`, `@prof`, `@level`), both in `add`
+  armour») and formula values (`@mod.*`, `@con` — the
+  score itself, `@prof`, `@level`), both in `add`
   and `multiply` modes only — the value-setting modes with a formula belong to
   the AC body (`getArmorClassEffectBody`). A formula is computed by `evaluateFormula` from
   `~active-effects/model` — the parser the effect editor validates with, so
@@ -1375,7 +1376,8 @@ imported via the auto-generated `~<domain>` alias (see
   `online-heartbeat.client` (30 s presence ping), `scrollBehavior`, `scrollbarWidth`.
 - **Middleware** (`app/middleware/`) — `auth.global` (role guard vs
   `route.meta.auth.roles`), `close-overlay.global`.
-- **Utils** (`app/utils/`) — `convertKeyboardLayout` (QWERTY → ЙЦУКЕН, used by the
+- **Utils** (`app/utils/`) — `acceptDecimalPoint` (`.` typed as `,` in
+  `UInputNumber`), `convertKeyboardLayout` (QWERTY → ЙЦУКЕН, used by the
   character-sheet catalog search),
   `createLruCache`, `downloadBlob` (blob → file, used by `useCanvasExport` and
   the character-sheet JSON/PDF export), `getOrigin`, `getSeoImageUrl`,

@@ -459,6 +459,7 @@ import {
   RESOURCE_COUNT_MIN,
   RESOURCE_FORMULA_ABILITIES,
   RESOURCE_FORMULA_ABILITY_PREFIX,
+  RESOURCE_FORMULA_ABILITY_SCORE_PREFIX,
   RESOURCE_FORMULA_CLASS_LEVEL,
   RESOURCE_FORMULA_LEVEL,
   RESOURCE_FORMULA_PROFICIENCY,
@@ -5015,13 +5016,23 @@ function getEffectFormulaVariable(
     return ability ? getAbilityModifier(character, ability) : undefined;
   }
 
-  return undefined;
+  // «Не выше 20» у пояса дварфов: `min(2, max(0, 20 - @con))`. Формула к самой
+  // характеристике по кругу не пойдёт: цель, что уже в счёте, живых прибавок не
+  // получает, и `@con` здесь — значение до них
+  const scoreAbility =
+    RESOURCE_FORMULA_ABILITIES[
+      token.slice(RESOURCE_FORMULA_ABILITY_SCORE_PREFIX.length)
+    ];
+
+  return scoreAbility
+    ? getEffectiveAbilityScore(character, scoreAbility)
+    : undefined;
 }
 
 /**
  * Значение формулы эффекта числом: арифметика со скобками и функциями (`max`,
  * `min`, `floor`, `ceil`) над числами и переменными листа (`@prof`, `@level`,
- * `@classLevel`, `@mod.` с аббревиатурой характеристики).
+ * `@classLevel`, `@mod.con` — модификатор характеристики, `@con` — её значение).
  *
  * Разбор общий с редактором эффектов, поэтому лист читает формулу так же, как
  * VTTG: «Защита без доспехов» — `10+@mod.dex+@mod.con`, «Аура защиты» —

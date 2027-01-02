@@ -903,6 +903,12 @@ export const RESOURCE_FORMULA_CLASS_LEVEL = '@classlevel';
 export const RESOURCE_FORMULA_ABILITY_PREFIX = '@mod.';
 
 /**
+ * Приставка значения характеристики в формуле: `@con` — само Телосложение (16),
+ * а не модификатор (+3).
+ */
+export const RESOURCE_FORMULA_ABILITY_SCORE_PREFIX = '@';
+
+/**
  * Аббревиатуры характеристик в формулах справочника. Своя карта, а не
  * `AbilityShortKey`: там у Харизмы `chr`, а формулы механики знают только `cha`.
  */
